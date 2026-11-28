@@ -319,6 +319,35 @@ const Retirees = () => {
               We model your options side by side—traditional, asset-based, credit-line, and 55+ equity paths—so your home works for your retirement, not against it.
             </p>
           </div>
+
+          <div style={{ textAlign: 'center', marginTop: '2.25rem' }}>
+            <a
+              href="#schedule-call"
+              className="btn btn-primary se-gold-headshot-btn"
+            >
+              <span className="se-btn-avatars">
+                <img
+                  src="/david-sider-sm.webp"
+                  alt="David Sider"
+                  width={46}
+                  height={46}
+                  loading="lazy"
+                  decoding="async"
+                  className="se-btn-avatar"
+                />
+                <img
+                  src="/rakesh-jain.webp"
+                  alt="Rakesh Jain"
+                  width={46}
+                  height={46}
+                  loading="lazy"
+                  decoding="async"
+                  className="se-btn-avatar se-btn-avatar-overlap"
+                />
+              </span>
+              <span>Schedule a call with David and Rakesh to explore your options</span>
+            </a>
+          </div>
         </div>
       </section>
 

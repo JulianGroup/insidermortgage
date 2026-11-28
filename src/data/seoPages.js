@@ -484,7 +484,9 @@ export const seoPages = [
         'Residential investment properties include single-family rental homes, 2-4 unit properties and condominiums.',
         'Financing investment properties involves more than simply comparing interest rates. The investor\'s personal income, available assets, existing real estate holdings, desired ownership structure, and the property\'s rental income can all influence which financing program makes the most sense. Condominiums are especially challenging since in addition to the property and the borrower being approved, the health of the HOA and the HOA management company must be approved as well.',
         'At Insider Mortgage, we evaluate various financing approaches, ranging from traditional income qualification to alternative documentation and property-based lending.'
-      ]
+      ],
+      ctaText: 'Schedule a call with David and Rakesh to explore your options',
+      showHeadshotsInCta: true
     },
     gridCards: [
       {

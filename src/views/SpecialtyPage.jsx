@@ -292,6 +292,38 @@ const SpecialtyPage = ({ data }) => {
                   </p>
                 )}
               </div>
+              {data.secondSection.ctaText && (
+                <div style={{ textAlign: 'center', marginTop: '2rem', marginBottom: '0.5rem' }}>
+                  <a
+                    href="#schedule-call"
+                    className="btn btn-primary se-gold-headshot-btn"
+                  >
+                    {data.secondSection.showHeadshotsInCta && (
+                      <span className="se-btn-avatars">
+                        <img
+                          src="/david-sider-sm.webp"
+                          alt="David Sider"
+                          width={46}
+                          height={46}
+                          loading="lazy"
+                          decoding="async"
+                          className="se-btn-avatar"
+                        />
+                        <img
+                          src="/rakesh-jain.webp"
+                          alt="Rakesh Jain"
+                          width={46}
+                          height={46}
+                          loading="lazy"
+                          decoding="async"
+                          className="se-btn-avatar se-btn-avatar-overlap"
+                        />
+                      </span>
+                    )}
+                    <span>{data.secondSection.ctaText}</span>
+                  </a>
+                </div>
+              )}
             </div>
           </section>
         )}

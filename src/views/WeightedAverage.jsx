@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import './SelfEmployed.css';
 import CurrencyInput from '../components/CurrencyInput';
 import RelatedInsights from '../components/blog/RelatedInsights';
@@ -27,7 +27,10 @@ export default function WeightedAverage() {
   const [scenarioName, setScenarioName] = useState('');
   const [savedScenarios, setSavedScenarios] = useState([]);
   const [activeScenarioId, setActiveScenarioId] = useState(null);
+  const [isSavePanelOpen, setIsSavePanelOpen] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState(false);
+  const [lastSavedName, setLastSavedName] = useState('');
+  const scenarioNameInputRef = useRef(null);
   const [copyFeedback, setCopyFeedback] = useState(false);
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [userEmail, setUserEmail] = useState('');
@@ -250,7 +253,21 @@ export default function WeightedAverage() {
     }
   };
 
-  const handleSaveScenario = () => {
+  const handleOpenSavePanel = () => {
+    setIsSavePanelOpen((prev) => !prev);
+  };
+
+  useEffect(() => {
+    if (isSavePanelOpen && scenarioNameInputRef.current) {
+      scenarioNameInputRef.current.focus();
+      scenarioNameInputRef.current.select();
+    }
+  }, [isSavePanelOpen]);
+
+  const handleSaveScenario = (e) => {
+    if (e && typeof e.preventDefault === 'function') {
+      e.preventDefault();
+    }
     if (typeof window === 'undefined') return;
     let resolvedName = scenarioName.trim();
     if (!resolvedName) {
@@ -273,13 +290,15 @@ export default function WeightedAverage() {
     const nextList = [entry, ...savedScenarios.filter((s) => s.id !== id)].slice(0, 15);
     setSavedScenarios(nextList);
     setActiveScenarioId(id);
+    setLastSavedName(resolvedName);
     try {
       window.localStorage.setItem(STORAGE_KEY_SAVED_SCENARIOS, JSON.stringify(nextList));
     } catch (err) {
       console.warn('Unable to save scenario to localStorage:', err);
     }
+    setIsSavePanelOpen(false);
     setSaveFeedback(true);
-    setTimeout(() => setSaveFeedback(false), 2200);
+    setTimeout(() => setSaveFeedback(false), 6000);
   };
 
   const handleLoadSavedScenario = (sc) => {
@@ -448,37 +467,21 @@ export default function WeightedAverage() {
         <div className="container" style={{ maxWidth: '1120px' }}>
           
           <div style={{ backgroundColor: 'white', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
-            {/* Top Action Bar: Scenario Name, Save, Email Share, Copy Link, Clear & Reset */}
+            {/* Top Action Bar: Save, Email Share, Copy Link, Clear & Reset */}
             <div style={{ padding: '0.85rem 1.5rem', backgroundColor: '#F8FAFC', borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 260px', flexWrap: 'wrap' }}>
-                  <input
-                    type="text"
-                    value={scenarioName}
-                    onChange={(e) => setScenarioName(e.target.value)}
-                    placeholder="Scenario name (e.g., Smith Debt Consolidation)"
-                    aria-label="Scenario name"
-                    style={{
-                      flex: '1 1 230px',
-                      maxWidth: '310px',
-                      padding: '0.42rem 0.7rem',
-                      fontSize: '0.84rem',
-                      borderRadius: '6px',
-                      border: '1px solid #CBD5E1',
-                      backgroundColor: 'white',
-                      color: '#0F172A',
-                    }}
-                  />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    onClick={handleSaveScenario}
-                    title="Save this scenario privately on your device"
+                    onClick={handleOpenSavePanel}
+                    aria-expanded={isSavePanelOpen}
+                    title="Name and save this scenario privately on your device"
                     style={{
-                      padding: '0.42rem 0.85rem',
-                      fontSize: '0.82rem',
+                      padding: '0.45rem 0.9rem',
+                      fontSize: '0.84rem',
                       fontWeight: 700,
                       color: '#FFFFFF',
-                      backgroundColor: saveFeedback ? '#15803D' : '#166534',
+                      backgroundColor: saveFeedback ? '#15803D' : isSavePanelOpen ? '#14532D' : '#166534',
                       border: '1px solid #15803D',
                       borderRadius: '6px',
                       cursor: 'pointer',
@@ -491,8 +494,8 @@ export default function WeightedAverage() {
                     onClick={handleEmailScenario}
                     title="Share this exact scenario via email link"
                     style={{
-                      padding: '0.42rem 0.85rem',
-                      fontSize: '0.82rem',
+                      padding: '0.45rem 0.9rem',
+                      fontSize: '0.84rem',
                       fontWeight: 700,
                       color: 'var(--primary)',
                       backgroundColor: 'white',
@@ -508,8 +511,8 @@ export default function WeightedAverage() {
                     onClick={handleCopyShareLink}
                     title="Copy shareable link to this scenario"
                     style={{
-                      padding: '0.42rem 0.85rem',
-                      fontSize: '0.82rem',
+                      padding: '0.45rem 0.9rem',
+                      fontSize: '0.84rem',
                       fontWeight: 700,
                       color: copyFeedback ? '#FFFFFF' : 'var(--primary)',
                       backgroundColor: copyFeedback ? '#0468E9' : 'white',
@@ -557,6 +560,135 @@ export default function WeightedAverage() {
                   </button>
                 </div>
               </div>
+
+              {isSavePanelOpen && (
+                <div
+                  style={{
+                    marginTop: '0.75rem',
+                    padding: '0.9rem 1.05rem',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #BFDBFE',
+                    borderLeft: '4px solid var(--secondary, #0468E9)',
+                    borderRadius: '8px',
+                    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)',
+                  }}
+                >
+                  <form
+                    onSubmit={handleSaveScenario}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.55rem',
+                    }}
+                  >
+                    <label
+                      htmlFor="wa-scenario-name-input"
+                      style={{
+                        fontSize: '0.86rem',
+                        fontWeight: 700,
+                        color: 'var(--primary)',
+                      }}
+                    >
+                      Name this scenario to save it on this device:
+                    </label>
+                    <input
+                      id="wa-scenario-name-input"
+                      ref={scenarioNameInputRef}
+                      type="text"
+                      value={scenarioName}
+                      onChange={(e) => setScenarioName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          setIsSavePanelOpen(false);
+                        }
+                      }}
+                      placeholder="e.g., Pay Off Cards with HELOC"
+                      style={{
+                        flex: '1 1 220px',
+                        maxWidth: '300px',
+                        padding: '0.44rem 0.72rem',
+                        fontSize: '0.86rem',
+                        borderRadius: '6px',
+                        border: '1px solid #94A3B8',
+                        backgroundColor: '#FFFFFF',
+                        color: '#0F172A',
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      style={{
+                        padding: '0.45rem 0.95rem',
+                        fontSize: '0.84rem',
+                        fontWeight: 700,
+                        color: '#FFFFFF',
+                        backgroundColor: '#166534',
+                        border: '1px solid #15803D',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsSavePanelOpen(false)}
+                      style={{
+                        padding: '0.45rem 0.75rem',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        color: '#475569',
+                        backgroundColor: '#F1F5F9',
+                        border: '1px solid #CBD5E1',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </form>
+
+                  <div
+                    style={{
+                      marginTop: '0.75rem',
+                      padding: '0.65rem 0.85rem',
+                      backgroundColor: '#EFF6FF',
+                      border: '1px solid #BFDBFE',
+                      borderRadius: '6px',
+                      fontSize: '0.86rem',
+                      lineHeight: 1.5,
+                      color: '#1E3A8A',
+                    }}
+                  >
+                    🔒 <strong>Your entries and saved scenarios stay privately in your browser on this device.</strong>{' '}
+                    To share or back up your scenario, use the <strong>Email Scenario</strong> or <strong>Copy Link</strong> feature.
+                  </div>
+                </div>
+              )}
+
+              {saveFeedback && !isSavePanelOpen && (
+                <div
+                  role="status"
+                  style={{
+                    marginTop: '0.75rem',
+                    padding: '0.75rem 1rem',
+                    backgroundColor: '#F0FDF4',
+                    border: '1px solid #86EFAC',
+                    borderLeft: '4px solid #16A34A',
+                    borderRadius: '8px',
+                    fontSize: '0.88rem',
+                    lineHeight: 1.55,
+                    color: '#14532D',
+                  }}
+                >
+                  <div>
+                    <strong>✓ Saved &ldquo;{lastSavedName}&rdquo; on this device.</strong>
+                  </div>
+                  <div style={{ marginTop: '0.2rem' }}>
+                    🔒 Your entries and saved scenarios stay privately in your browser on this device. To share or back up your scenario, use the <strong>Email Scenario</strong> or <strong>Copy Link</strong> feature.
+                  </div>
+                </div>
+              )}
 
               {savedScenarios.length > 0 && (
                 <div
@@ -631,9 +763,11 @@ export default function WeightedAverage() {
                 </div>
               )}
 
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.45rem' }}>
-                🔒 Your entries and saved scenarios stay privately in your browser on this device.
-              </div>
+              {!isSavePanelOpen && !saveFeedback && (
+                <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '0.55rem' }}>
+                  🔒 Your entries and saved scenarios stay privately in your browser on this device. To share or back up your scenario, use <strong>Email Scenario</strong> or <strong>Copy Link</strong>.
+                </div>
+              )}
             </div>
 
             {/* Compact Debt Input Table */}

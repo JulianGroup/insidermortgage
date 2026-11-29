@@ -464,39 +464,60 @@ export default function EmailTaxScenarioModal({
               marginTop: '0.25rem',
             }}
           >
-            <button
-              type="button"
-              disabled={emailSending}
-              onClick={onClose}
-              style={{
-                padding: '0.5rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid #CBD5E1',
-                backgroundColor: '#FFFFFF',
-                color: '#334155',
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              {emailStatus?.type === 'success' ? 'Done' : 'Cancel'}
-            </button>
-            <button
-              type="submit"
-              disabled={emailSending}
-              style={{
-                padding: '0.5rem 1.15rem',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: emailSending ? '#64748B' : '#060A2D',
-                color: '#EFB51E',
-                fontSize: '0.85rem',
-                fontWeight: 800,
-                cursor: emailSending ? 'not-allowed' : 'pointer',
-              }}
-            >
-              {emailSending ? 'Sending...' : '✉️ Send Email'}
-            </button>
+            {emailStatus?.type === 'success' ? (
+              <button
+                type="button"
+                onClick={onClose}
+                style={{
+                  padding: '0.5rem 1.25rem',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: '#060A2D',
+                  color: '#EFB51E',
+                  fontSize: '0.85rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                Close
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={emailSending}
+                  onClick={onClose}
+                  style={{
+                    padding: '0.5rem 1rem',
+                    borderRadius: '8px',
+                    border: '1px solid #CBD5E1',
+                    backgroundColor: '#FFFFFF',
+                    color: '#334155',
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={emailSending}
+                  style={{
+                    padding: '0.5rem 1.15rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: emailSending ? '#64748B' : '#060A2D',
+                    color: '#EFB51E',
+                    fontSize: '0.85rem',
+                    fontWeight: 800,
+                    cursor: emailSending ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {emailSending ? 'Sending...' : '✉️ Send Email'}
+                </button>
+              </>
+            )}
           </div>
         </form>
       </div>

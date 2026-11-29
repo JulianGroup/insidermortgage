@@ -123,6 +123,26 @@ export default function DynamicUnitSchedule({
         </div>
       </div>
 
+      {saveFeedback && (
+        <div
+          role="status"
+          className="no-print"
+          style={{
+            marginBottom: '1rem',
+            padding: '0.7rem 0.9rem',
+            backgroundColor: '#F0FDF4',
+            border: '1px solid #86EFAC',
+            borderLeft: '4px solid #16A34A',
+            borderRadius: '8px',
+            fontSize: '0.84rem',
+            lineHeight: 1.5,
+            color: '#14532D',
+          }}
+        >
+          🔒 <strong>Saved.</strong> Your saved scenarios stay privately in your browser on this device. To share or back up your scenario, use the <strong>Email Scenario</strong> option.
+        </div>
+      )}
+
       {/* Property Address */}
       <div style={{ marginBottom: '1.15rem' }}>
         <label

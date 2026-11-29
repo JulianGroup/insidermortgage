@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   UnderwriteInputs,
@@ -119,6 +119,7 @@ export default function RentalAnalyzerContainer({
   const [activeMathMetric, setActiveMathMetric] = useState<MathMetricKey | null>(null);
   const [savedScenarios, setSavedScenarios] = useState<SavedScenario[]>([]);
   const [saveFeedback, setSaveFeedback] = useState(false);
+  const saveFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isCompareOpen, setIsCompareOpen] = useState(false);
 
   useEffect(() => {
@@ -486,7 +487,13 @@ export default function RentalAnalyzerContainer({
       // ignore storage quota errors
     }
     setSaveFeedback(true);
-    setTimeout(() => setSaveFeedback(false), 2200);
+    if (saveFeedbackTimerRef.current) {
+      clearTimeout(saveFeedbackTimerRef.current);
+    }
+    saveFeedbackTimerRef.current = setTimeout(() => {
+      setSaveFeedback(false);
+      saveFeedbackTimerRef.current = null;
+    }, 7000);
   };
 
   const handleLoadSavedScenario = (scenario: SavedScenario) => {

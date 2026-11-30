@@ -9,9 +9,18 @@ const Header = () => {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Close mobile menu automatically when route changes
+  // Close mobile menu and track in-site previous route when pathname changes
   useEffect(() => {
     setMobileMenuOpen(false);
+    try {
+      const prev = window.sessionStorage.getItem('im_nav_curr');
+      if (prev && prev !== pathname) {
+        window.sessionStorage.setItem('im_nav_prev', prev);
+      }
+      window.sessionStorage.setItem('im_nav_curr', pathname);
+    } catch {
+      // ignore storage errors
+    }
   }, [pathname]);
 
   const handleScroll = (e, id) => {

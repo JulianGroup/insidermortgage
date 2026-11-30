@@ -1,6 +1,7 @@
 "use client";
 import React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   getAuthorForPost,
   getActiveCategoriesForPost,
@@ -106,7 +107,28 @@ function renderInlineMarkdown(text) {
 }
 
 export default function BlogPostView({ post }) {
+  const router = useRouter();
   if (!post) return null;
+
+  const handleBack = () => {
+    if (typeof window !== 'undefined') {
+      let hasInternalPrev = false;
+      try {
+        hasInternalPrev = Boolean(window.sessionStorage.getItem('im_nav_prev'));
+      } catch {
+        // ignore storage errors
+      }
+      const isSameOriginReferrer =
+        Boolean(document.referrer) &&
+        document.referrer.startsWith(window.location.origin);
+
+      if (window.history.length > 1 && (hasInternalPrev || isSameOriginReferrer)) {
+        router.back();
+        return;
+      }
+    }
+    router.push('/resource-library');
+  };
 
   const author = getAuthorForPost(post);
   const categories = getActiveCategoriesForPost(post);
@@ -135,17 +157,21 @@ export default function BlogPostView({ post }) {
               marginBottom: '1.5rem',
             }}
           >
-            <Link
-              href="/resource-library"
+            <button
+              type="button"
+              onClick={handleBack}
               style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
                 color: 'var(--accent, #EFB51E)',
                 fontWeight: 600,
                 fontSize: '0.92rem',
-                textDecoration: 'none',
+                cursor: 'pointer',
               }}
             >
-              &larr; Back to Resource Library
-            </Link>
+              &larr; Back
+            </button>
 
             <ArticleShareBar post={post} theme="dark" />
           </div>

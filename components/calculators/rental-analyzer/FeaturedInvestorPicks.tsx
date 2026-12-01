@@ -210,13 +210,15 @@ export default function FeaturedInvestorPicks({
                   aria-pressed={isActive}
                   className={`ra-featured-card${isActive ? ' is-active' : ''}`}
                 >
-                  {/* Top Row: Property Street / Area + Unit / Loaded Pill */}
+                  {/* Top Row: Property Street / Area + Price + Unit / Loaded Pill */}
                   <div className="ra-featured-card-top">
                     <div style={{ minWidth: 0 }}>
                       <div className="ra-featured-card-title">{streetTitle}</div>
-                      {areaSubtitle && (
-                        <div className="ra-featured-card-area">{areaSubtitle}</div>
-                      )}
+                      <div className="ra-featured-card-area">
+                        {areaSubtitle
+                          ? `${areaSubtitle} · ${currencyFmt.format(purchasePrice)}`
+                          : currencyFmt.format(purchasePrice)}
+                      </div>
                     </div>
                     <div className="ra-featured-card-badges">
                       <span className="ra-featured-unit-pill">{unitBadge}</span>
@@ -226,14 +228,8 @@ export default function FeaturedInvestorPicks({
                     </div>
                   </div>
 
-                  {/* Middle Row: 3-Column Metrics Strip */}
+                  {/* Middle Row: 2-Column Emphasized Metrics Strip (Rent Factor & Cap Rate) */}
                   <div className="ra-featured-metrics">
-                    <div className="ra-featured-metric">
-                      <span className="ra-featured-metric-label">Price</span>
-                      <span className="ra-featured-metric-value">
-                        {currencyFmt.format(purchasePrice)}
-                      </span>
-                    </div>
                     <div className="ra-featured-metric">
                       <span className="ra-featured-metric-label">Rent Factor</span>
                       <span className="ra-featured-metric-value">

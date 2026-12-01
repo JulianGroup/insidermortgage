@@ -251,12 +251,17 @@ foreach ($rawScenarios as $idx => $sc) {
     }
 
     $agentHtml = '';
+    $hasValidListingUrl = (strpos($listingUrl, 'https://') === 0 || strpos($listingUrl, 'http://') === 0);
     if ($agentInfo !== '') {
-        $listingLinkHtml = (strpos($listingUrl, 'https://') === 0 || strpos($listingUrl, 'http://') === 0)
+        $listingLinkHtml = $hasValidListingUrl
             ? " &nbsp;·&nbsp; <a href=\"" . esc($listingUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0468E9;font-weight:bold;\">View Listing →</a>"
             : '';
         $agentHtml = "<div style=\"margin-top:8px;font-size:12px;color:#475569;\">"
             . "<strong>Curated Deal:</strong> " . esc($agentInfo) . $listingLinkHtml
+            . "</div>";
+    } elseif ($hasValidListingUrl) {
+        $agentHtml = "<div style=\"margin-top:8px;font-size:12px;color:#475569;\">"
+            . "<strong>Property Listing:</strong> <a href=\"" . esc($listingUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0468E9;font-weight:bold;\">View Original Listing →</a>"
             . "</div>";
     }
 

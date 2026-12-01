@@ -10,6 +10,7 @@ import {
 import { detectPropertyState } from './stateDetector';
 import { getDealClassification } from './dealClassifier';
 import { computeUnderwritingInsights } from './underwritingInsights';
+import { normalizeListingUrl, getListingSourceLabel } from './listingUrl';
 
 interface RentalAnalyzerPrintReportProps {
   inputs: UnderwriteInputs;
@@ -133,6 +134,23 @@ export default function RentalAnalyzerPrintReport({
             <div className="ra-print-address">
               {inputs.propertyAddress || 'Subject Investment Property'}
             </div>
+            {(() => {
+              const safeUrl = normalizeListingUrl(inputs.listingUrl);
+              if (!safeUrl) return null;
+              const srcLabel = getListingSourceLabel(safeUrl);
+              return (
+                <div style={{ fontSize: '7.5pt', color: '#CBD5E1', marginBottom: '2px' }}>
+                  <a
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: '#EFB51E', textDecoration: 'underline' }}
+                  >
+                    {srcLabel === 'Listing' ? 'View Property Listing' : `View Listing on ${srcLabel}`}
+                  </a>
+                </div>
+              );
+            })()}
             <div className="ra-print-submeta">
               <span className="ra-print-meta-pill">{unitTypeLabel}</span>
               {inputs.aduEnabled && (

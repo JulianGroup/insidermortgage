@@ -7,6 +7,7 @@ import {
   runUnderwriteModel,
 } from '../../../lib/financial-engine';
 import { FeaturedDeal } from './featuredDeals';
+import { normalizeListingUrl, getListingSourceLabel } from './listingUrl';
 
 export interface ComparableScenarioItem {
   id: string;
@@ -1035,6 +1036,31 @@ export default function CompareScenariosModal({
                     >
                       {c.item.name}
                     </div>
+                    {(() => {
+                      const safeUrl = normalizeListingUrl(
+                        c.item.inputs.listingUrl || c.item.featuredDeal?.listingUrl
+                      );
+                      if (!safeUrl) return null;
+                      const srcLabel = getListingSourceLabel(safeUrl);
+                      return (
+                        <div style={{ marginTop: '0.2rem' }}>
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              color: '#0468E9',
+                              textDecoration: 'underline',
+                              textUnderlineOffset: '2px',
+                            }}
+                          >
+                            {srcLabel === 'Listing' ? 'View Listing ↗' : `View on ${srcLabel} ↗`}
+                          </a>
+                        </div>
+                      );
+                    })()}
                     <button
                       type="button"
                       onClick={() => {

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { UnderwriteInputs, runUnderwriteModel } from '../../../lib/financial-engine';
 import { FeaturedDeal } from './featuredDeals';
 import { extractStreetAddress } from './stateDetector';
+import { normalizeListingUrl } from './listingUrl';
 
 export interface EmailScenarioOption {
   id: string;
@@ -223,7 +224,7 @@ export default function EmailRentalScenarioModal({
           refiNote,
           aduNote,
           agentInfo,
-          listingUrl: option.featuredDeal?.listingUrl ?? '',
+          listingUrl: normalizeListingUrl(inp.listingUrl) ?? option.featuredDeal?.listingUrl ?? '',
           shareUrl,
         };
       });

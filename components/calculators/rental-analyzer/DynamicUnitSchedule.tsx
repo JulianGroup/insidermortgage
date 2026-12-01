@@ -3,10 +3,13 @@
 import React from 'react';
 import { NumericFormat } from 'react-number-format';
 import { UnitInput } from '../../../lib/financial-engine';
+import { normalizeListingUrl, getListingSourceLabel } from './listingUrl';
 
 interface DynamicUnitScheduleProps {
   propertyAddress: string;
   onAddressChange: (address: string) => void;
+  listingUrl?: string;
+  onListingUrlChange?: (url: string) => void;
   unitCount: 1 | 2 | 3 | 4;
   onUnitCountChange: (count: 1 | 2 | 3 | 4) => void;
   units: UnitInput[];
@@ -33,6 +36,8 @@ const currencyFmt = new Intl.NumberFormat('en-US', {
 export default function DynamicUnitSchedule({
   propertyAddress,
   onAddressChange,
+  listingUrl = '',
+  onListingUrlChange,
   unitCount,
   onUnitCountChange,
   units,
@@ -42,6 +47,8 @@ export default function DynamicUnitSchedule({
   onSaveScenario,
   saveFeedback = false,
 }: DynamicUnitScheduleProps) {
+  const safeListingUrl = normalizeListingUrl(listingUrl);
+  const listingSourceLabel = getListingSourceLabel(listingUrl);
   return (
     <div className="ra-card">
       <div
@@ -144,7 +151,7 @@ export default function DynamicUnitSchedule({
       )}
 
       {/* Property Address */}
-      <div style={{ marginBottom: '1.15rem' }}>
+      <div style={{ marginBottom: '0.9rem' }}>
         <label
           htmlFor="ra-property-address"
           style={{
@@ -166,6 +173,67 @@ export default function DynamicUnitSchedule({
           placeholder="Enter property address (e.g. 123 Main St, San Diego, CA)"
         />
       </div>
+
+      {/* Listing Link (Optional) */}
+      {onListingUrlChange && (
+        <div style={{ marginBottom: '1.15rem' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              marginBottom: '0.35rem',
+              flexWrap: 'wrap',
+            }}
+          >
+            <label
+              htmlFor="ra-listing-url"
+              style={{
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                color: '#334155',
+              }}
+            >
+              Property Listing Link{' '}
+              <span style={{ fontWeight: 400, color: '#64748B' }}>(Optional)</span>
+            </label>
+            {safeListingUrl && (
+              <a
+                href={safeListingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="no-print"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  color: '#0468E9',
+                  backgroundColor: '#EFF6FF',
+                  border: '1px solid #BFDBFE',
+                  borderRadius: '999px',
+                  padding: '0.16rem 0.6rem',
+                  textDecoration: 'none',
+                }}
+              >
+                {listingSourceLabel === 'Listing'
+                  ? 'Open Listing ↗'
+                  : `View on ${listingSourceLabel} ↗`}
+              </a>
+            )}
+          </div>
+          <input
+            id="ra-listing-url"
+            type="url"
+            className="ra-input"
+            value={listingUrl}
+            onChange={(e) => onListingUrlChange(e.target.value)}
+            placeholder="Paste Zillow, Redfin, LoopNet, Realtor.com, or agent listing URL"
+          />
+        </div>
+      )}
 
       {/* Segmented 1-4 Unit Toggle */}
       <div style={{ marginBottom: '1.25rem' }}>

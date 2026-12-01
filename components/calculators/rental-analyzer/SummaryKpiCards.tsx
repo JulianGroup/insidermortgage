@@ -5,6 +5,7 @@ import { UnderwriteInputs, UnderwriteSummary } from '../../../lib/financial-engi
 import { MathMetricKey } from './MathReceiptModal';
 import InitialMonthlyPitiaCard from './InitialMonthlyPitiaCard';
 import { FeaturedDeal } from './featuredDeals';
+import { normalizeListingUrl, getListingSourceLabel } from './listingUrl';
 
 interface SummaryKpiCardsProps {
   inputs: UnderwriteInputs;
@@ -92,6 +93,34 @@ export default function SummaryKpiCards({
             <h3 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#FFFFFF' }}>
               {inputs.propertyAddress || 'Subject Investment Property'}
             </h3>
+            {(() => {
+              const safeUrl = normalizeListingUrl(inputs.listingUrl);
+              if (!safeUrl || (featuredDeal?.listingUrl && safeUrl === normalizeListingUrl(featuredDeal.listingUrl))) {
+                return null;
+              }
+              const source = getListingSourceLabel(safeUrl);
+              return (
+                <a
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="no-print"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.25rem',
+                    marginTop: '0.4rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: '#EFB51E',
+                    textDecoration: 'underline',
+                    textUnderlineOffset: '2px',
+                  }}
+                >
+                  {source === 'Listing' ? 'View Property Listing ↗' : `View Listing on ${source} ↗`}
+                </a>
+              );
+            })()}
           </div>
         </div>
 

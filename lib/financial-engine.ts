@@ -7,6 +7,7 @@ export interface UnitInput {
 
 export interface UnderwriteInputs {
   propertyAddress: string;
+  listingUrl?: string;
   unitCount: 1 | 2 | 3 | 4;
   units: UnitInput[];
   purchasePrice: number;

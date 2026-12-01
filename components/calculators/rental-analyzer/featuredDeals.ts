@@ -3,6 +3,9 @@ import { UnderwriteInputs, UnitInput } from '../../../lib/financial-engine';
 export interface FeaturedAgent {
   name: string;
   brokerage?: string;
+  shortBrokerage?: string;
+  curatorRole?: 'team' | 'partner-agent';
+  photoUrl?: string;
   phone: string;
   email: string;
 }
@@ -10,6 +13,7 @@ export interface FeaturedAgent {
 export interface FeaturedDeal {
   id: string;
   buttonLabel: string;
+  areaLabel?: string;
   agent: FeaturedAgent;
   dealHighlight?: string;
   listingUrl?: string;
@@ -34,9 +38,12 @@ export const FEATURED_DEALS: FeaturedDeal[] = [
   {
     id: 'crawford',
     buttonLabel: '6234 Crawford (1-Unit) · Rakesh Jain',
+    areaLabel: 'San Diego, CA 92120',
     agent: {
       name: 'Rakesh Jain',
       brokerage: 'Insider Mortgage · CA DRE #01336748 / NMLS #240594',
+      shortBrokerage: 'Insider Mortgage',
+      curatorRole: 'team',
       phone: '(858) 848-5653',
       email: 'Rjain@insidermtg.com',
     },
@@ -54,9 +61,12 @@ export const FEATURED_DEALS: FeaturedDeal[] = [
   {
     id: 'tam-o-shanter',
     buttonLabel: '535 Tam O Shanter (Duplex) · David Sider',
+    areaLabel: 'San Marcos, CA 92069',
     agent: {
       name: 'David Sider',
       brokerage: 'Insider Mortgage · NMLS #254108',
+      shortBrokerage: 'Insider Mortgage',
+      curatorRole: 'team',
       phone: '(858) 848-5653',
       email: 'DSider@InsiderMtg.com',
     },
@@ -77,9 +87,12 @@ export const FEATURED_DEALS: FeaturedDeal[] = [
   {
     id: 'fourplex',
     buttonLabel: 'Normal Heights 4-Plex · Insider Mortgage',
+    areaLabel: 'San Diego, CA 92116',
     agent: {
       name: 'David Sider & Rakesh Jain',
       brokerage: 'Insider Mortgage · NMLS #254108 / #240594',
+      shortBrokerage: 'Insider Mortgage',
+      curatorRole: 'team',
       phone: '(858) 848-5653',
       email: 'Rjain@insidermtg.com',
     },

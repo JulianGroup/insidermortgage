@@ -24,6 +24,7 @@ import {
   extractStreetAddress,
 } from './stateDetector';
 import { FEATURED_DEALS, FeaturedDeal } from './featuredDeals';
+import FeaturedInvestorPicks from './FeaturedInvestorPicks';
 import './rental-analyzer.css';
 
 export interface RentalAnalyzerContainerProps {
@@ -633,47 +634,12 @@ export default function RentalAnalyzerContainer({
             </p>
           </div>
 
-          {/* Featured Investor Picks + Saved Properties */}
-          <div className="no-print">
-            <div
-              style={{
-                fontSize: '0.73rem',
-                fontWeight: 700,
-                color: '#EFB51E',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginBottom: '0.45rem',
-              }}
-            >
-              ⭐ Featured Investor Picks — Curated by Team Insider &amp; Partner Agents:
-            </div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              {FEATURED_DEALS.map((deal) => (
-                <button
-                  key={deal.id}
-                  type="button"
-                  onClick={() => loadFeaturedDeal(deal)}
-                  style={{
-                    padding: '0.5rem 0.9rem',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(255,255,255,0.28)',
-                    backgroundColor:
-                      activePreset === deal.id ? '#EFB51E' : 'rgba(255,255,255,0.1)',
-                    color: activePreset === deal.id ? '#060A2D' : '#FFFFFF',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {deal.buttonLabel}
-                </button>
-              ))}
-            </div>
-
-            {savedScenarios.length > 0 && (
+          {/* Saved Properties on this Device */}
+          {savedScenarios.length > 0 && (
+            <div className="no-print">
               <div
                 style={{
-                  marginTop: '0.85rem',
+                  marginTop: '0.25rem',
                   padding: '0.75rem 1rem',
                   borderRadius: '10px',
                   backgroundColor: 'rgba(255, 255, 255, 0.18)',
@@ -752,13 +718,21 @@ export default function RentalAnalyzerContainer({
                   })}
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 
+      {/* Featured Investor Picks — White MLS-Style Deal Cards */}
+      <FeaturedInvestorPicks
+        deals={FEATURED_DEALS}
+        baseInputs={INITIAL_DUPLEX_INPUTS}
+        activePreset={activePreset}
+        onSelectDeal={loadFeaturedDeal}
+      />
+
       {/* Main Workspace */}
-      <div className="ra-container" style={{ marginTop: '2rem' }}>
+      <div className="ra-container" style={{ marginTop: '1.5rem' }}>
         {/* Top Two-Column Grid: Left (Inputs) + Right (Snapshot, 5/10-Yr Cards, What-If) */}
         <div className="ra-main-grid">
           {/* Left Column: Unit Schedule & Acquisition/OpEx/Exit Sliders */}

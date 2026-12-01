@@ -228,23 +228,28 @@ export default function FeaturedInvestorPicks({
                     </div>
                   </div>
 
-                  {/* Middle Row: 2-Column Emphasized Metrics Strip (Rent Factor & Cap Rate) */}
-                  <div className="ra-featured-metrics">
-                    <div className="ra-featured-metric">
-                      <span className="ra-featured-metric-label">Rent Factor</span>
-                      <span className="ra-featured-metric-value">
-                        {rentFactor.toFixed(2)}%
-                      </span>
+                  {/* Middle Row: Open Rent Factor & Cap Rate + Analyze cue */}
+                  <div className="ra-featured-metrics-row">
+                    <div className="ra-featured-metrics">
+                      <div className="ra-featured-metric">
+                        <span className="ra-featured-metric-value">
+                          {rentFactor.toFixed(2)}%
+                        </span>
+                        <span className="ra-featured-metric-label">Rent Factor</span>
+                      </div>
+                      <div className="ra-featured-metric">
+                        <span className="ra-featured-metric-value">
+                          {capRate.toFixed(2)}%
+                        </span>
+                        <span className="ra-featured-metric-label">Cap Rate</span>
+                      </div>
                     </div>
-                    <div className="ra-featured-metric">
-                      <span className="ra-featured-metric-label">Cap Rate</span>
-                      <span className="ra-featured-metric-value">
-                        {capRate.toFixed(2)}%
-                      </span>
-                    </div>
+                    <span className="ra-featured-load-cue">
+                      {isActive ? 'Viewing' : 'Analyze →'}
+                    </span>
                   </div>
 
-                  {/* Bottom Row: Curator Attribution + Action Cue */}
+                  {/* Bottom Row: Dedicated Full-Width Curator & Brokerage Attribution */}
                   <div className="ra-featured-curator-row">
                     <div className="ra-featured-curator-left">
                       {renderCuratorAvatar(deal)}
@@ -265,9 +270,6 @@ export default function FeaturedInvestorPicks({
                         </div>
                       </div>
                     </div>
-                    <span className="ra-featured-load-cue">
-                      {isActive ? 'Viewing' : 'Analyze →'}
-                    </span>
                   </div>
                 </button>
               );

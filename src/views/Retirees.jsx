@@ -268,25 +268,70 @@ const Retirees = () => {
       {/* 1. Hero Section */}
       <section className="se-hero animate-fade-in">
         <div className="container">
-          <h1>MORTGAGES &amp; HOME EQUITY STRATEGY FOR RETIREES</h1>
+          <h1>RETIREES</h1>
           <h2 className="se-hero-subheadline">
-            Smart Financing Without a W-2 — Protect Your Liquidity, Your Spouse &amp; Your Independence
+            Team Insider, “Retirement Mortgage Specialists”
           </h2>
-          <p style={{ marginBottom: '1rem' }}>
-            Retirement shouldn’t mean feeling locked out by banks just because your paycheck stopped—or making irreversible housing and savings decisions out of guesswork.
-          </p>
-          <p style={{ marginBottom: '1rem' }}>
-            Whether you’re weighing whether to pay off your mortgage, preparing your home for the next 10+ years, downsizing into a single-story home, building an ADU, or helping family buy a home while you’re here to enjoy it, the right strategy protects both your lifestyle and your nest egg.
-          </p>
           <p>
-            Our job is to lay out every practical financing path in plain English—zero sales pressure—so you can make confident decisions alongside your financial advisor and CPA.
+            We focus on the BIG PICTURE of debt management and tax savings. Whether or not you are currently retired, or one day will be, it’s essential to develop a strategy for managing mortgage debt, preserving wealth, maintaining liquidity and minimizing unnecessary taxes. We work closely with retirees, their financial advisors, CPAs and estate planning attorneys to put the many pieces of the jigsaw puzzle together to build the appropriate financial retirement plan.
           </p>
         </div>
       </section>
 
-      {/* 2. Intro Framing: The "3-Legged Stool" Approach */}
+      {/* 2. Intro Framing: Retirement Mindset + The "3-Legged Stool" Approach */}
       <section className="section" style={{ paddingBottom: '2rem', paddingTop: 'var(--space-12)' }}>
         <div className="container" style={{ maxWidth: '880px' }}>
+          {/* New Intro Section: Retirement Changes the Way We Think About Mortgages and Debt */}
+          <div style={{ marginBottom: '3.25rem' }}>
+            <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+              <h2 style={{ color: 'var(--primary)', marginBottom: 0, fontSize: '2rem' }}>
+                Retirement Changes the Way We Think About Mortgages and Debt
+              </h2>
+            </div>
+
+            <div
+              style={{
+                padding: 'clamp(1.75rem, 4vw, 2.5rem)',
+                backgroundColor: 'white',
+                borderRadius: 'var(--radius-lg)',
+                boxShadow: 'var(--shadow-sm)',
+                borderTop: '4px solid var(--secondary)',
+                fontSize: '1.12rem',
+                color: 'var(--text-secondary)',
+                lineHeight: 1.75,
+              }}
+            >
+              <p style={{ marginBottom: '1.1rem' }}>
+                <strong style={{ color: 'var(--primary)' }}>For those not yet retired:</strong>{' '}
+                <span style={{ color: 'var(--primary)', fontWeight: 600 }}>
+                  Learn More: Mortgage and Refinance Strategies Leading Up to Retirement
+                </span>{' '}
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '0.15rem 0.6rem',
+                    borderRadius: '999px',
+                    backgroundColor: 'rgba(239, 181, 30, 0.16)',
+                    border: '1px solid rgba(239, 181, 30, 0.45)',
+                    color: '#92400E',
+                    fontSize: '0.74rem',
+                    fontWeight: 800,
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase',
+                    verticalAlign: 'middle',
+                    marginLeft: '0.25rem',
+                  }}
+                >
+                  Coming Soon
+                </span>
+              </p>
+              <p style={{ marginBottom: 0 }}>
+                <strong style={{ color: 'var(--primary)' }}>For those who have already retired</strong>, there is often a different set of financial priorities. The focus shifts from accumulating wealth to preserving it, generating dependable cash flow, minimizing unnecessary taxes and maintaining financial flexibility.
+              </p>
+            </div>
+          </div>
+
           <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
             <h2 style={{ color: 'var(--primary)', marginBottom: '0.5rem', fontSize: '2rem' }}>
               Your Home Equity Belongs in Your Retirement Plan

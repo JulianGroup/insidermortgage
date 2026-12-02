@@ -116,7 +116,7 @@ export const seoPages = [
   {
     slug: 'first-time',
     title: 'FIRST-TIME HOME BUYERS',
-    heroSubheadline: 'Step-by-Step Mortgage Guidance, Low-Down-Payment Strategies & Clear Numbers',
+    heroSubheadline: 'Step-by-Step Guidance, Down-Payment Strategies & Clear Numbers',
     seoTitle: 'San Diego First-Time Home Buyer Loans | Insider Mortgage',
     seoDescription: 'Navigate your first home purchase with confidence. Get a step-by-step roadmap, low-down-payment strategies, custom video breakdowns, and direct guidance from David Sider and Rakesh Jain.',
     heroSubtitle: [

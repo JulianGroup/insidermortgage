@@ -28,6 +28,11 @@
   margin: 0 auto;
 }
 
+.se-hero.se-hero-justify p {
+  text-align: justify;
+  text-justify: inter-word;
+}
+
 .programs-grid {
   display: grid;
   gap: var(--space-8);

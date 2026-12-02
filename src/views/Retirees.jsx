@@ -266,7 +266,7 @@ const Retirees = () => {
   return (
     <main>
       {/* 1. Hero Section */}
-      <section className="se-hero animate-fade-in">
+      <section className="se-hero se-hero-justify animate-fade-in">
         <div className="container">
           <h1>RETIREES</h1>
           <h2 className="se-hero-subheadline">

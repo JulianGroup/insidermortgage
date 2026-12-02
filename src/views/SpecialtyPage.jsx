@@ -179,7 +179,7 @@ const SpecialtyPage = ({ data }) => {
   return (
     <>
       <main>
-        <section className="se-hero animate-fade-in">
+        <section className="se-hero se-hero-justify animate-fade-in">
           <div className="container">
             <h1>{data.title}</h1>
             {data.heroSubheadline && (

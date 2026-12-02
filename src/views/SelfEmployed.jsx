@@ -6,7 +6,7 @@ import './SelfEmployed.css';
 const SelfEmployed = () => {
   return (
     <main>
-      <section className="se-hero animate-fade-in">
+      <section className="se-hero se-hero-justify animate-fade-in">
         <div className="container">
           <h1>Mortgages for the Self-Employed</h1>
           <p>

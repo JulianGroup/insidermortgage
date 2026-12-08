@@ -1,10 +1,15 @@
 "use client";
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import ScheduleCallForm from '../components/ScheduleCallForm';
 import CurrencyInput from '../components/CurrencyInput';
 import RelatedInsights from '../components/blog/RelatedInsights';
 import { lookupCAZipTaxRate } from '../data/caZipTaxRates';
+
+const STORAGE_KEY_ACTIVE = 'insider_mortgage_prop19_active_v1';
+const STORAGE_KEY_SAVED_SCENARIOS = 'insider_mortgage_prop19_saved_scenarios_v1';
+const STORAGE_KEY_USER_EMAIL = 'insider_mortgage_prop19_user_email_v1';
+const FALLBACK_USER_EMAIL_KEY = 'insider_mortgage_wa_user_email_v1';
 
 const COUNTY_BOE19B_LINKS = [
   { name: 'Alameda County', url: 'https://www.capropeforms.org/counties/alameda/form/BOE-19-B/2026' },
@@ -33,6 +38,166 @@ export default function CAProp19Calculator() {
   const [taxRateManuallyEdited, setTaxRateManuallyEdited] = useState(false);
   const [melloRoosAnnual, setMelloRoosAnnual] = useState('');
   const [selectedCountyUrl, setSelectedCountyUrl] = useState('');
+
+  // Save & Share Scenario state
+  const [isHydrated, setIsHydrated] = useState(false);
+  const [scenarioName, setScenarioName] = useState('');
+  const [savedScenarios, setSavedScenarios] = useState([]);
+  const [activeScenarioId, setActiveScenarioId] = useState(null);
+  const [saveFeedback, setSaveFeedback] = useState(false);
+  const [lastSavedName, setLastSavedName] = useState('');
+  const [copyFeedback, setCopyFeedback] = useState(false);
+  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
+  const [otherEmails, setOtherEmails] = useState('');
+  const [shareWithTeam, setShareWithTeam] = useState(false);
+  const [emailNote, setEmailNote] = useState('');
+  const [emailHoneypot, setEmailHoneypot] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailStatus, setEmailStatus] = useState(null);
+
+  const applyScenarioData = (data) => {
+    if (!data || typeof data !== 'object') return;
+    setAddress(typeof data.address === 'string' ? data.address : '');
+    setNetTaxableValue(data.netTaxableValue !== undefined && data.netTaxableValue !== null ? String(data.netTaxableValue) : '');
+    setSalePrice(data.salePrice !== undefined && data.salePrice !== null ? String(data.salePrice) : '');
+    setPurchasePrice(data.purchasePrice !== undefined && data.purchasePrice !== null ? String(data.purchasePrice) : '');
+
+    const parsedTiming = parseFloat(data.timingMultiplier);
+    if (parsedTiming === 1.0 || parsedTiming === 1.05 || parsedTiming === 1.1) {
+      setTimingMultiplier(parsedTiming);
+    } else {
+      setTimingMultiplier(1.05);
+    }
+
+    const zip = typeof data.replacementZip === 'string' ? data.replacementZip.replace(/\D/g, '').slice(0, 5) : '';
+    setReplacementZip(zip);
+    let matchedCountyUrl = '';
+    if (zip.length === 5) {
+      const match = lookupCAZipTaxRate(zip);
+      if (match) {
+        setZipLookupResult(match);
+        setZipNotFound(false);
+        const countyLink = COUNTY_BOE19B_LINKS.find((c) => c.name === match.county);
+        if (countyLink) matchedCountyUrl = countyLink.url;
+      } else {
+        setZipLookupResult(null);
+        setZipNotFound(true);
+      }
+    } else {
+      setZipLookupResult(null);
+      setZipNotFound(false);
+    }
+
+    setTaxRate(data.taxRate !== undefined && data.taxRate !== null && String(data.taxRate) !== '' ? String(data.taxRate) : '1.15');
+    setTaxRateManuallyEdited(Boolean(data.taxRateManuallyEdited));
+    setMelloRoosAnnual(data.melloRoosAnnual !== undefined && data.melloRoosAnnual !== null ? String(data.melloRoosAnnual) : '');
+    setSelectedCountyUrl(typeof data.selectedCountyUrl === 'string' ? data.selectedCountyUrl : matchedCountyUrl);
+  };
+
+  // Load saved scenarios, user email, optional shared ?s= URL state, and last entries on mount
+  useEffect(() => {
+    try {
+      const savedEmail =
+        window.localStorage.getItem(STORAGE_KEY_USER_EMAIL) ||
+        window.localStorage.getItem(FALLBACK_USER_EMAIL_KEY);
+      if (savedEmail) {
+        setUserEmail(savedEmail);
+      }
+
+      const savedListRaw = window.localStorage.getItem(STORAGE_KEY_SAVED_SCENARIOS);
+      if (savedListRaw) {
+        const parsedList = JSON.parse(savedListRaw);
+        if (Array.isArray(parsedList)) {
+          setSavedScenarios(parsedList);
+        }
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const encoded = params.get('s');
+      let loadedFromUrl = false;
+      if (encoded) {
+        try {
+          const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+          const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+          const rawStr = window.atob(padded);
+          const decodedJson = decodeURIComponent(escape(rawStr));
+          const parsedUrl = JSON.parse(decodedJson);
+          if (parsedUrl && typeof parsedUrl === 'object') {
+            applyScenarioData(parsedUrl);
+            if (typeof parsedUrl.name === 'string') {
+              setScenarioName(parsedUrl.name);
+            }
+            loadedFromUrl = true;
+          }
+        } catch {
+          // ignore malformed share URL parameter
+        }
+      }
+
+      if (!loadedFromUrl) {
+        const activeRaw = window.localStorage.getItem(STORAGE_KEY_ACTIVE);
+        if (activeRaw) {
+          const parsedActive = JSON.parse(activeRaw);
+          if (parsedActive && typeof parsedActive === 'object') {
+            applyScenarioData(parsedActive);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Unable to read Prop 19 state from localStorage:', err);
+    } finally {
+      setIsHydrated(true);
+    }
+  }, []);
+
+  // Persist active calculator inputs on this device
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY_ACTIVE,
+        JSON.stringify({
+          address,
+          netTaxableValue,
+          salePrice,
+          purchasePrice,
+          timingMultiplier,
+          replacementZip,
+          taxRate,
+          taxRateManuallyEdited,
+          melloRoosAnnual,
+          selectedCountyUrl
+        })
+      );
+    } catch (err) {
+      console.warn('Unable to write Prop 19 state to localStorage:', err);
+    }
+  }, [
+    isHydrated,
+    address,
+    netTaxableValue,
+    salePrice,
+    purchasePrice,
+    timingMultiplier,
+    replacementZip,
+    taxRate,
+    taxRateManuallyEdited,
+    melloRoosAnnual,
+    selectedCountyUrl
+  ]);
+
+  // Close email modal on Escape
+  useEffect(() => {
+    if (!isEmailModalOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !emailSending) {
+        setIsEmailModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isEmailModalOpen, emailSending]);
 
   const handleReplacementZipChange = (e) => {
     const digits = e.target.value.replace(/\D/g, '').slice(0, 5);
@@ -149,6 +314,202 @@ export default function CAProp19Calculator() {
       cumulativeSavings
     };
   }, [netTaxableValue, salePrice, purchasePrice, timingMultiplier, taxRate, melloRoosAnnual]);
+
+  const getEffectiveScenarioName = () => scenarioName.trim() || streetName || 'California Prop 19 Scenario';
+
+  const buildShareUrl = () => {
+    if (typeof window === 'undefined') return '';
+    try {
+      const payload = {
+        name: scenarioName.trim(),
+        address,
+        netTaxableValue,
+        salePrice,
+        purchasePrice,
+        timingMultiplier,
+        replacementZip,
+        taxRate,
+        taxRateManuallyEdited,
+        melloRoosAnnual,
+        selectedCountyUrl
+      };
+      const utf8Bytes = unescape(encodeURIComponent(JSON.stringify(payload)));
+      const b64url = window
+        .btoa(utf8Bytes)
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+      const pathname = window.location.pathname.endsWith('/')
+        ? window.location.pathname
+        : `${window.location.pathname}/`;
+      return `${window.location.origin}${pathname}?s=${b64url}`;
+    } catch {
+      return window.location.href;
+    }
+  };
+
+  const handleSaveScenario = (e) => {
+    if (e && typeof e.preventDefault === 'function') {
+      e.preventDefault();
+    }
+    if (typeof window === 'undefined') return;
+    let resolvedName = scenarioName.trim() || streetName;
+    if (!resolvedName) {
+      let n = 1;
+      while (savedScenarios.some((s) => s.name === `Scenario ${n}`)) {
+        n += 1;
+      }
+      resolvedName = `Scenario ${n}`;
+    }
+    setScenarioName(resolvedName);
+
+    const id = resolvedName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `scenario-${Date.now()}`;
+    const entry = {
+      id,
+      name: resolvedName,
+      savedAt: new Date().toISOString(),
+      address,
+      netTaxableValue,
+      salePrice,
+      purchasePrice,
+      timingMultiplier,
+      replacementZip,
+      taxRate,
+      taxRateManuallyEdited,
+      melloRoosAnnual,
+      selectedCountyUrl
+    };
+    const nextList = [entry, ...savedScenarios.filter((s) => s.id !== id)].slice(0, 15);
+    setSavedScenarios(nextList);
+    setActiveScenarioId(id);
+    setLastSavedName(resolvedName);
+    try {
+      window.localStorage.setItem(STORAGE_KEY_SAVED_SCENARIOS, JSON.stringify(nextList));
+    } catch (err) {
+      console.warn('Unable to save Prop 19 scenario to localStorage:', err);
+    }
+    setSaveFeedback(true);
+    setTimeout(() => setSaveFeedback(false), 5000);
+  };
+
+  const handleLoadSavedScenario = (sc) => {
+    applyScenarioData(sc);
+    setScenarioName(sc.name || '');
+    setActiveScenarioId(sc.id);
+  };
+
+  const handleDeleteSavedScenario = (id, e) => {
+    e.stopPropagation();
+    const nextList = savedScenarios.filter((s) => s.id !== id);
+    setSavedScenarios(nextList);
+    if (activeScenarioId === id) {
+      setActiveScenarioId(null);
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(STORAGE_KEY_SAVED_SCENARIOS, JSON.stringify(nextList));
+      } catch (err) {
+        console.warn('Unable to update saved Prop 19 scenarios:', err);
+      }
+    }
+  };
+
+  const handleCopyShareLink = async () => {
+    if (typeof window === 'undefined') return;
+    const shareUrl = buildShareUrl();
+    try {
+      window.history.replaceState({}, '', shareUrl);
+      await navigator.clipboard.writeText(shareUrl);
+      setCopyFeedback(true);
+      setTimeout(() => setCopyFeedback(false), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleEmailScenario = () => {
+    setEmailStatus(null);
+    setIsEmailModalOpen(true);
+  };
+
+  const handleSendEmailScenario = async (e) => {
+    e.preventDefault();
+    const trimmedUser = userEmail.trim();
+    if (!trimmedUser || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedUser)) {
+      setEmailStatus({ type: 'error', message: 'Please enter a valid email address.' });
+      return;
+    }
+
+    const parsedOthers = otherEmails
+      .split(/[,;\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const addr of parsedOthers) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) {
+        setEmailStatus({ type: 'error', message: `Invalid email address: ${addr}` });
+        return;
+      }
+    }
+
+    const totalCount = 1 + parsedOthers.length + (shareWithTeam ? 1 : 0);
+    if (totalCount > 5) {
+      setEmailStatus({ type: 'error', message: 'You can send to up to 5 recipients at a time.' });
+      return;
+    }
+
+    const shareUrl = buildShareUrl();
+    try {
+      window.localStorage.setItem(STORAGE_KEY_USER_EMAIL, trimmedUser);
+      window.history.replaceState({}, '', shareUrl);
+    } catch {
+      // ignore storage/history errors
+    }
+
+    setEmailSending(true);
+    setEmailStatus(null);
+    try {
+      const res = await fetch('/send-prop19-scenario.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          senderEmail: trimmedUser,
+          otherEmails: parsedOthers,
+          shareWithTeam,
+          note: emailNote.trim(),
+          scenarioName: getEffectiveScenarioName(),
+          shareUrl,
+          scenario: {
+            address,
+            replacementZip,
+            replacementCounty: zipLookupResult?.county || '',
+            timingMultiplier
+          },
+          calculations,
+          website: emailHoneypot
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.status !== 'success') {
+        throw new Error(data.message || 'Unable to send email right now.');
+      }
+      setEmailStatus({
+        type: 'success',
+        message: `✓ Scenario email sent to ${[
+          trimmedUser,
+          ...parsedOthers,
+          ...(shareWithTeam ? ['dsrj@insidermtg.com'] : [])
+        ].join(', ')}!`
+      });
+      setEmailNote('');
+    } catch (err) {
+      setEmailStatus({
+        type: 'error',
+        message: err?.message || 'Unable to send email right now. Please try again.'
+      });
+    } finally {
+      setEmailSending(false);
+    }
+  };
 
   return (
     <main style={{ minHeight: '100vh', backgroundColor: '#f8fafc', color: '#0f172a', paddingBottom: '5rem' }}>
@@ -297,34 +658,68 @@ export default function CAProp19Calculator() {
               {/* Price Fields & Replacement Tax Rate grouped by Property */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', alignItems: 'start' }}>
                 {/* Departing / Current Residence Column */}
-                <div>
-                  <div
-                    title={streetName || 'Departing Residence'}
-                    style={{
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      color: '#060a2d',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.03em',
-                      marginBottom: '3px',
-                      minHeight: '1.2em',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis'
-                    }}
-                  >
-                    {streetName || 'Departing Residence'}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                  <div>
+                    <div
+                      title={streetName || 'Departing Residence'}
+                      style={{
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        color: '#060a2d',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.03em',
+                        marginBottom: '3px',
+                        minHeight: '1.2em',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                    >
+                      {streetName || 'Departing Residence'}
+                    </div>
+                    <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
+                      {timingMultiplier > 1.0 ? 'Expected Sales Price ($)' : 'Original Home Sale Price ($)'}
+                    </label>
+                    <CurrencyInput
+                      value={salePrice}
+                      onChange={setSalePrice}
+                      placeholder="$0"
+                      max={99999999}
+                      style={{ width: '100%', maxWidth: '210px', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem', fontVariantNumeric: 'tabular-nums' }}
+                    />
                   </div>
-                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
-                    {timingMultiplier > 1.0 ? 'Expected Sales Price ($)' : 'Original Home Sale Price ($)'}
-                  </label>
-                  <CurrencyInput
-                    value={salePrice}
-                    onChange={setSalePrice}
-                    placeholder="$0"
-                    max={99999999}
-                    style={{ width: '100%', maxWidth: '210px', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem', fontVariantNumeric: 'tabular-nums' }}
-                  />
+
+                  {timingMultiplier === 1.0 && (
+                    <div
+                      role="note"
+                      aria-label="Buying before selling Proposition 19 rules"
+                      style={{
+                        backgroundColor: '#fefce8',
+                        border: '1px solid #fde68a',
+                        borderLeft: '3px solid #d97706',
+                        borderRadius: '10px',
+                        padding: '12px 14px',
+                        fontSize: '0.8rem',
+                        color: '#334155',
+                        lineHeight: 1.5
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, color: '#060a2d', marginBottom: '6px', fontSize: '0.83rem' }}>
+                        Buying Before Selling: Key Prop 19 Rules
+                      </div>
+                      <ul style={{ margin: 0, paddingLeft: '16px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <li>
+                          <strong style={{ color: '#0f172a' }}>2-Year Sale Deadline:</strong> Your current primary residence must sell within <strong>2 years</strong> of buying the replacement home.
+                        </li>
+                        <li>
+                          <strong style={{ color: '#0f172a' }}>Sale Required:</strong> You must sell your departing home to qualify—keeping it as a rental or second home disqualifies the Prop 19 transfer.
+                        </li>
+                        <li>
+                          <strong style={{ color: '#0f172a' }}>Interim Taxes:</strong> Until your current home sells, you pay full market-value taxes on the new home (no retroactive refund). File Form BOE-19-B after both escrows close.
+                        </li>
+                      </ul>
+                    </div>
+                  )}
                 </div>
 
                 {/* Replacement Residence Column */}
@@ -781,8 +1176,208 @@ export default function CAProp19Calculator() {
 
         </div>
 
+        {/* Subtle Save & Share Scenario Bar */}
+        <section
+          aria-label="Save or share scenario"
+          style={{
+            marginTop: '2.75rem',
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '12px',
+            padding: '1.15rem 1.35rem'
+          }}
+        >
+          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.65rem' }}>
+            Save or Share Scenario
+          </div>
+
+          <form
+            onSubmit={handleSaveScenario}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.55rem'
+            }}
+          >
+            <label htmlFor="prop19-scenario-name" style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)' }}>
+              Scenario Name
+            </label>
+            <input
+              id="prop19-scenario-name"
+              type="text"
+              value={scenarioName}
+              onChange={(e) => setScenarioName(e.target.value)}
+              placeholder="Scenario name (e.g., Smith Family – San Diego)"
+              style={{
+                flex: '1 1 240px',
+                minWidth: '200px',
+                padding: '0.5rem 0.78rem',
+                fontSize: '0.88rem',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                backgroundColor: '#ffffff',
+                color: '#0f172a'
+              }}
+            />
+            <button
+              type="submit"
+              title="Save this scenario privately on your device"
+              style={{
+                padding: '0.5rem 0.95rem',
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                color: '#ffffff',
+                backgroundColor: saveFeedback ? '#15803d' : '#334155',
+                border: saveFeedback ? '1px solid #15803d' : '1px solid #334155',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {saveFeedback ? '✓ Saved' : 'Save Scenario'}
+            </button>
+            <button
+              type="button"
+              onClick={handleEmailScenario}
+              title="Share this scenario via email"
+              style={{
+                padding: '0.5rem 0.95rem',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                color: '#060a2d',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              ✉️ Share by Email
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              title="Copy shareable link to this scenario"
+              style={{
+                padding: '0.5rem 0.95rem',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                color: copyFeedback ? '#ffffff' : '#475569',
+                backgroundColor: copyFeedback ? '#0468e9' : '#f8fafc',
+                border: copyFeedback ? '1px solid #0468e9' : '1px solid #cbd5e1',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {copyFeedback ? '✓ Link Copied' : '🔗 Copy Link'}
+            </button>
+          </form>
+
+          {saveFeedback && (
+            <div
+              role="status"
+              style={{
+                marginTop: '0.7rem',
+                padding: '0.55rem 0.85rem',
+                backgroundColor: '#f0fdf4',
+                border: '1px solid #bbf7d0',
+                borderRadius: '8px',
+                fontSize: '0.82rem',
+                color: '#166534'
+              }}
+            >
+              ✓ Saved <strong>&ldquo;{lastSavedName}&rdquo;</strong> privately on this device.
+            </div>
+          )}
+
+          {savedScenarios.length > 0 && (
+            <div
+              style={{
+                marginTop: '0.8rem',
+                paddingTop: '0.7rem',
+                borderTop: '1px solid #f1f5f9',
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.45rem'
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: '#64748b',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  marginRight: '0.2rem'
+                }}
+              >
+                Saved on Device:
+              </span>
+              {savedScenarios.map((sc) => {
+                const isActive = activeScenarioId === sc.id;
+                return (
+                  <div
+                    key={sc.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => handleLoadSavedScenario(sc)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleLoadSavedScenario(sc);
+                      }
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
+                      padding: '0.26rem 0.65rem',
+                      borderRadius: '999px',
+                      border: isActive ? '1px solid #060a2d' : '1px solid #cbd5e1',
+                      backgroundColor: isActive ? '#060a2d' : '#f8fafc',
+                      color: isActive ? '#ffffff' : '#0f172a',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <span>{sc.name}</span>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      title={`Delete saved scenario "${sc.name}"`}
+                      onClick={(e) => handleDeleteSavedScenario(sc.id, e)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleDeleteSavedScenario(sc.id, e);
+                        }
+                      }}
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        opacity: 0.7,
+                        padding: '0 2px'
+                      }}
+                    >
+                      ✕
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <p style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.65rem', marginBottom: 0 }}>
+            🔒 Saved scenarios stay privately in your browser on this device. Use <strong>Share by Email</strong> or <strong>Copy Link</strong> to send or back up a scenario.
+          </p>
+        </section>
+
         {/* Embedded Consultation Form Section */}
-        <section id="contact" style={{ marginTop: '5rem', paddingTop: '2rem', borderTop: '1px solid #e2e8f0' }}>
+        <section id="contact" style={{ marginTop: '3.5rem', paddingTop: '2rem', borderTop: '1px solid #e2e8f0' }}>
           <div style={{ textAlign: 'center', maxWidth: '720px', margin: '0 auto 2.5rem' }}>
             <span style={{ fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', color: '#060a2d', letterSpacing: '0.05em' }}>
               Relocation & Replacement Financing
@@ -811,6 +1406,255 @@ export default function CAProp19Calculator() {
           background="#FFFFFF"
         />
       </div>
+
+      {/* Share by Email Modal */}
+      {isEmailModalOpen && (
+        <div
+          onClick={() => !emailSending && setIsEmailModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            backgroundColor: 'rgba(6, 10, 45, 0.68)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem'
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="prop19-email-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '16px',
+              width: '100%',
+              maxWidth: '500px',
+              border: '2px solid #060a2d',
+              boxShadow: '0 25px 50px -12px rgba(6, 10, 45, 0.45)',
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              style={{
+                backgroundColor: '#060a2d',
+                color: '#ffffff',
+                padding: '1rem 1.25rem',
+                borderBottom: '3px solid #f2c230',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.75rem'
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#f2c230', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  ✉️ Insider Mortgage
+                </div>
+                <h3 id="prop19-email-modal-title" style={{ margin: '0.15rem 0 0', fontSize: '1.08rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.25 }}>
+                  CALIFORNIA PROP 19 CALCULATOR
+                </h3>
+                <div style={{ fontSize: '0.84rem', fontWeight: 500, color: 'rgba(255, 255, 255, 0.85)', marginTop: '0.1rem' }}>
+                  {getEffectiveScenarioName()}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={emailSending}
+                onClick={() => setIsEmailModalOpen(false)}
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.14)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255,255,255,0.28)',
+                  borderRadius: '999px',
+                  padding: '0.3rem 0.7rem',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                ✕ Close
+              </button>
+            </div>
+
+            <form onSubmit={handleSendEmailScenario} style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+              {/* Honeypot */}
+              <input
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={emailHoneypot}
+                onChange={(e) => setEmailHoneypot(e.target.value)}
+                style={{ position: 'absolute', left: '-9999px', opacity: 0, height: 0, width: 0 }}
+                aria-hidden="true"
+              />
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#060a2d', marginBottom: '0.3rem' }}>
+                  1. Your Email Address <span style={{ color: '#dc2626' }}>*</span>
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={userEmail}
+                  onChange={(e) => setUserEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.92rem'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#060a2d', marginBottom: '0.3rem' }}>
+                  2. Share with Others <span style={{ color: '#64748b', fontWeight: 500 }}>(Optional, comma-separated)</span>
+                </label>
+                <input
+                  type="text"
+                  value={otherEmails}
+                  onChange={(e) => setOtherEmails(e.target.value)}
+                  placeholder="client@example.com, realtor@example.com"
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.92rem'
+                  }}
+                />
+              </div>
+
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '0.55rem',
+                  padding: '0.7rem 0.85rem',
+                  borderRadius: '10px',
+                  backgroundColor: shareWithTeam ? '#fffbeb' : '#f8fafc',
+                  border: shareWithTeam ? '1px solid #f2c230' : '1px solid #e2e8f0',
+                  cursor: 'pointer',
+                  fontSize: '0.84rem',
+                  color: '#0f172a'
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={shareWithTeam}
+                  onChange={(e) => setShareWithTeam(e.target.checked)}
+                  style={{ marginTop: '2px', width: '17px', height: '17px', accentColor: '#060a2d', cursor: 'pointer' }}
+                />
+                <span>
+                  <strong>Share with David &amp; Rakesh</strong> (<code style={{ fontSize: '0.8rem' }}>dsrj@insidermtg.com</code>)
+                  <span style={{ display: 'block', fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
+                    Send a copy to Insider Mortgage for a custom Prop 19 relocation or bridge financing review.
+                  </span>
+                </span>
+              </label>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#060a2d', marginBottom: '0.3rem' }}>
+                  Optional Note
+                </label>
+                <textarea
+                  rows={2}
+                  value={emailNote}
+                  onChange={(e) => setEmailNote(e.target.value)}
+                  placeholder="Add a short message to include at the top of the email..."
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem 0.75rem',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.88rem',
+                    resize: 'vertical'
+                  }}
+                />
+              </div>
+
+              {emailStatus && (
+                <div
+                  style={{
+                    padding: '0.65rem 0.85rem',
+                    borderRadius: '8px',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    backgroundColor: emailStatus.type === 'success' ? '#f0fdf4' : '#fef2f2',
+                    border: emailStatus.type === 'success' ? '1px solid #86efac' : '1px solid #fecaca',
+                    color: emailStatus.type === 'success' ? '#166534' : '#b91c1c'
+                  }}
+                >
+                  {emailStatus.message}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.25rem' }}>
+                {emailStatus?.type === 'success' ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsEmailModalOpen(false)}
+                    style={{
+                      padding: '0.5rem 1.25rem',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: '#060a2d',
+                      color: '#f2c230',
+                      fontSize: '0.85rem',
+                      fontWeight: 800,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Close
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={emailSending}
+                      onClick={() => setIsEmailModalOpen(false)}
+                      style={{
+                        padding: '0.5rem 1rem',
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        backgroundColor: '#ffffff',
+                        color: '#334155',
+                        fontSize: '0.85rem',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={emailSending}
+                      style={{
+                        padding: '0.5rem 1.15rem',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: emailSending ? '#64748b' : '#060a2d',
+                        color: '#f2c230',
+                        fontSize: '0.85rem',
+                        fontWeight: 800,
+                        cursor: emailSending ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      {emailSending ? 'Sending...' : '✉️ Send Email'}
+                    </button>
+                  </>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -245,13 +245,29 @@ export default function CAProp19Calculator() {
                 </p>
               </div>
 
-              {/* Price Fields with Dynamic Labels based on Timing */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '1.25rem' }}>
+              {/* Price Fields & Replacement Tax Rate grouped by Property */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', alignItems: 'start' }}>
+                {/* Departing / Current Residence Column */}
                 <div>
+                  <div
+                    title={streetName || 'Departing Residence'}
+                    style={{
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      color: '#060a2d',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.03em',
+                      marginBottom: '3px',
+                      minHeight: '1.2em',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }}
+                  >
+                    {streetName || 'Departing Residence'}
+                  </div>
                   <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
-                    {timingMultiplier > 1.0
-                      ? (streetName ? `${streetName} Expected Sales Price ($)` : 'Expected Sales Price ($)')
-                      : (streetName ? `${streetName} Sale Price ($)` : 'Original Home Sale Price ($)')}
+                    {timingMultiplier > 1.0 ? 'Expected Sales Price ($)' : 'Original Home Sale Price ($)'}
                   </label>
                   <CurrencyInput
                     value={salePrice}
@@ -260,38 +276,69 @@ export default function CAProp19Calculator() {
                     style={{ width: '100%', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem' }}
                   />
                 </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
-                    {timingMultiplier > 1.0
-                      ? 'Expected Replacement Purchase Price ($)'
-                      : 'New Replacement Purchase Price ($)'}
-                  </label>
-                  <CurrencyInput
-                    value={purchasePrice}
-                    onChange={setPurchasePrice}
-                    placeholder="$0"
-                    style={{ width: '100%', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem' }}
-                  />
-                </div>
-              </div>
 
-              {/* County Tax Rate */}
-              <div>
-                <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
-                  Estimated County Property Tax Rate (%)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="1.0"
-                  max="2.0"
-                  value={taxRate}
-                  onChange={(e) => setTaxRate(e.target.value)}
-                  style={{ width: '100%', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem' }}
-                />
-                <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px' }}>
-                  Standard CA base is 1.00% + local voter bonds (San Diego County is typically ~1.15% to 1.25%).
-                </p>
+                {/* Replacement Residence Column */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                  <div>
+                    <div
+                      style={{
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        color: '#060a2d',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.03em',
+                        marginBottom: '3px',
+                        minHeight: '1.2em'
+                      }}
+                    >
+                      Replacement Residence
+                    </div>
+                    <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
+                      {timingMultiplier > 1.0 ? 'Expected Purchase Price ($)' : 'New Purchase Price ($)'}
+                    </label>
+                    <CurrencyInput
+                      value={purchasePrice}
+                      onChange={setPurchasePrice}
+                      placeholder="$0"
+                      style={{ width: '100%', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem' }}
+                    />
+                  </div>
+
+                  {/* Replacement Residence County Tax Rate */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
+                      Replacement Home Property Tax Rate
+                    </label>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        maxLength={5}
+                        value={taxRate}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === '' || /^\d?(\.\d{0,3})?$/.test(val)) {
+                            setTaxRate(val);
+                          }
+                        }}
+                        placeholder="1.150"
+                        aria-label="Replacement Home Property Tax Rate (%)"
+                        style={{
+                          width: '92px',
+                          padding: '10px 12px',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '8px',
+                          fontSize: '0.95rem',
+                          fontWeight: 600
+                        }}
+                      />
+                      <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#475569' }}>%</span>
+                    </div>
+                    <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px', marginBottom: 0 }}>
+                      Standard CA base is 1.00% + replacement county local voter bonds (San Diego County is typically ~1.15% to 1.25%).
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 

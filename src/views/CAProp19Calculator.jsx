@@ -537,6 +537,9 @@ export default function CAProp19Calculator() {
           <p style={{ fontSize: '1.15rem', color: 'rgba(255, 255, 255, 0.85)', maxWidth: '780px', margin: '0 auto', lineHeight: 1.6, textAlign: 'justify' }}>
             Under Proposition 19, California homeowners 1) age 55 and older, 2) those with qualifying severe disabilities, and 3) victims of wildfires or other qualifying natural disasters can transfer their protected Prop 13 property tax base to a replacement primary residence anywhere in California—even when buying a higher-value home.
           </p>
+          <p style={{ fontSize: '0.95rem', color: 'rgba(242, 194, 48, 0.95)', maxWidth: '780px', margin: '0.85rem auto 0', lineHeight: 1.5 }}>
+            <strong>Married couples:</strong> Only one spouse needs to be age 55 or older (and on title) at the time the original home is sold.
+          </p>
         </div>
       </section>
 

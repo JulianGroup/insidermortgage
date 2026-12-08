@@ -562,6 +562,19 @@ export default function CAProp19Calculator() {
                     {currencyFmt.format(calculations.annualSavings)} / yr
                   </div>
                 </div>
+
+                {/* Prop 19 Tax Rate Acknowledgement */}
+                <div style={{
+                  padding: '9px 14px',
+                  backgroundColor: '#f8fafc',
+                  borderTop: '1px solid #e2e8f0',
+                  fontSize: '0.76rem',
+                  color: '#475569',
+                  lineHeight: 1.45
+                }}>
+                  Under California Proposition 19, you transfer your old home&apos;s assessed value base
+                  {calculations.originalBase > 0 ? ` (${currencyFmt.format(calculations.originalBase)})` : ''}, not your old home&apos;s tax rate.
+                </div>
               </div>
 
               {/* Quick Takeaway Commentary */}

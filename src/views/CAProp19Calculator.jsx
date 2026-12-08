@@ -678,7 +678,7 @@ export default function CAProp19Calculator() {
                       {streetName || 'Departing Residence'}
                     </div>
                     <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
-                      {timingMultiplier > 1.0 ? 'Expected Sales Price ($)' : 'Original Home Sale Price ($)'}
+                      Est. / Actual Sale Price ($)
                     </label>
                     <CurrencyInput
                       value={salePrice}
@@ -739,7 +739,7 @@ export default function CAProp19Calculator() {
                       Replacement Residence
                     </div>
                     <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
-                      {timingMultiplier > 1.0 ? 'Expected Purchase Price ($)' : 'New Purchase Price ($)'}
+                      Est. / Actual Purchase Price ($)
                     </label>
                     <CurrencyInput
                       value={purchasePrice}

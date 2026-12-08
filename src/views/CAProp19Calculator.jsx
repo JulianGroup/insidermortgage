@@ -687,7 +687,7 @@ export default function CAProp19Calculator() {
                   </div>
                 </div>
 
-                {/* Prop 19 Tax Rate & Mello-Roos Disclosure */}
+                {/* Prop 19 Tax Rate Acknowledgement */}
                 <div style={{
                   padding: '9px 14px',
                   backgroundColor: '#f8fafc',
@@ -696,16 +696,8 @@ export default function CAProp19Calculator() {
                   color: '#475569',
                   lineHeight: 1.45
                 }}>
-                  <div>
-                    Under California Proposition 19, you transfer your old home&apos;s assessed value base
-                    {calculations.originalBase > 0 ? ` (${currencyFmt.format(calculations.originalBase)})` : ''}, not your old home&apos;s tax rate.
-                  </div>
-                  <div style={{ marginTop: '4px' }}>
-                    <strong>Mello-Roos &amp; Special Assessments:</strong> Buyers remain responsible for the full amount of any Mello-Roos and fixed special assessments on the replacement home
-                    {calculations.melloRoos > 0
-                      ? ` (${currencyFmt.format(calculations.melloRoos)}/yr included in both totals above, so Prop 19 savings remain unchanged).`
-                      : '; Prop 19 only reduces ad valorem (percentage-based) property taxes.'}
-                  </div>
+                  Under California Proposition 19, you transfer your old home&apos;s assessed value base
+                  {calculations.originalBase > 0 ? ` (${currencyFmt.format(calculations.originalBase)})` : ''}, not your old home&apos;s tax rate.
                 </div>
               </div>
 
@@ -724,16 +716,16 @@ export default function CAProp19Calculator() {
                 {calculations.newPurchase > 0 && calculations.annualSavings > 0 ? (
                   calculations.isBuyUp ? (
                     <>
-                      Because your replacement purchase ({currencyFmt.format(calculations.newPurchase)}) exceeds the allowed cap ({currencyFmt.format(calculations.allowedCap)}), Prop 19 adds the {currencyFmt.format(calculations.buyUpDifference)} market difference to your {currencyFmt.format(calculations.originalBase)} base. Even with the buy-up adjustment, you still save <strong>{currencyFmt.format(calculations.annualSavings)}/yr</strong> ({currencyFmt.format(calculations.monthlySavings)}/mo) in Year 1.
+                      Because your replacement purchase ({currencyFmt.format(calculations.newPurchase)}) exceeds the allowed cap ({currencyFmt.format(calculations.allowedCap)}), Prop 19 adds the {currencyFmt.format(calculations.buyUpDifference)} market difference to your {currencyFmt.format(calculations.originalBase)} base. Even with the buy-up adjustment, your estimated Year 1 property tax bill drops from <strong>{currencyFmt.format(calculations.standardTax)}/yr</strong> ({currencyFmt.format(calculations.standardTax / 12)}/mo) before Prop 19 to <strong>{currencyFmt.format(calculations.prop19Tax)}/yr</strong> ({currencyFmt.format(calculations.prop19Tax / 12)}/mo) after Prop 19—saving you <strong>{currencyFmt.format(calculations.annualSavings)}/yr</strong> ({currencyFmt.format(calculations.monthlySavings)}/mo).
                     </>
                   ) : (
                     <>
-                      Your replacement purchase ({currencyFmt.format(calculations.newPurchase)}) qualifies for a 100% transfer of your {currencyFmt.format(calculations.originalBase)} assessed base—cutting your annual property taxes by <strong>{currencyFmt.format(calculations.annualSavings)}/yr</strong> ({currencyFmt.format(calculations.monthlySavings)}/mo) in Year 1.
+                      Your replacement purchase ({currencyFmt.format(calculations.newPurchase)}) qualifies for a 100% transfer of your {currencyFmt.format(calculations.originalBase)} assessed base—lowering your estimated Year 1 property tax bill from <strong>{currencyFmt.format(calculations.standardTax)}/yr</strong> ({currencyFmt.format(calculations.standardTax / 12)}/mo) before Prop 19 to <strong>{currencyFmt.format(calculations.prop19Tax)}/yr</strong> ({currencyFmt.format(calculations.prop19Tax / 12)}/mo) after Prop 19, saving you <strong>{currencyFmt.format(calculations.annualSavings)}/yr</strong> ({currencyFmt.format(calculations.monthlySavings)}/mo).
                     </>
                   )
                 ) : calculations.newPurchase > 0 ? (
                   <>
-                    At these numbers, your Prop 19 assessed base ({currencyFmt.format(calculations.newAssessedBase)}) is at or above the replacement purchase price ({currencyFmt.format(calculations.newPurchase)}), so standard market reassessment yields the lower tax bill.
+                    At these numbers, your Prop 19 assessed base ({currencyFmt.format(calculations.newAssessedBase)}) is at or above the replacement purchase price ({currencyFmt.format(calculations.newPurchase)}), so standard market reassessment yields the lower estimated Year 1 tax bill at <strong>{currencyFmt.format(calculations.standardTax)}/yr</strong> ({currencyFmt.format(calculations.standardTax / 12)}/mo).
                   </>
                 ) : (
                   <>

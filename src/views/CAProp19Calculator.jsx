@@ -163,14 +163,14 @@ export default function CAProp19Calculator() {
                 <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
                   Current Home (Departing Residence) Address
                 </label>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <input
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="e.g. 123 Main St, San Diego, CA"
                     style={{
-                      flex: '1 1 240px',
+                      width: '100%',
                       padding: '11px 14px',
                       border: '1px solid #cbd5e1',
                       borderRadius: '8px',
@@ -181,24 +181,26 @@ export default function CAProp19Calculator() {
                     type="button"
                     onClick={handleGoogleSearch}
                     style={{
-                      whiteSpace: 'nowrap',
-                      padding: '10px 16px',
-                      backgroundColor: '#060a2d',
-                      color: '#ffffff',
-                      border: 'none',
+                      width: '100%',
+                      padding: '10px 14px',
+                      backgroundColor: address.trim() ? '#ffffff' : '#f8fafc',
+                      color: address.trim() ? '#060a2d' : '#475569',
+                      border: address.trim() ? '1.5px solid #060a2d' : '1px solid #cbd5e1',
                       borderRadius: '8px',
                       fontWeight: 600,
                       fontSize: '0.88rem',
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '6px'
+                      justifyContent: 'center',
+                      gap: '7px',
+                      transition: 'all 0.15s ease'
                     }}
                   >
                     <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                       <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                     </svg>
-                    Search Google for your home&apos;s Net Taxable Value ↗
+                    Look Up Net Taxable Value on Google ↗
                   </button>
                 </div>
                 <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px' }}>

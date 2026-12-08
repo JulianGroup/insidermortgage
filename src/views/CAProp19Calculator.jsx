@@ -63,7 +63,9 @@ export default function CAProp19Calculator() {
     const origSale = Math.max(0, parseFloat(salePrice) || 0);
     const newPurchase = Math.max(0, parseFloat(purchasePrice) || 0);
     const multiplier = parseFloat(timingMultiplier) || 1.0;
-    const rate = (parseFloat(taxRate) || 1.15) / 100;
+    const ratePercent = parseFloat(taxRate) || 1.15;
+    const rate = ratePercent / 100;
+    const rateDisplay = Number(ratePercent.toFixed(3)).toString();
 
     const allowedCap = origSale * multiplier;
 
@@ -80,6 +82,7 @@ export default function CAProp19Calculator() {
     const standardTax = newPurchase * rate;
     const prop19Tax = newAssessedBase * rate;
     const annualSavings = Math.max(0, standardTax - prop19Tax);
+    const monthlySavings = annualSavings / 12;
 
     // 10-Year cumulative with 2% statutory Prop 13 cap
     let cumulativeSavings = 0;
@@ -94,6 +97,9 @@ export default function CAProp19Calculator() {
 
     return {
       originalBase,
+      origSale,
+      newPurchase,
+      rateDisplay,
       allowedCap,
       isBuyUp,
       buyUpDifference,
@@ -101,6 +107,7 @@ export default function CAProp19Calculator() {
       standardTax,
       prop19Tax,
       annualSavings,
+      monthlySavings,
       cumulativeSavings
     };
   }, [netTaxableValue, salePrice, purchasePrice, timingMultiplier, taxRate]);
@@ -464,41 +471,127 @@ export default function CAProp19Calculator() {
                 </div>
               </div>
 
-              {/* Comparison Breakdown Rows */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.75rem', borderBottom: '1px dashed #e2e8f0', fontSize: '0.92rem' }}>
-                  <span style={{ color: '#64748b' }}>Standard Market Reassessment:</span>
-                  <span style={{ fontWeight: 700, color: '#1e293b' }}>
-                    {currencyFmt.format(calculations.standardTax)} / yr
-                  </span>
+              {/* Step-by-Step Calculation Breakdown */}
+              <div style={{
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                overflow: 'hidden',
+                marginBottom: '1.25rem'
+              }}>
+                <div style={{
+                  backgroundColor: '#f8fafc',
+                  padding: '10px 14px',
+                  borderBottom: '1px solid #e2e8f0',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: '#060a2d'
+                }}>
+                  Step-by-Step Calculation
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.75rem', borderBottom: '1px dashed #e2e8f0', fontSize: '0.92rem' }}>
-                  <span style={{ color: '#64748b' }}>Prop 19 Transferred Tax Bill:</span>
-                  <span style={{ fontWeight: 800, color: '#15803d' }}>
-                    {currencyFmt.format(calculations.prop19Tax)} / yr
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.75rem', borderBottom: '1px dashed #e2e8f0', fontSize: '0.92rem' }}>
-                  <span style={{ color: '#64748b' }}>New Prop 19 Assessed Base:</span>
-                  <span style={{ fontWeight: 700, color: '#060a2d' }}>
-                    {currencyFmt.format(calculations.newAssessedBase)}
-                  </span>
-                </div>
-
-                {calculations.isBuyUp && (
-                  <div style={{
-                    padding: '8px 12px',
-                    backgroundColor: '#fffbeb',
-                    border: '1px solid #fef3c7',
-                    borderRadius: '6px',
-                    fontSize: '0.8rem',
-                    color: '#92400e'
-                  }}>
-                    <strong>Buy-Up Adjustment Applied:</strong> Replacement price exceeds the allowed cap ({currencyFmt.format(calculations.allowedCap)}). 
-                    Only the {currencyFmt.format(calculations.buyUpDifference)} market difference is added to your original base value.
+                {/* Row 1: Standard Market Reassessment */}
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px 14px',
+                  backgroundColor: '#ffffff',
+                  borderBottom: '1px solid #f1f5f9'
+                }}>
+                  <div>
+                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>
+                      Standard Market Reassessment
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                      on Purchase of {currencyFmt.format(calculations.newPurchase)} @ {calculations.rateDisplay}%
+                    </div>
                   </div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                    {currencyFmt.format(calculations.standardTax)} / yr
+                  </div>
+                </div>
+
+                {/* Row 2: Prop 19 Transferred Tax */}
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px 14px',
+                  backgroundColor: '#ffffff'
+                }}>
+                  <div>
+                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>
+                      Prop 19 Departing Residence Transferred Tax
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                      {calculations.isBuyUp
+                        ? `Adjusted Base of ${currencyFmt.format(calculations.newAssessedBase)} (${currencyFmt.format(calculations.originalBase)} + ${currencyFmt.format(calculations.buyUpDifference)} buy-up) @ ${calculations.rateDisplay}%`
+                        : `Assessed Base of ${currencyFmt.format(calculations.newAssessedBase)} @ ${calculations.rateDisplay}%`}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                    − {currencyFmt.format(calculations.prop19Tax)} / yr
+                  </div>
+                </div>
+
+                {/* Row 3: First-Year Savings Result */}
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '13px 14px',
+                  backgroundColor: '#fefce8',
+                  borderTop: '2px solid #060a2d'
+                }}>
+                  <div>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#060a2d' }}>
+                      First-Year Savings
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                      {currencyFmt.format(calculations.standardTax)} − {currencyFmt.format(calculations.prop19Tax)} = {currencyFmt.format(calculations.annualSavings)} / yr
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#15803d', whiteSpace: 'nowrap' }}>
+                    {currencyFmt.format(calculations.annualSavings)} / yr
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Takeaway Commentary */}
+              <div style={{
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '10px',
+                padding: '12px 14px',
+                fontSize: '0.82rem',
+                color: '#334155',
+                lineHeight: 1.55,
+                marginBottom: '1.25rem'
+              }}>
+                <strong style={{ color: '#060a2d' }}>Quick Takeaway:</strong>{' '}
+                {calculations.newPurchase > 0 && calculations.annualSavings > 0 ? (
+                  calculations.isBuyUp ? (
+                    <>
+                      Because your replacement purchase ({currencyFmt.format(calculations.newPurchase)}) exceeds the allowed cap ({currencyFmt.format(calculations.allowedCap)}), Prop 19 adds the {currencyFmt.format(calculations.buyUpDifference)} market difference to your {currencyFmt.format(calculations.originalBase)} base. Even with the buy-up adjustment, you still save <strong>{currencyFmt.format(calculations.annualSavings)}/yr</strong> ({currencyFmt.format(calculations.monthlySavings)}/mo) in Year 1.
+                    </>
+                  ) : (
+                    <>
+                      Your replacement purchase ({currencyFmt.format(calculations.newPurchase)}) qualifies for a 100% transfer of your {currencyFmt.format(calculations.originalBase)} assessed base—cutting your annual property taxes by <strong>{currencyFmt.format(calculations.annualSavings)}/yr</strong> ({currencyFmt.format(calculations.monthlySavings)}/mo) in Year 1.
+                    </>
+                  )
+                ) : calculations.newPurchase > 0 ? (
+                  <>
+                    At these numbers, your Prop 19 assessed base ({currencyFmt.format(calculations.newAssessedBase)}) is at or above the replacement purchase price ({currencyFmt.format(calculations.newPurchase)}), so standard market reassessment yields the lower tax bill.
+                  </>
+                ) : (
+                  <>
+                    Enter your current Net Taxable Value, departing sale price, and replacement purchase price on the left to see your step-by-step Prop 19 tax transfer savings.
+                  </>
                 )}
               </div>
 
@@ -539,7 +632,7 @@ export default function CAProp19Calculator() {
                   transition: 'background-color 0.2s'
                 }}
               >
-                Speak with an Insider Mortgage Advisor ↓
+                Schedule a Call with Team Insider ↓
               </a>
               <div style={{ textAlign: 'center', marginTop: '10px', fontSize: '0.82rem', color: '#64748b' }}>
                 Direct assistance: <strong>(858) 848-5653</strong>

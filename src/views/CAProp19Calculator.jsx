@@ -4,6 +4,7 @@ import Link from 'next/link';
 import ScheduleCallForm from '../components/ScheduleCallForm';
 import CurrencyInput from '../components/CurrencyInput';
 import RelatedInsights from '../components/blog/RelatedInsights';
+import { lookupCAZipTaxRate } from '../data/caZipTaxRates';
 
 const COUNTY_BOE19B_LINKS = [
   { name: 'Alameda County', url: 'https://www.capropeforms.org/counties/alameda/form/BOE-19-B/2026' },
@@ -25,8 +26,39 @@ export default function CAProp19Calculator() {
   const [salePrice, setSalePrice] = useState('');
   const [purchasePrice, setPurchasePrice] = useState('');
   const [timingMultiplier, setTimingMultiplier] = useState(1.05);
+  const [replacementZip, setReplacementZip] = useState('');
+  const [zipLookupResult, setZipLookupResult] = useState(null);
+  const [zipNotFound, setZipNotFound] = useState(false);
   const [taxRate, setTaxRate] = useState('1.15');
+  const [taxRateManuallyEdited, setTaxRateManuallyEdited] = useState(false);
+  const [melloRoosAnnual, setMelloRoosAnnual] = useState('');
   const [selectedCountyUrl, setSelectedCountyUrl] = useState('');
+
+  const handleReplacementZipChange = (e) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, 5);
+    setReplacementZip(digits);
+
+    if (digits.length === 5) {
+      const match = lookupCAZipTaxRate(digits);
+      if (match) {
+        setZipLookupResult(match);
+        setZipNotFound(false);
+        setTaxRate(match.rateString);
+        setTaxRateManuallyEdited(false);
+
+        const countyLink = COUNTY_BOE19B_LINKS.find((c) => c.name === match.county);
+        if (countyLink) {
+          setSelectedCountyUrl(countyLink.url);
+        }
+      } else {
+        setZipLookupResult(null);
+        setZipNotFound(true);
+      }
+    } else {
+      setZipLookupResult(null);
+      setZipNotFound(false);
+    }
+  };
 
   // Extract street address from user's entered address (e.g. "123 Main St, San Diego" -> "123 Main St")
   const streetName = useMemo(() => {
@@ -66,6 +98,7 @@ export default function CAProp19Calculator() {
     const ratePercent = parseFloat(taxRate) || 1.15;
     const rate = ratePercent / 100;
     const rateDisplay = Number(ratePercent.toFixed(3)).toString();
+    const melloRoos = Math.max(0, parseFloat(melloRoosAnnual) || 0);
 
     const allowedCap = origSale * multiplier;
 
@@ -79,15 +112,17 @@ export default function CAProp19Calculator() {
       newAssessedBase = originalBase + buyUpDifference;
     }
 
-    const standardTax = newPurchase * rate;
-    const prop19Tax = newAssessedBase * rate;
-    const annualSavings = Math.max(0, standardTax - prop19Tax);
+    const standardAdValorem = newPurchase * rate;
+    const prop19AdValorem = newAssessedBase * rate;
+    const standardTax = standardAdValorem + melloRoos;
+    const prop19Tax = prop19AdValorem + melloRoos;
+    const annualSavings = Math.max(0, standardAdValorem - prop19AdValorem);
     const monthlySavings = annualSavings / 12;
 
-    // 10-Year cumulative with 2% statutory Prop 13 cap
+    // 10-Year cumulative with 2% statutory Prop 13 cap (Mello-Roos cancels out of savings)
     let cumulativeSavings = 0;
-    let stdCompounded = standardTax;
-    let p19Compounded = prop19Tax;
+    let stdCompounded = standardAdValorem;
+    let p19Compounded = prop19AdValorem;
 
     for (let yr = 1; yr <= 10; yr++) {
       cumulativeSavings += Math.max(0, stdCompounded - p19Compounded);
@@ -100,17 +135,20 @@ export default function CAProp19Calculator() {
       origSale,
       newPurchase,
       rateDisplay,
+      melloRoos,
       allowedCap,
       isBuyUp,
       buyUpDifference,
       newAssessedBase,
+      standardAdValorem,
+      prop19AdValorem,
       standardTax,
       prop19Tax,
       annualSavings,
       monthlySavings,
       cumulativeSavings
     };
-  }, [netTaxableValue, salePrice, purchasePrice, timingMultiplier, taxRate]);
+  }, [netTaxableValue, salePrice, purchasePrice, timingMultiplier, taxRate, melloRoosAnnual]);
 
   return (
     <main style={{ minHeight: '100vh', backgroundColor: '#f8fafc', color: '#0f172a', paddingBottom: '5rem' }}>
@@ -317,38 +355,115 @@ export default function CAProp19Calculator() {
                     />
                   </div>
 
-                  {/* Replacement Residence County Tax Rate */}
+                  {/* Replacement ZIP Code & Estimated Property Tax Rate */}
+                  <div>
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                      <div>
+                        <label
+                          htmlFor="prop19-replacement-zip"
+                          style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}
+                        >
+                          Replacement ZIP
+                        </label>
+                        <input
+                          id="prop19-replacement-zip"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={5}
+                          value={replacementZip}
+                          onChange={handleReplacementZipChange}
+                          placeholder="e.g. 92130"
+                          aria-label="Replacement Home California ZIP Code"
+                          style={{
+                            width: '108px',
+                            padding: '10px 12px',
+                            border: zipNotFound ? '1px solid #d97706' : '1px solid #cbd5e1',
+                            borderRadius: '8px',
+                            fontSize: '0.95rem',
+                            fontWeight: 600,
+                            fontVariantNumeric: 'tabular-nums'
+                          }}
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="prop19-tax-rate"
+                          style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}
+                        >
+                          Est. Tax Rate
+                        </label>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <input
+                            id="prop19-tax-rate"
+                            type="text"
+                            inputMode="decimal"
+                            maxLength={5}
+                            value={taxRate}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '' || /^\d?(\.\d{0,3})?$/.test(val)) {
+                                setTaxRate(val);
+                                if (zipLookupResult) {
+                                  setTaxRateManuallyEdited(val !== zipLookupResult.rateString);
+                                }
+                              }
+                            }}
+                            placeholder="1.150"
+                            aria-label="Replacement Home Property Tax Rate (%)"
+                            style={{
+                              width: '88px',
+                              padding: '10px 12px',
+                              border: '1px solid #cbd5e1',
+                              borderRadius: '8px',
+                              fontSize: '0.95rem',
+                              fontWeight: 600,
+                              fontVariantNumeric: 'tabular-nums'
+                            }}
+                          />
+                          <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#475569' }}>%</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {zipLookupResult ? (
+                      <p style={{ fontSize: '0.78rem', color: '#475569', marginTop: '6px', marginBottom: 0, lineHeight: 1.45 }}>
+                        {taxRateManuallyEdited ? (
+                          <>
+                            Custom rate entered (ZIP {zipLookupResult.zip} / <strong>{zipLookupResult.county}</strong> estimate is {zipLookupResult.rateString}%).
+                          </>
+                        ) : (
+                          <>
+                            Estimated ad valorem rate for <strong>{zipLookupResult.county}</strong> (ZIP {zipLookupResult.zip}). Estimate only—actual rates vary by Tax Rate Area (TRA); edit above if known.
+                          </>
+                        )}
+                      </p>
+                    ) : zipNotFound ? (
+                      <p style={{ fontSize: '0.78rem', color: '#b45309', marginTop: '6px', marginBottom: 0, lineHeight: 1.45 }}>
+                        California ZIP code not found—enter your estimated ad valorem tax rate above.
+                      </p>
+                    ) : (
+                      <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px', marginBottom: 0, lineHeight: 1.45 }}>
+                        Enter a CA ZIP code to estimate the ad valorem rate (1.00% Prop 13 base + local bonds), or edit directly. Estimate only.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Optional Mello-Roos / Fixed Special Assessments */}
                   <div>
                     <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
-                      Replacement Home Property Tax Rate
+                      Est. Annual Mello-Roos / Special Assessments ($/yr){' '}
+                      <span style={{ fontWeight: 500, color: '#64748b', fontSize: '0.8rem' }}>(Optional)</span>
                     </label>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        maxLength={5}
-                        value={taxRate}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val === '' || /^\d?(\.\d{0,3})?$/.test(val)) {
-                            setTaxRate(val);
-                          }
-                        }}
-                        placeholder="1.150"
-                        aria-label="Replacement Home Property Tax Rate (%)"
-                        style={{
-                          width: '92px',
-                          padding: '10px 12px',
-                          border: '1px solid #cbd5e1',
-                          borderRadius: '8px',
-                          fontSize: '0.95rem',
-                          fontWeight: 600
-                        }}
-                      />
-                      <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#475569' }}>%</span>
-                    </div>
-                    <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px', marginBottom: 0 }}>
-                      1.00% CA base + replacement county bonds (~1.15%–1.25% in San Diego).
+                    <CurrencyInput
+                      value={melloRoosAnnual}
+                      onChange={setMelloRoosAnnual}
+                      placeholder="$0"
+                      max={999999}
+                      style={{ width: '100%', maxWidth: '210px', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem', fontVariantNumeric: 'tabular-nums' }}
+                    />
+                    <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px', marginBottom: 0, lineHeight: 1.45 }}>
+                      Buyers remain responsible for 100% of any Mello-Roos and fixed special assessments on the replacement home—Prop 19 does not reduce them.
                     </p>
                   </div>
                 </div>
@@ -512,7 +627,9 @@ export default function CAProp19Calculator() {
                       Standard Market Reassessment
                     </div>
                     <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
-                      on Purchase of {currencyFmt.format(calculations.newPurchase)} @ {calculations.rateDisplay}%
+                      {calculations.melloRoos > 0
+                        ? `${currencyFmt.format(calculations.newPurchase)} @ ${calculations.rateDisplay}% (${currencyFmt.format(calculations.standardAdValorem)}) + ${currencyFmt.format(calculations.melloRoos)} Mello-Roos / assessments`
+                        : `on Purchase of ${currencyFmt.format(calculations.newPurchase)} @ ${calculations.rateDisplay}%`}
                     </div>
                   </div>
                   <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
@@ -537,6 +654,9 @@ export default function CAProp19Calculator() {
                       {calculations.isBuyUp
                         ? `Adjusted Base of ${currencyFmt.format(calculations.newAssessedBase)} (${currencyFmt.format(calculations.originalBase)} + ${currencyFmt.format(calculations.buyUpDifference)} buy-up) @ ${calculations.rateDisplay}%`
                         : `Assessed Base of ${currencyFmt.format(calculations.newAssessedBase)} @ ${calculations.rateDisplay}%`}
+                      {calculations.melloRoos > 0
+                        ? ` (${currencyFmt.format(calculations.prop19AdValorem)}) + ${currencyFmt.format(calculations.melloRoos)} Mello-Roos / assessments`
+                        : ''}
                     </div>
                   </div>
                   <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
@@ -567,7 +687,7 @@ export default function CAProp19Calculator() {
                   </div>
                 </div>
 
-                {/* Prop 19 Tax Rate Acknowledgement */}
+                {/* Prop 19 Tax Rate & Mello-Roos Disclosure */}
                 <div style={{
                   padding: '9px 14px',
                   backgroundColor: '#f8fafc',
@@ -576,8 +696,16 @@ export default function CAProp19Calculator() {
                   color: '#475569',
                   lineHeight: 1.45
                 }}>
-                  Under California Proposition 19, you transfer your old home&apos;s assessed value base
-                  {calculations.originalBase > 0 ? ` (${currencyFmt.format(calculations.originalBase)})` : ''}, not your old home&apos;s tax rate.
+                  <div>
+                    Under California Proposition 19, you transfer your old home&apos;s assessed value base
+                    {calculations.originalBase > 0 ? ` (${currencyFmt.format(calculations.originalBase)})` : ''}, not your old home&apos;s tax rate.
+                  </div>
+                  <div style={{ marginTop: '4px' }}>
+                    <strong>Mello-Roos &amp; Special Assessments:</strong> Buyers remain responsible for the full amount of any Mello-Roos and fixed special assessments on the replacement home
+                    {calculations.melloRoos > 0
+                      ? ` (${currencyFmt.format(calculations.melloRoos)}/yr included in both totals above, so Prop 19 savings remain unchanged).`
+                      : '; Prop 19 only reduces ad valorem (percentage-based) property taxes.'}
+                  </div>
                 </div>
               </div>
 

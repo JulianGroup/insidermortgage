@@ -123,14 +123,13 @@ export default function CAProp19Calculator() {
             textTransform: 'uppercase',
             marginBottom: '1rem'
           }}>
-            California Proposition 19 Senior Benefit
+            California Proposition 19 Calculator
           </div>
           <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 800, lineHeight: 1.2, marginBottom: '1rem', color: '#ffffff' }}>
-            Keep Your Low Property Taxes When Moving
+            Keep Your Prop 13 Tax Base
           </h1>
-          <p style={{ fontSize: '1.15rem', color: 'rgba(255, 255, 255, 0.85)', maxWidth: '780px', margin: '0 auto', lineHeight: 1.6 }}>
-            California homeowners <strong>age 55 and older</strong> can transfer their protected Prop 13 property tax base 
-            to a replacement residence anywhere in California—even when buying a higher-value home.
+          <p style={{ fontSize: '1.15rem', color: 'rgba(255, 255, 255, 0.85)', maxWidth: '780px', margin: '0 auto', lineHeight: 1.6, textAlign: 'justify' }}>
+            Under Proposition 19, California homeowners 1) age 55 and older, 2) those with qualifying severe disabilities, and 3) victims of wildfires or other qualifying natural disasters can transfer their protected Prop 13 property tax base to a replacement primary residence anywhere in California—even when buying a higher-value home.
           </p>
         </div>
       </section>
@@ -155,7 +154,7 @@ export default function CAProp19Calculator() {
               {/* Address Lookup */}
               <div style={{ marginBottom: '1.25rem' }}>
                 <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: '#1e293b', marginBottom: '6px' }}>
-                  Current Home Address
+                  Current Home (Departing Residence) Address
                 </label>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <input
@@ -196,7 +195,7 @@ export default function CAProp19Calculator() {
                   </button>
                 </div>
                 <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px' }}>
-                  Click to open Google’s public record tax roll card for your property’s net assessed taxable value.
+                  Once entering address above, click button to open Google public record tax roll card to input below your property&apos;s Net Taxable Value
                 </p>
               </div>
 
@@ -212,7 +211,7 @@ export default function CAProp19Calculator() {
                   style={{ width: '100%', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '1rem', fontWeight: 600 }}
                 />
                 <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px', marginBottom: 0 }}>
-                  Enter your current Net Taxable Value from your county property tax bill (or assessor portal). This is the protected base amount that transfers under Prop 19.
+                  Enter your current Net Taxable Value (from above or from your county property tax bill or from county assessor portal). This amount is your protected &quot;base&quot; that transfers under Proposition 19.
                 </p>
               </div>
             </div>

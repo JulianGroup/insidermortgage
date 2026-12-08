@@ -24,6 +24,102 @@ const COUNTY_BOE19B_LINKS = [
   { name: 'Santa Clara County', url: 'https://www.capropeforms.org/counties/santa_clara/form/BOE-19-B/2026' }
 ];
 
+const PROP19_ELIGIBILITY_FAQ = [
+  {
+    q: 'Who is eligible for a California Prop 19 property tax base transfer?',
+    a: (
+      <>
+        California homeowners who are <strong>(1) age 55 or older</strong>, <strong>(2) severely disabled</strong>, or{' '}
+        <strong>(3) victims of a wildfire or qualifying natural disaster</strong> can transfer their protected Prop 13
+        property tax base from their original primary residence to a replacement primary residence anywhere in
+        California—even if the replacement home costs more. Both properties must be primary residences (eligible for the
+        California Homeowners&apos; Exemption or Disabled Veterans&apos; Exemption).
+      </>
+    )
+  },
+  {
+    q: 'For a married couple, do both spouses need to be 55 or older?',
+    a: (
+      <>
+        <strong>No.</strong> Only <strong>one spouse</strong> needs to be at least 55 years old on the date the
+        original home is sold. That qualifying spouse must be an owner of record (on title directly or through a living
+        trust) who occupied the original home as their primary residence and is an owner of record on the replacement
+        home. Under Prop 19, the non-claiming spouse is not automatically charged with using a transfer—only the
+        claiming spouse uses 1 of their 3 lifetime Prop 19 transfers.
+      </>
+    )
+  },
+  {
+    q: 'Can I buy my replacement home at age 54 and sell my current home after I turn 55?',
+    a: (
+      <>
+        <strong>Yes.</strong> Under California Revenue &amp; Taxation Code § 69.6, the age requirement is tested
+        strictly on the <strong>closing date of the sale of your original primary residence</strong>.
+        <ul style={{ margin: '8px 0 0', paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <li>
+            <strong>Buy at 54 → Sell original home at 55 (within 2 years):</strong> Qualifies.
+          </li>
+          <li>
+            <strong>Sell original home at 54 → Buy replacement home at 55:</strong> Does <em>not</em> qualify.
+          </li>
+        </ul>
+      </>
+    )
+  },
+  {
+    q: 'If I buy my replacement home before selling my current home, is there a deadline to sell?',
+    a: (
+      <>
+        <strong>Yes — 2 years.</strong> You must close the sale of your original primary residence within{' '}
+        <strong>2 years</strong> of the purchase (or completed new construction) of your replacement home. If the 2-year
+        window passes without the original home selling, you lose eligibility for the Prop 19 transfer and the
+        replacement home remains assessed at full market value.
+      </>
+    )
+  },
+  {
+    q: 'Do I have to sell my current home to use Prop 19, or can I keep it as a rental?',
+    a: (
+      <>
+        <strong>You must sell it.</strong> Prop 19 requires a qualifying sale of your original primary residence.
+        Keeping your current home as a rental or second home disqualifies the tax base transfer.
+      </>
+    )
+  },
+  {
+    q: 'What is the difference if I buy before selling vs. after selling?',
+    a: (
+      <>
+        Buying before selling is allowed, with two key trade-offs:
+        <ul style={{ margin: '8px 0 0', paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <li>
+            <strong>100% Value Cap:</strong> Buying first uses a <strong>100%</strong> cap (equal to the original
+            home&apos;s eventual sale price) with no inflation buffer. Buying <em>after</em> selling gives you a{' '}
+            <strong>105%</strong> buffer in Year 1 and <strong>110%</strong> in Year 2 before any buy-up difference is
+            added to your transferred base.
+          </li>
+          <li>
+            <strong>Interim Property Taxes:</strong> While you own both homes, you pay property taxes on the replacement
+            home at its <strong>full market value</strong>, with <strong>no retroactive refund</strong> for that interim
+            period once the original home sells.
+          </li>
+        </ul>
+      </>
+    )
+  },
+  {
+    q: 'When do I file the Prop 19 paperwork, and how many times can I use it?',
+    a: (
+      <>
+        Wait until <strong>both escrows have closed</strong>, then file <strong>Form BOE-19-B</strong> with the County
+        Assessor where your replacement home is located (within 3 years of purchasing or completing construction of the
+        replacement home). Eligible homeowners age 55+ can use Prop 19 <strong>up to 3 times</strong> in their
+        lifetime—and any earlier Prop 60/90 transfer made before April 1, 2021 does not count against those 3 transfers.
+      </>
+    )
+  }
+];
+
 export default function CAProp19Calculator() {
   const [address, setAddress] = useState('');
   const [netTaxableValue, setNetTaxableValue] = useState('');
@@ -55,6 +151,16 @@ export default function CAProp19Calculator() {
   const [emailHoneypot, setEmailHoneypot] = useState('');
   const [emailSending, setEmailSending] = useState(false);
   const [emailStatus, setEmailStatus] = useState(null);
+  const [openFaqIndices, setOpenFaqIndices] = useState([]);
+
+  const toggleFaq = (idx) => {
+    setOpenFaqIndices((prev) => (prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]));
+  };
+
+  const allFaqsOpen = openFaqIndices.length === PROP19_ELIGIBILITY_FAQ.length;
+  const toggleAllFaqs = () => {
+    setOpenFaqIndices(allFaqsOpen ? [] : PROP19_ELIGIBILITY_FAQ.map((_, idx) => idx));
+  };
 
   const applyScenarioData = (data) => {
     if (!data || typeof data !== 'object') return;
@@ -537,8 +643,8 @@ export default function CAProp19Calculator() {
           <p style={{ fontSize: '1.15rem', color: 'rgba(255, 255, 255, 0.85)', maxWidth: '780px', margin: '0 auto', lineHeight: 1.6, textAlign: 'justify' }}>
             Under Proposition 19, California homeowners 1) age 55 and older, 2) those with qualifying severe disabilities, and 3) victims of wildfires or other qualifying natural disasters can transfer their protected Prop 13 property tax base to a replacement primary residence anywhere in California—even when buying a higher-value home.
           </p>
-          <p style={{ fontSize: '0.95rem', color: 'rgba(242, 194, 48, 0.95)', maxWidth: '780px', margin: '0.85rem auto 0', lineHeight: 1.5 }}>
-            <strong>Married couples:</strong> Only one spouse needs to be age 55 or older (and on title) at the time the original home is sold.
+          <p style={{ fontSize: '0.92rem', color: 'rgba(242, 194, 48, 0.95)', maxWidth: '920px', margin: '0.85rem auto 0', lineHeight: 1.5 }}>
+            <strong>Married couples:</strong> One spouse needs to be age 55 or older (and on title) at the time the original home is sold.
           </p>
         </div>
       </section>
@@ -1376,6 +1482,127 @@ export default function CAProp19Calculator() {
 
           <p style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.65rem', marginBottom: 0 }}>
             🔒 Saved scenarios stay privately in your browser on this device. Use <strong>Share by Email</strong> or <strong>Copy Link</strong> to send or back up a scenario.
+          </p>
+        </section>
+
+        {/* Collapsible Prop 19 Eligibility Q&A */}
+        <section
+          aria-label="California Proposition 19 Eligibility Q&A"
+          style={{
+            marginTop: '2.25rem',
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '16px',
+            padding: '1.75rem',
+            boxShadow: '0 10px 25px -5px rgba(15,23,42,0.05)'
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+              marginBottom: '1rem'
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+                Eligibility &amp; Timing Rules
+              </div>
+              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#060a2d', margin: 0 }}>
+                California Prop 19 Eligibility Q&amp;A
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={toggleAllFaqs}
+              style={{
+                padding: '0.4rem 0.85rem',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+                color: '#060a2d',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                cursor: 'pointer'
+              }}
+            >
+              {allFaqsOpen ? 'Collapse All' : 'Expand All'}
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', borderTop: '1px solid #e2e8f0' }}>
+            {PROP19_ELIGIBILITY_FAQ.map((item, idx) => {
+              const isOpen = openFaqIndices.includes(idx);
+              const panelId = `prop19-faq-panel-${idx}`;
+              return (
+                <div key={item.q} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => toggleFaq(idx)}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '1rem',
+                      padding: '1rem 0.25rem',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      color: '#060a2d',
+                      fontSize: '0.96rem',
+                      fontWeight: 700,
+                      lineHeight: 1.4
+                    }}
+                  >
+                    <span>{item.q}</span>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        flexShrink: 0,
+                        width: '24px',
+                        height: '24px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: '999px',
+                        backgroundColor: isOpen ? '#060a2d' : '#f1f5f9',
+                        color: isOpen ? '#f2c230' : '#475569',
+                        fontSize: '0.85rem',
+                        fontWeight: 800,
+                        transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.18s ease, background-color 0.18s ease'
+                      }}
+                    >
+                      ▾
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div
+                      id={panelId}
+                      style={{
+                        padding: '0 0.25rem 1.05rem',
+                        fontSize: '0.9rem',
+                        color: '#334155',
+                        lineHeight: 1.65
+                      }}
+                    >
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <p style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '1rem', marginBottom: 0, lineHeight: 1.5 }}>
+            For general informational purposes based on California State Board of Equalization (BOE) guidelines and Revenue &amp; Taxation Code § 69.6. Confirm property-specific eligibility and filing requirements with your County Assessor or a qualified California tax advisor.
           </p>
         </section>
 

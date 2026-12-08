@@ -2,7 +2,7 @@
 import React from 'react';
 import { NumericFormat } from 'react-number-format';
 
-export default function CurrencyInput({ value, onChange, placeholder, style, className, prefix = '$' }) {
+export default function CurrencyInput({ value, onChange, placeholder, style, className, prefix = '$', max }) {
   return (
     <NumericFormat
       value={value}
@@ -11,6 +11,11 @@ export default function CurrencyInput({ value, onChange, placeholder, style, cla
           onChange(values.value); // passes back the unformatted string representation of the number
         }
       }}
+      isAllowed={
+        max !== undefined
+          ? (values) => values.floatValue === undefined || values.floatValue <= max
+          : undefined
+      }
       thousandSeparator=","
       decimalScale={0}
       allowNegative={false}

@@ -183,17 +183,18 @@ export default function CAProp19Calculator() {
                     style={{
                       width: '100%',
                       padding: '10px 14px',
-                      backgroundColor: address.trim() ? '#ffffff' : '#f8fafc',
-                      color: address.trim() ? '#060a2d' : '#475569',
-                      border: address.trim() ? '1.5px solid #060a2d' : '1px solid #cbd5e1',
+                      backgroundColor: address.trim() ? '#fefce8' : '#f8fafc',
+                      color: address.trim() ? '#060a2d' : '#94a3b8',
+                      border: address.trim() ? '1.5px solid #060a2d' : '1px solid #e2e8f0',
                       borderRadius: '8px',
-                      fontWeight: 600,
+                      fontWeight: address.trim() ? 700 : 600,
                       fontSize: '0.88rem',
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: '7px',
+                      boxShadow: address.trim() ? '0 2px 8px rgba(242, 194, 48, 0.35)' : 'none',
                       transition: 'all 0.15s ease'
                     }}
                   >
@@ -217,7 +218,8 @@ export default function CAProp19Calculator() {
                   value={netTaxableValue}
                   onChange={setNetTaxableValue}
                   placeholder="$0"
-                  style={{ width: '100%', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '1rem', fontWeight: 600 }}
+                  max={99999999}
+                  style={{ width: '100%', maxWidth: '210px', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
                 />
                 <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px', marginBottom: 0 }}>
                   Enter your current Net Taxable Value (from above or from your county property tax bill or from county assessor portal). This amount is your protected &quot;base&quot; that transfers under Proposition 19.
@@ -245,9 +247,9 @@ export default function CAProp19Calculator() {
                   onChange={(e) => setTimingMultiplier(parseFloat(e.target.value))}
                   style={{ width: '100%', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem', backgroundColor: '#ffffff' }}
                 >
-                  <option value={1.00}>Purchased BEFORE selling current home (100% Cap)</option>
-                  <option value={1.05}>Purchased within 1 year AFTER selling current home (105% Cap)</option>
-                  <option value={1.10}>Purchased between 1 and 2 years AFTER selling current home (110% Cap)</option>
+                  <option value={1.00}>BEFORE selling current home (100% Cap)</option>
+                  <option value={1.05}>Within 1 year AFTER selling (105% Cap)</option>
+                  <option value={1.10}>1–2 years AFTER selling (110% Cap)</option>
                 </select>
                 <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px' }}>
                   California law gives you a 5% inflation buffer in Year 1 and 10% in Year 2 when purchasing after selling.
@@ -282,7 +284,8 @@ export default function CAProp19Calculator() {
                     value={salePrice}
                     onChange={setSalePrice}
                     placeholder="$0"
-                    style={{ width: '100%', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem' }}
+                    max={99999999}
+                    style={{ width: '100%', maxWidth: '210px', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem', fontVariantNumeric: 'tabular-nums' }}
                   />
                 </div>
 
@@ -309,7 +312,8 @@ export default function CAProp19Calculator() {
                       value={purchasePrice}
                       onChange={setPurchasePrice}
                       placeholder="$0"
-                      style={{ width: '100%', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem' }}
+                      max={99999999}
+                      style={{ width: '100%', maxWidth: '210px', padding: '11px 14px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.95rem', fontVariantNumeric: 'tabular-nums' }}
                     />
                   </div>
 
@@ -344,7 +348,7 @@ export default function CAProp19Calculator() {
                       <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#475569' }}>%</span>
                     </div>
                     <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px', marginBottom: 0 }}>
-                      Standard CA base is 1.00% + replacement county local voter bonds (San Diego County is typically ~1.15% to 1.25%).
+                      1.00% CA base + replacement county bonds (~1.15%–1.25% in San Diego).
                     </p>
                   </div>
                 </div>

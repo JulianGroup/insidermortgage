@@ -1771,7 +1771,7 @@ export default function CAProp19Calculator() {
                   type="text"
                   value={preparedFor}
                   onChange={(e) => setPreparedFor(e.target.value)}
-                  placeholder="e.g., Sri Rao"
+                  placeholder="e.g., Client Name"
                   style={{
                     width: '100%',
                     padding: '0.55rem 0.75rem',
@@ -1818,7 +1818,7 @@ export default function CAProp19Calculator() {
                   rows={2}
                   value={emailNote}
                   onChange={(e) => setEmailNote(e.target.value)}
-                  placeholder="Add a short message to include at the top of the email..."
+                  placeholder="Hi [Name], here's the Prop 19 estimate we discussed. Let me know if you'd like to walk through it."
                   style={{
                     width: '100%',
                     padding: '0.5rem 0.75rem',

@@ -201,7 +201,7 @@ if ($annualSavings > 0) {
     $preheaderText = "View your California Proposition 19 property tax transfer summary and interactive calculator.";
 }
 
-// Identify sharing LO for footer & Reply-To
+// Identify sharing LO for footer & Reply-To (always routes replies to a live LO inbox, never noreply@)
 $senderLower = strtolower($senderEmail);
 if ($senderLower === 'rjain@insidermtg.com') {
     $loFooterHtml = "<strong style=\"color:#060A2D;\">Rakesh Jain</strong> &middot; Licensed Loan Officer (NMLS #240594 &middot; CA DRE #01336748)<br/>"
@@ -217,8 +217,8 @@ if ($senderLower === 'rjain@insidermtg.com') {
     $loFooterHtml = "<strong style=\"color:#060A2D;\">David Sider</strong> (NMLS #254108 &middot; CA DRE #01193796) &amp; "
         . "<strong style=\"color:#060A2D;\">Rakesh Jain</strong> (NMLS #240594 &middot; CA DRE #01336748)<br/>"
         . "Direct: <a href=\"tel:+18588485653\" style=\"color:#0468E9;text-decoration:none;\">(858) 848-5653</a> &middot; "
-        . "<a href=\"mailto:dsrj@insidermtg.com\" style=\"color:#0468E9;text-decoration:underline;\">dsrj@insidermtg.com</a>";
-    $replyTo = $shareWithTeam ? $senderEmail : 'dsrj@insidermtg.com';
+        . "<a href=\"mailto:DSRJ@insidermtg.com\" style=\"color:#0468E9;text-decoration:underline;\">DSRJ@insidermtg.com</a>";
+    $replyTo = (substr($senderLower, -15) === '@insidermtg.com') ? $senderEmail : 'DSRJ@insidermtg.com';
 }
 
 $fontStack = "font-family:Arial,Helvetica,sans-serif;";
@@ -275,19 +275,17 @@ $melloRoosFormulaNote = ($melloRoos > 0)
     : "";
 
 if ($isBuyUp) {
-    $howCalculatedLine = fmt_currency($originalBase) . " base + (" . fmt_currency($newPurchase) . " &minus; " . fmt_currency($origSale) . ") buy-up = <strong>" . fmt_currency($newAssessedBase) . " adjusted base</strong> &times; {$rateDisplay}%{$melloRoosFormulaNote} = <strong>" . fmt_currency($prop19Tax) . "/yr</strong>.";
+    $formulaLine1 = "<strong style=\"color:#060A2D;\">Adjusted Base:</strong> " . fmt_currency($originalBase) . " + " . fmt_currency($buyUpDifference) . " buy-up (" . fmt_currency($newPurchase) . " &minus; " . fmt_currency($origSale) . ") = <strong>" . fmt_currency($newAssessedBase) . "</strong>";
+    $formulaLine2 = "<strong style=\"color:#060A2D;\">Estimated Tax:</strong> " . fmt_currency($newAssessedBase) . " &times; {$rateDisplay}%{$melloRoosFormulaNote} = <strong>" . fmt_currency($prop19Tax) . "/yr</strong>";
 } else {
-    $howCalculatedLine = "Replacement price (" . fmt_currency($newPurchase) . ") is within your allowed cap (" . fmt_currency($allowedCap) . "), so 100% of your <strong>" . fmt_currency($originalBase) . "</strong> base transfers &times; {$rateDisplay}%{$melloRoosFormulaNote} = <strong>" . fmt_currency($prop19Tax) . "/yr</strong>.";
+    $formulaLine1 = "<strong style=\"color:#060A2D;\">Transferred Base:</strong> 100% of your <strong>" . fmt_currency($originalBase) . "</strong> Prop 13 base (within allowed cap of " . fmt_currency($allowedCap) . ")";
+    $formulaLine2 = "<strong style=\"color:#060A2D;\">Estimated Tax:</strong> " . fmt_currency($originalBase) . " &times; {$rateDisplay}%{$melloRoosFormulaNote} = <strong>" . fmt_currency($prop19Tax) . "/yr</strong>";
 }
 
-$buyFirstNoteHtml = '';
 if (abs($timingMultiplier - 1.0) < 0.001) {
-    $buyFirstNoteHtml = "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
-        . "<tr><td height=\"14\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td></tr>"
-        . "<tr><td bgcolor=\"#FEFCE8\" style=\"padding:12px 14px;background-color:#FEFCE8;border:1px solid #FDE68A;border-left:4px solid #D97706;{$fontStack}font-size:12.5px;color:#334155;line-height:1.5;\">"
-        . "<strong style=\"color:#060A2D;\">Buying Before Selling Reminder:</strong> Your departing primary residence must sell within <strong>2 years</strong> of buying the replacement home to qualify for Prop 19. Full market-value taxes apply on the new home until the original home sells (no retroactive refund), and Form BOE-19-B is filed after both escrows close."
-        . "</td></tr>"
-        . "</table>";
+    $deadlinesHtml = "<strong style=\"color:#060A2D;\">Key Deadlines (Buying Before Selling):</strong> Your departing primary residence must sell within <strong>2 years</strong> of buying the replacement home to qualify for Prop 19. Full market-value taxes apply on the new home until the original home sells (no retroactive refund). After <strong>both</strong> escrows close, file <strong>Form BOE-19-B</strong> with the replacement home&rsquo;s County Assessor within <strong>3 years</strong> of purchase.";
+} else {
+    $deadlinesHtml = "<strong style=\"color:#060A2D;\">Key Deadlines:</strong> Complete the sale of your departing primary residence and purchase of your replacement home within <strong>2 years</strong> of each other. After <strong>both</strong> escrows close, file <strong>Form BOE-19-B</strong> with the replacement home&rsquo;s County Assessor within <strong>3 years</strong> of purchase.";
 }
 
 $safeShareUrl = esc($shareUrl);
@@ -419,21 +417,16 @@ $htmlBody = "<!DOCTYPE html>
               <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
                 <tr><td height=\"16\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td></tr>
                 <tr>
-                  <td bgcolor=\"#F8FAFC\" style=\"padding:12px 14px;background-color:#F8FAFC;border:1px solid #E2E8F0;{$fontStack}font-size:12.5px;color:#334155;line-height:1.55;\">
-                    <div style=\"{$fontStack}font-size:11px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px;\">
+                  <td bgcolor=\"#F8FAFC\" style=\"padding:12px 14px;background-color:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid #D97706;{$fontStack}font-size:12.5px;color:#334155;line-height:1.55;\">
+                    <div style=\"{$fontStack}font-size:11px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;\">
                       How This Was Calculated &amp; Key Deadlines
                     </div>
-                    <div style=\"margin-bottom:6px;\">
-                      <strong style=\"color:#060A2D;\">Formula:</strong> {$howCalculatedLine}
-                    </div>
-                    <div>
-                      <strong style=\"color:#060A2D;\">Key Deadlines:</strong> Sell your departing primary residence and purchase your replacement home within <strong>2 years</strong> of each other. After <strong>both</strong> escrows close, file <strong>Form BOE-19-B</strong> with the replacement home&rsquo;s County Assessor within <strong>3 years</strong> of purchase.
-                    </div>
+                    <div style=\"margin-bottom:4px;\">{$formulaLine1}</div>
+                    <div style=\"margin-bottom:8px;\">{$formulaLine2}</div>
+                    <div>{$deadlinesHtml}</div>
                   </td>
                 </tr>
               </table>
-
-              {$buyFirstNoteHtml}
 
               <!-- Dual Bulletproof CTA Buttons -->
               <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">

@@ -26,7 +26,7 @@ const COMMON_QUESTIONS = [
     id: 'q1',
     title: 'Can I Qualify for a Mortgage or HELOC Without Employment Income?',
     preview:
-      'Retirement does not mean you can no longer qualify for financing. Even without a paycheck, your income, assets and home equity may provide opportunities to borrow.',
+      'Retirement does not mean you can no longer qualify for financing. Even without a paycheck, your retirement income, assets and home equity may provide opportunities to borrow.',
     more: [
       'Whether you want to make home improvements, consolidate debt, refinance into a lower rate or access cash to manage rising insurance, healthcare and living expenses, there are several ways to approach qualification.',
       'Traditional lenders may recognize Social Security, pensions, annuities, rental income, investment income and eligible retirement account distributions. Specialty lenders may also calculate qualifying income from eligible assets or accept newly established retirement distributions under specific guidelines.',
@@ -40,7 +40,7 @@ const COMMON_QUESTIONS = [
       'Accessing additional equity does not necessarily mean giving up an attractive interest rate on your existing mortgage.',
     more: [
       'We start by comparing the amount you need, your existing mortgage balance and rate, and the expected borrowing period. A blended-rate analysis helps determine whether to retain your first mortgage and add a second or refinance into a new first mortgage. We also compare payments, closing costs and total interest over your expected holding period.',
-      'A fixed-rate closed-end second mortgage provides a lump sum and predictable payments. A variable-rate HELOC provides flexibility to draw funds as needed. Either may be available in first position if your home is paid off.',
+      'A fixed-rate closed-end second (HELOAN) mortgage provides a lump sum and predictable payments. A variable-rate HELOC provides flexibility to draw funds as needed. Either may be available in first position if your home is paid off.',
       'If income does not qualify, we explore asset-based programs and retirement distributions. If the resulting payment is not sustainable, we evaluate whether a reverse mortgage or moving would be a better long-term solution.',
     ],
     link: { href: '/geek-out/weighted-average', label: 'Explore the Blended Rate Calculator →' },
@@ -53,7 +53,7 @@ const COMMON_QUESTIONS = [
     more: [
       'Helping family purchase a home, providing financial support or distributing part of an inheritance during your lifetime can be rewarding. Options may include gifts, properly documented family loans or co-borrowing, each with different obligations and implications.',
       'Should the funds come from liquid savings, investment accounts, retirement distributions or home equity? Each has different tax, cash flow and liquidity consequences.',
-      'We encourage you to coordinate substantial gifts with your CPA and financial advisor. The objective is to help your family while preserving your own financial independence and ability to handle unexpected expenses.',
+      'We encourage you to coordinate with your CPA and financial advisor any substantial gifts, loans or obligations. The objective is to help your family while preserving your own financial independence and ability to handle unexpected expenses.',
     ],
   },
   {
@@ -64,9 +64,13 @@ const COMMON_QUESTIONS = [
     more: [
       'Remodeling bathrooms, improving accessibility, relocating bedrooms and addressing deferred maintenance can help you remain in the home and neighborhood you love.',
       'Compare the cost of improvements with the full cost of moving: mortgage debt, property taxes, insurance, maintenance, transaction costs and potential capital gains taxes. Consider how much equity and liquidity each option leaves you with.',
-      'California Proposition 19 may allow eligible homeowners age 55 and older or qualifying severely disabled homeowners to transfer their existing property tax base to a replacement primary residence. Planning ahead gives you greater control over your housing decisions.',
+      'If financing improvements is required and cashflow won’t work as a result, a reverse mortgage may be a reasonable solution.',
+      'Conversely, moving and utilizing the benefits of California Proposition 19 may be the right solution. Prop 19 allows eligible homeowners age 55 and older or qualifying severely disabled homeowners to transfer their existing property tax base to a replacement primary residence. Planning ahead gives you greater control over your housing decisions.',
     ],
-    link: { href: '/CAprop-19-calculator', label: 'Explore our California Prop 19 Calculator →' },
+    links: [
+      { href: '/CAprop-19-calculator', label: 'Explore our California Prop 19 Calculator →' },
+      { href: '#reverse', label: 'Explore the Pros and Cons of a Reverse Mortgage →' },
+    ],
   },
   {
     id: 'q5',
@@ -86,6 +90,7 @@ const COMMON_QUESTIONS = [
       'Eliminating a mortgage payment can provide peace of mind. But is using a substantial portion of your financial assets to pay off the mortgage the best financial decision?',
     more: [
       'Your existing mortgage rate matters. Paying off high-interest debt may provide meaningful savings, while paying off a low-rate mortgage deserves closer analysis. Compare interest savings with the benefits of preserving liquid assets and the risks of retaining debt.',
+      'The difference between the amount you earn on your savings versus the debt on your mortgage is called your "arbitrage." If you can earn more or near the same in safe liquid investments (like money markets, T-bills, and CDs), then keeping your mortgage may be the right financial thing to do.',
       'A large withdrawal from a traditional IRA may increase income taxes and Medicare premiums. Your CPA can also assess whether mortgage interest provides a meaningful tax benefit.',
       'Once liquid assets become home equity, accessing them again may require qualifying for a new loan, potentially at a higher rate. Sometimes paying off the mortgage is right; sometimes retaining it, paying it down partially or restructuring it provides greater financial flexibility.',
     ],
@@ -109,7 +114,7 @@ const COMMON_QUESTIONS = [
     more: [
       'You could remain in the main house and rent the accessory dwelling unit (ADU), or move into a smaller, accessible ADU and rent the main home. An ADU may also accommodate family members.',
       'A full financial analysis should include construction costs, permits, financing, projected rent, vacancy, taxes, insurance, maintenance and the time required to complete the project. Evaluate net income, available equity and your ability to manage rental housing.',
-      'With your CPA and financial advisor, we compare building an ADU with downsizing or other alternatives. Financing may include a HELOC, closed-end mortgage or construction loan. If traditional financing is unavailable, a reverse mortgage may be appropriate subject to occupancy, property and program requirements.',
+      'With your CPA and financial advisor, we compare building an ADU with downsizing or other alternatives. Financing may include a HELOC, closed-end mortgage or construction loan. If traditional financing is unavailable, a reverse mortgage may be appropriate (subject to occupancy, property and program requirements).',
     ],
     link: { href: '/tools/rental-analyzer', label: 'Explore our Rental & ADU Analyzer →' },
   },
@@ -172,7 +177,7 @@ export default function RetireeAlt() {
       {/* 1. Hero Section */}
       <section
         style={{
-          padding: '4.5rem 1.25rem 3.75rem',
+          padding: '4.25rem 1.25rem 3.75rem',
           backgroundColor: '#060a2d',
           color: '#ffffff',
           textAlign: 'center',
@@ -180,57 +185,48 @@ export default function RetireeAlt() {
         }}
       >
         <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-          <div
-            style={{
-              display: 'inline-block',
-              padding: '6px 16px',
-              backgroundColor: 'rgba(242, 194, 48, 0.14)',
-              border: '1px solid rgba(242, 194, 48, 0.42)',
-              color: '#f2c230',
-              borderRadius: '999px',
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
-              marginBottom: '1.15rem',
-            }}
-          >
-            Retirees
-          </div>
           <h1
             style={{
               fontSize: 'clamp(2.1rem, 4.6vw, 3.2rem)',
               fontWeight: 800,
-              lineHeight: 1.15,
-              margin: '0 0 0.9rem',
+              lineHeight: 1.18,
+              margin: '0 0 1rem',
               color: '#ffffff',
             }}
           >
-            Mortgages &amp; Home Equity Strategies for Retirees
+            RETIREES:
+            <br />
+            Home Equity and Finance Strategies
           </h1>
           <h2
             style={{
               fontSize: 'clamp(1.15rem, 2.3vw, 1.55rem)',
               fontWeight: 600,
-              lineHeight: 1.35,
-              margin: '0 auto 1.1rem',
+              lineHeight: 1.4,
+              margin: '0 auto 1.25rem',
               maxWidth: '780px',
               color: '#f2c230',
             }}
           >
-            Protect Your Lifestyle. Preserve Your Wealth. Maintain Your Financial Independence.
+            Protect Your Lifestyle. Preserve Your Wealth.
+            <br />
+            Maintain Your Financial Independence.
           </h2>
           <p
             style={{
-              fontSize: '1.08rem',
-              lineHeight: 1.65,
+              fontSize: '1.06rem',
+              lineHeight: 1.7,
               color: 'rgba(255, 255, 255, 0.88)',
-              maxWidth: '740px',
+              maxWidth: '780px',
               margin: '0 auto',
+              textAlign: 'justify',
             }}
           >
-            Whether you are approaching retirement or have been retired for years, we help you develop a mortgage and
-            home equity strategy that supports your financial goals — today and for the years ahead.
+            We focus on the BIG PICTURE of debt management and tax savings. Whether or not you are currently retired, or
+            one day will be, it’s essential to develop a strategy for managing mortgage debt, preserving wealth,
+            maintaining liquidity and minimizing unnecessary taxes. We work closely with retirees, their financial
+            advisors, CPAs and estate planning attorneys to put the many pieces of the jigsaw puzzle together to build
+            the appropriate financial retirement plan.
           </p>
         </div>
       </section>
@@ -320,27 +316,41 @@ export default function RetireeAlt() {
           </h2>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2rem', alignItems: 'center' }}>
-            <Link
-              href="/big-picture"
-              aria-label="Explore our Big Picture philosophy"
-              style={{
-                flex: '0 1 280px',
-                margin: '0 auto',
-                display: 'block',
-                borderRadius: '14px',
-                overflow: 'hidden',
-                border: '1px solid #cbd5e1',
-                boxShadow: '0 12px 24px -10px rgba(6, 10, 45, 0.25)',
-              }}
-            >
-              <img
-                src="/images/big-picture-whealth.jpg"
-                alt="Financial WHEALTH — six interconnected areas of financial planning"
-                loading="lazy"
-                decoding="async"
-                style={{ width: '100%', height: 'auto', display: 'block' }}
-              />
-            </Link>
+            <div style={{ flex: '0 1 280px', margin: '0 auto', textAlign: 'center' }}>
+              <Link
+                href="/big-picture"
+                aria-label="Explore our Big Picture philosophy"
+                style={{
+                  display: 'block',
+                  borderRadius: '14px',
+                  overflow: 'hidden',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 12px 24px -10px rgba(6, 10, 45, 0.25)',
+                }}
+              >
+                <img
+                  src="/images/big-picture-whealth.jpg"
+                  alt="Financial WHEALTH — six interconnected areas of financial planning"
+                  loading="lazy"
+                  decoding="async"
+                  style={{ width: '100%', height: 'auto', display: 'block' }}
+                />
+              </Link>
+              <div style={{ marginTop: '0.85rem' }}>
+                <Link
+                  href="/big-picture"
+                  style={{
+                    color: '#0468e9',
+                    fontWeight: 700,
+                    fontSize: '0.94rem',
+                    textDecoration: 'underline',
+                    textUnderlineOffset: '3px',
+                  }}
+                >
+                  Explore Our BIG PICTURE Philosophy →
+                </Link>
+              </div>
+            </div>
 
             <div style={{ flex: '1 1 340px', fontSize: '1.02rem', lineHeight: 1.68, color: '#334155' }}>
               <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#060a2d', margin: '0 0 0.85rem', lineHeight: 1.3 }}>
@@ -359,7 +369,7 @@ export default function RetireeAlt() {
                 We call this approach{' '}
                 <strong>Financial “WHEALTH” — a multi-functional approach to producing financial abundance.</strong>
               </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem', marginTop: '1.25rem' }}>
+              <div style={{ marginTop: '1.25rem' }}>
                 <a
                   href="#consultation"
                   style={{
@@ -375,18 +385,6 @@ export default function RetireeAlt() {
                 >
                   Schedule a Call with Team Insider
                 </a>
-                <Link
-                  href="/big-picture"
-                  style={{
-                    color: '#0468e9',
-                    fontWeight: 700,
-                    fontSize: '0.95rem',
-                    textDecoration: 'underline',
-                    textUnderlineOffset: '3px',
-                  }}
-                >
-                  Explore Our BIG PICTURE Philosophy →
-                </Link>
               </div>
             </div>
           </div>
@@ -461,21 +459,35 @@ export default function RetireeAlt() {
                           {para}
                         </p>
                       ))}
-                      {q.link && (
-                        <div>
-                          <Link
-                            href={q.link.href}
-                            style={{
-                              color: '#0468e9',
-                              fontWeight: 700,
-                              textDecoration: 'underline',
-                              textUnderlineOffset: '3px',
-                            }}
-                          >
-                            {q.link.label}
-                          </Link>
+                      {(q.links || (q.link ? [q.link] : [])).map((item) => (
+                        <div key={item.href}>
+                          {item.href.startsWith('#') ? (
+                            <a
+                              href={item.href}
+                              style={{
+                                color: '#0468e9',
+                                fontWeight: 700,
+                                textDecoration: 'underline',
+                                textUnderlineOffset: '3px',
+                              }}
+                            >
+                              {item.label}
+                            </a>
+                          ) : (
+                            <Link
+                              href={item.href}
+                              style={{
+                                color: '#0468e9',
+                                fontWeight: 700,
+                                textDecoration: 'underline',
+                                textUnderlineOffset: '3px',
+                              }}
+                            >
+                              {item.label}
+                            </Link>
+                          )}
                         </div>
-                      )}
+                      ))}
                     </div>
                   )}
 

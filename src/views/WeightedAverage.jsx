@@ -35,6 +35,7 @@ export default function WeightedAverage() {
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [userEmail, setUserEmail] = useState('');
   const [otherEmails, setOtherEmails] = useState('');
+  const [preparedFor, setPreparedFor] = useState('');
   const [shareWithTeam, setShareWithTeam] = useState(false);
   const [emailNote, setEmailNote] = useState('');
   const [emailHoneypot, setEmailHoneypot] = useState('');
@@ -404,6 +405,7 @@ export default function WeightedAverage() {
         body: JSON.stringify({
           senderEmail: trimmedUser,
           otherEmails: parsedOthers,
+          preparedFor: preparedFor.trim(),
           shareWithTeam,
           note: emailNote.trim(),
           scenarioName: getEffectiveScenarioName(),
@@ -1169,6 +1171,25 @@ export default function WeightedAverage() {
                 />
               </div>
 
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#060A2D', marginBottom: '0.3rem' }}>
+                  3. Prepared For <span style={{ color: '#64748B', fontWeight: 500 }}>(Optional client name shown in email header)</span>
+                </label>
+                <input
+                  type="text"
+                  value={preparedFor}
+                  onChange={(e) => setPreparedFor(e.target.value)}
+                  placeholder="e.g., Client Name"
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '8px',
+                    border: '1px solid #CBD5E1',
+                    fontSize: '0.92rem',
+                  }}
+                />
+              </div>
+
               <label
                 style={{
                   display: 'flex',
@@ -1205,7 +1226,7 @@ export default function WeightedAverage() {
                   rows={2}
                   value={emailNote}
                   onChange={(e) => setEmailNote(e.target.value)}
-                  placeholder="Add a short message to include at the top of the email..."
+                  placeholder="Hi [Name], here's the blended rate and consolidation estimate we discussed. Let me know if you'd like to walk through it."
                   style={{
                     width: '100%',
                     padding: '0.5rem 0.75rem',

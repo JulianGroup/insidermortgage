@@ -2,10 +2,10 @@
 /**
  * Native DreamHost Branded HTML Scenario Emailer for insidermortgage.com
  *
- * Dispatches Weighted Average & HELOC consolidation HTML reports to the user,
+ * Dispatches Blended Rate & Consolidation HTML reports to the user,
  * optional extra recipients, and optionally dsrj@insidermtg.com.
- * Uses native PHP mail() with -fnoreply@insidermortgage.com, and automatically
- * falls back to authenticated SSL SMTP via smtp.dreamhost.com:465.
+ * Uses authenticated SSL SMTP via smtp.dreamhost.com:465, and automatically
+ * falls back to native PHP mail() with -fnoreply@insidermortgage.com.
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -114,10 +114,7 @@ if (count($finalRecipients) > 5) {
     exit;
 }
 
-$scenarioName = clean_text($data['scenarioName'] ?? '');
-if ($scenarioName === '') {
-    $scenarioName = 'Debt & HELOC Scenario';
-}
+$preparedFor = clean_text($data['preparedFor'] ?? '');
 $note = trim((string)($data['note'] ?? ''));
 if (strlen($note) > 1000) {
     $note = substr($note, 0, 1000);
@@ -126,11 +123,12 @@ if (strlen($note) > 1000) {
 $rawShareUrl = trim((string)($data['shareUrl'] ?? ''));
 $fallbackUrl = 'https://insidermortgage.com/geek-out/weighted-average/';
 $shareUrl = (strpos($rawShareUrl, 'https://insidermortgage.com/') === 0) ? $rawShareUrl : $fallbackUrl;
+$scheduleUrl = 'https://insidermortgage.com/#contact';
 
 $rows = is_array($data['rows'] ?? null) ? array_slice($data['rows'], 0, 10) : [];
 $loanType = (($data['loanType'] ?? 'heloc') === 'fixed') ? 'fixed' : 'heloc';
 $loanTypeLabel = ($loanType === 'fixed') ? 'Fixed 2nd (30-Yr Amort P&amp;I)' : 'HELOC 2nd (Interest-Only)';
-$loanBadgeText = ($loanType === 'fixed') ? 'Fixed 2nd Payoff' : 'HELOC Payoff';
+$loanBadgeText = ($loanType === 'fixed') ? 'Fixed 2nd' : 'HELOC Payoff';
 $helocRate = (float)($data['helocRate'] ?? 0);
 $totals = is_array($data['totals'] ?? null) ? $data['totals'] : [];
 
@@ -144,9 +142,67 @@ $helocPayment = (float)($totals['helocPayment'] ?? 0);
 $newTotalPayment = (float)($totals['newTotalPayment'] ?? 0);
 $newWeightedRate = (float)($totals['newWeightedAverageRate'] ?? 0);
 $monthlySavings = $totalPayment - $newTotalPayment;
+$annualSavings = $monthlySavings * 12;
+$rateDrop = $weightedAvgRate - $newWeightedRate;
+$unchangedPayment = max(0, $totalPayment - $payoffPayment);
+$helocRateStr = number_format($helocRate, 3);
 
-// Build Debt Table Rows HTML
-$debtRowsHtml = '';
+// Client-facing header subtitle (hides internal scenario filename)
+date_default_timezone_set('America/Los_Angeles');
+$preparedDate = date('F j, Y');
+$headerSubtitle = ($preparedFor !== '')
+    ? 'Prepared for ' . esc($preparedFor) . ' &middot; ' . $preparedDate
+    : 'Prepared ' . $preparedDate;
+
+// High-converting subject line & hidden preheader
+if ($helocBalance > 0 && $monthlySavings > 0) {
+    $subject = ($preparedFor !== '')
+        ? "Blended Rate Estimate for {$preparedFor}: Save " . fmt_currency($monthlySavings) . "/mo with Consolidation"
+        : "Your Blended Rate Estimate: Save " . fmt_currency($monthlySavings) . "/mo (" . fmt_currency($annualSavings) . "/yr)";
+    $preheaderText = "Lower your monthly payments by " . fmt_currency($monthlySavings) . "/mo (" . fmt_currency($annualSavings) . "/yr) — view your full debt breakdown and interactive calculator.";
+} else {
+    $subject = ($preparedFor !== '')
+        ? "Blended Rate Summary for {$preparedFor}: " . number_format($weightedAvgRate, 3) . "% Blended Rate"
+        : "Your Blended Rate Summary: " . number_format($weightedAvgRate, 3) . "% Across " . fmt_currency($totalBalance);
+    $preheaderText = "Total balance " . fmt_currency($totalBalance) . " at " . number_format($weightedAvgRate, 3) . "% blended rate (" . fmt_currency($totalPayment) . "/mo) — open to model HELOC or Fixed 2nd options.";
+}
+
+// Identify sharing LO for footer & Reply-To (always routes replies to a live LO inbox, never noreply@)
+$senderLower = strtolower($senderEmail);
+if ($senderLower === 'rjain@insidermtg.com') {
+    $loFooterHtml = "<strong style=\"color:#060A2D;\">Rakesh Jain</strong> &middot; Licensed Loan Officer (NMLS #240594 &middot; CA DRE #01336748)<br/>"
+        . "Direct: <a href=\"tel:+18588485653\" style=\"color:#0468E9;text-decoration:none;\">(858) 848-5653</a> &middot; "
+        . "<a href=\"mailto:Rjain@insidermtg.com\" style=\"color:#0468E9;text-decoration:underline;\">Rjain@insidermtg.com</a>";
+    $replyTo = 'Rjain@insidermtg.com';
+} elseif (strpos($senderLower, 'dsider@') === 0 || strpos($senderLower, 'david@') === 0) {
+    $loFooterHtml = "<strong style=\"color:#060A2D;\">David Sider</strong> &middot; Managing Partner (NMLS #254108 &middot; CA DRE #01193796)<br/>"
+        . "Direct: <a href=\"tel:+18588485653\" style=\"color:#0468E9;text-decoration:none;\">(858) 848-5653</a> &middot; "
+        . "<a href=\"mailto:" . esc($senderEmail) . "\" style=\"color:#0468E9;text-decoration:underline;\">" . esc($senderEmail) . "</a>";
+    $replyTo = $senderEmail;
+} else {
+    $loFooterHtml = "<strong style=\"color:#060A2D;\">David Sider</strong> (NMLS #254108 &middot; CA DRE #01193796) &amp; "
+        . "<strong style=\"color:#060A2D;\">Rakesh Jain</strong> (NMLS #240594 &middot; CA DRE #01336748)<br/>"
+        . "Direct: <a href=\"tel:+18588485653\" style=\"color:#0468E9;text-decoration:none;\">(858) 848-5653</a> &middot; "
+        . "<a href=\"mailto:DSRJ@insidermtg.com\" style=\"color:#0468E9;text-decoration:underline;\">DSRJ@insidermtg.com</a>";
+    $replyTo = (substr($senderLower, -15) === '@insidermtg.com') ? $senderEmail : 'DSRJ@insidermtg.com';
+}
+
+$fontStack = "font-family:Arial,Helvetica,sans-serif;";
+
+$noteHtml = '';
+if ($note !== '') {
+    $safeNote = nl2br(esc($note));
+    $noteHtml = "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
+        . "<tr><td bgcolor=\"#EFF6FF\" style=\"padding:12px 14px;background-color:#EFF6FF;border-left:4px solid #0468E9;{$fontStack}font-size:13px;line-height:1.5;color:#1E293B;\">"
+        . "<div style=\"{$fontStack}font-size:11px;font-weight:bold;letter-spacing:0.6px;text-transform:uppercase;color:#060A2D;margin-bottom:4px;\">Personal Note</div>"
+        . "{$safeNote}"
+        . "</td></tr>"
+        . "<tr><td height=\"18\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td></tr>"
+        . "</table>";
+}
+
+// Build Debt Table Rows HTML (explicit font, nowrap on numbers, subtle alternating shading)
+$validRows = [];
 foreach ($rows as $idx => $r) {
     if (!is_array($r)) continue;
     $bal = (float)($r['balance'] ?? 0);
@@ -155,80 +211,190 @@ foreach ($rows as $idx => $r) {
     $desc = clean_text($r['description'] ?? '');
     if ($desc === '' && $bal <= 0 && $pmt <= 0) continue;
     if ($desc === '') $desc = 'Debt ' . ($idx + 1);
-    $isPayoff = !empty($r['payoff']);
-    $rowBg = $isPayoff ? '#FEF2F2' : '#FFFFFF';
-    $badgeHtml = $isPayoff
-        ? "<span style=\"display:inline-block;background:#EFB51E;color:#060A2D;font-size:11px;font-weight:bold;padding:2px 7px;border-radius:999px;\">{$loanBadgeText}</span>"
-        : '<span style="color:#64748B;font-size:12px;">Keep</span>';
+    $validRows[] = [
+        'desc' => $desc,
+        'bal' => $bal,
+        'pmt' => $pmt,
+        'rate' => $rate,
+        'payoff' => !empty($r['payoff']),
+    ];
+}
 
-    $debtRowsHtml .= "<tr style=\"background:{$rowBg};\">"
-        . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;font-weight:600;color:#0F172A;\">" . esc($desc) . "</td>"
-        . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:600;color:#0F172A;\">" . fmt_currency($bal) . "</td>"
-        . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;color:#334155;\">" . fmt_currency($pmt) . "/mo</td>"
-        . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;color:#334155;\">" . number_format($rate, 3) . "%</td>"
-        . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:center;\">{$badgeHtml}</td>"
+$debtRowsHtml = '';
+$totalValidRows = count($validRows);
+foreach ($validRows as $i => $r) {
+    $isPayoff = $r['payoff'];
+    $rowBg = $isPayoff ? '#FEF2F2' : (($i % 2 === 0) ? '#FFFFFF' : '#F8FAFC');
+    $borderBottom = ($i < $totalValidRows - 1) ? 'border-bottom:1px solid #E2E8F0;' : '';
+    $badgeHtml = $isPayoff
+        ? "<span style=\"display:inline-block;background-color:#EFB51E;color:#060A2D;{$fontStack}font-size:11px;font-weight:bold;padding:2px 7px;border-radius:999px;white-space:nowrap;\">{$loanBadgeText}</span>"
+        : "<span style=\"color:#64748B;{$fontStack}font-size:12px;white-space:nowrap;\">Keep</span>";
+
+    $debtRowsHtml .= "<tr bgcolor=\"{$rowBg}\" style=\"background-color:{$rowBg};\">"
+        . "<td bgcolor=\"{$rowBg}\" style=\"padding:8px 10px;{$borderBottom}background-color:{$rowBg};font-weight:bold;color:#0F172A;{$fontStack}font-size:13px;line-height:1.35;\">" . esc($r['desc']) . "</td>"
+        . "<td align=\"right\" bgcolor=\"{$rowBg}\" style=\"padding:8px 10px;{$borderBottom}background-color:{$rowBg};text-align:right;font-weight:bold;color:#0F172A;{$fontStack}font-size:13px;white-space:nowrap;\">" . fmt_currency($r['bal']) . "</td>"
+        . "<td align=\"right\" bgcolor=\"{$rowBg}\" style=\"padding:8px 10px;{$borderBottom}background-color:{$rowBg};text-align:right;color:#334155;{$fontStack}font-size:13px;white-space:nowrap;\">" . fmt_currency($r['pmt']) . "/mo</td>"
+        . "<td align=\"right\" bgcolor=\"{$rowBg}\" style=\"padding:8px 10px;{$borderBottom}background-color:{$rowBg};text-align:right;color:#334155;{$fontStack}font-size:13px;white-space:nowrap;\">" . number_format($r['rate'], 3) . "%</td>"
+        . "<td align=\"center\" bgcolor=\"{$rowBg}\" style=\"padding:8px 10px;{$borderBottom}background-color:{$rowBg};text-align:center;white-space:nowrap;\">{$badgeHtml}</td>"
         . "</tr>";
 }
 
 if ($debtRowsHtml === '') {
-    $debtRowsHtml = '<tr><td colspan="5" style="padding:12px;text-align:center;color:#64748B;">No debt rows entered.</td></tr>';
+    $debtRowsHtml = "<tr><td colspan=\"5\" bgcolor=\"#FFFFFF\" style=\"padding:12px;text-align:center;color:#64748B;{$fontStack}font-size:13px;\">No debt rows entered.</td></tr>";
 }
 
-$noteHtml = '';
-if ($note !== '') {
-    $safeNote = nl2br(esc($note));
-    $noteHtml = "<div style=\"margin:0 0 18px;padding:12px 14px;background:#EFF6FF;border-left:4px solid #0468E9;border-radius:0 8px 8px 0;font-size:14px;color:#1E293B;\">"
-        . "<strong style=\"color:#060A2D;\">Note from " . esc($senderEmail) . ":</strong><br/>{$safeNote}"
-        . "</div>";
+// Section 2: Smart Comparison (Consolidation Active vs. Blended Rate Only)
+if ($helocBalance > 0) {
+    $rateDropNote = ($rateDrop > 0.001)
+        ? "Blended rate drops by <strong>" . number_format($rateDrop, 2) . "%</strong>"
+        : "Blended rate: <strong>" . number_format($newWeightedRate, 3) . "%</strong>";
+
+    $savingsBannerHtml = '';
+    if ($monthlySavings > 0) {
+        $savingsBannerHtml = "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
+            . "<tr><td height=\"12\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td></tr>"
+            . "<tr><td bgcolor=\"#F0FDF4\" style=\"padding:14px 16px;background-color:#F0FDF4;border:2px solid #86EFAC;{$fontStack}\">"
+            . "<div style=\"{$fontStack}font-size:11px;font-weight:bold;color:#166534;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;\">Estimated Consolidation Savings</div>"
+            . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
+            . "<tr>"
+            . "<td width=\"50%\" valign=\"top\" bgcolor=\"#F0FDF4\" style=\"width:50%;padding-right:10px;background-color:#F0FDF4;{$fontStack}\">"
+            . "<div style=\"{$fontStack}font-size:12px;color:#166534;\">Monthly Payment Savings</div>"
+            . "<div style=\"{$fontStack}font-size:20px;font-weight:bold;color:#15803D;margin-top:2px;\">" . fmt_currency($monthlySavings) . " <span style=\"font-size:13px;font-weight:normal;\">/ mo</span></div>"
+            . "<div style=\"{$fontStack}font-size:12px;color:#166534;margin-top:2px;\">{$rateDropNote}</div>"
+            . "</td>"
+            . "<td width=\"50%\" valign=\"top\" bgcolor=\"#F0FDF4\" style=\"width:50%;padding-left:12px;background-color:#F0FDF4;border-left:1px solid #BBF7D0;{$fontStack}\">"
+            . "<div style=\"{$fontStack}font-size:12px;color:#166534;\">Estimated Annual Savings</div>"
+            . "<div style=\"{$fontStack}font-size:20px;font-weight:bold;color:#15803D;margin-top:2px;\">" . fmt_currency($annualSavings) . " <span style=\"font-size:13px;font-weight:normal;\">/ yr</span></div>"
+            . "<div style=\"{$fontStack}font-size:11.5px;color:#166534;margin-top:2px;\">{$loanTypeLabel} @ {$helocRateStr}%</div>"
+            . "</td>"
+            . "</tr></table>"
+            . "</td></tr></table>";
+    }
+
+    $section2Html = "<div style=\"{$fontStack}font-size:13px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.6px;margin:0 0 10px;\">"
+        . "2. Before &amp; After Consolidation"
+        . "</div>"
+        . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
+        . "<tr>"
+        . "<td width=\"48.5%\" valign=\"top\" bgcolor=\"#F8FAFC\" style=\"width:48.5%;padding:12px 14px;background-color:#F8FAFC;border:1px solid #CBD5E1;{$fontStack}\">"
+        . "<div style=\"{$fontStack}font-size:11px;font-weight:bold;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;\">Current Debt</div>"
+        . "<div style=\"margin-top:8px;{$fontStack}font-size:18px;font-weight:bold;color:#0F172A;\">" . fmt_currency($totalPayment) . " <span style=\"font-size:13px;font-weight:normal;color:#475569;\">/ mo</span></div>"
+        . "<div style=\"margin-top:4px;{$fontStack}font-size:12px;color:#475569;\">Blended Rate: <strong>" . number_format($weightedAvgRate, 3) . "%</strong></div>"
+        . "<div style=\"margin-top:2px;{$fontStack}font-size:12px;color:#64748B;\">Total Balance: " . fmt_currency($totalBalance) . "</div>"
+        . "</td>"
+        . "<td width=\"3%\" bgcolor=\"#FFFFFF\" style=\"width:3%;background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td>"
+        . "<td width=\"48.5%\" valign=\"top\" bgcolor=\"#F8FAFC\" style=\"width:48.5%;padding:12px 14px;background-color:#F8FAFC;border:1px solid #060A2D;{$fontStack}\">"
+        . "<div style=\"{$fontStack}font-size:11px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.4px;\">After Consolidation</div>"
+        . "<div style=\"margin-top:8px;{$fontStack}font-size:18px;font-weight:bold;color:#060A2D;\">" . fmt_currency($newTotalPayment) . " <span style=\"font-size:13px;font-weight:normal;color:#475569;\">/ mo</span></div>"
+        . "<div style=\"margin-top:4px;{$fontStack}font-size:12px;color:#060A2D;\">New Blended Rate: <strong>" . number_format($newWeightedRate, 3) . "%</strong></div>"
+        . "<div style=\"margin-top:2px;{$fontStack}font-size:12px;color:#64748B;\">Total Balance: " . fmt_currency($totalBalance) . "</div>"
+        . "</td>"
+        . "</tr></table>"
+        . $savingsBannerHtml
+        . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
+        . "<tr><td height=\"14\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td></tr>"
+        . "<tr><td bgcolor=\"#F8FAFC\" style=\"padding:12px 14px;background-color:#F8FAFC;border:1px solid #E2E8F0;border-left:4px solid #D97706;{$fontStack}font-size:12.5px;color:#334155;line-height:1.55;\">"
+        . "<div style=\"{$fontStack}font-size:11px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px;\">How This Was Calculated</div>"
+        . "<div style=\"margin-bottom:4px;\"><strong style=\"color:#060A2D;\">Debts Consolidated:</strong> " . fmt_currency($helocBalance) . " at " . number_format($payoffWeightedRate, 3) . "% blended rate (currently " . fmt_currency($payoffPayment) . "/mo)</div>"
+        . "<div><strong style=\"color:#060A2D;\">New Payment Breakdown:</strong> " . fmt_currency($unchangedPayment) . "/mo kept debts + " . fmt_currency($helocPayment) . "/mo new {$loanTypeLabel} @ {$helocRateStr}% = <strong>" . fmt_currency($newTotalPayment) . "/mo</strong></div>"
+        . "</td></tr></table>";
+} else {
+    $section2Html = "<div style=\"{$fontStack}font-size:13px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.6px;margin:0 0 10px;\">"
+        . "2. Current Blended Rate Summary"
+        . "</div>"
+        . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
+        . "<tr><td bgcolor=\"#F8FAFC\" style=\"padding:14px 16px;background-color:#F8FAFC;border:1px solid #060A2D;{$fontStack}\">"
+        . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
+        . "<tr>"
+        . "<td width=\"33%\" valign=\"top\" bgcolor=\"#F8FAFC\" style=\"width:33%;background-color:#F8FAFC;{$fontStack}\">"
+        . "<div style=\"{$fontStack}font-size:11px;font-weight:bold;color:#64748B;text-transform:uppercase;\">Total Balance</div>"
+        . "<div style=\"{$fontStack}font-size:18px;font-weight:bold;color:#060A2D;margin-top:3px;\">" . fmt_currency($totalBalance) . "</div>"
+        . "</td>"
+        . "<td width=\"34%\" valign=\"top\" bgcolor=\"#F8FAFC\" style=\"width:34%;padding-left:10px;background-color:#F8FAFC;border-left:1px solid #E2E8F0;{$fontStack}\">"
+        . "<div style=\"{$fontStack}font-size:11px;font-weight:bold;color:#64748B;text-transform:uppercase;\">Total Monthly Payment</div>"
+        . "<div style=\"{$fontStack}font-size:18px;font-weight:bold;color:#060A2D;margin-top:3px;\">" . fmt_currency($totalPayment) . "/mo</div>"
+        . "</td>"
+        . "<td width=\"33%\" valign=\"top\" bgcolor=\"#F8FAFC\" style=\"width:33%;padding-left:10px;background-color:#F8FAFC;border-left:1px solid #E2E8F0;{$fontStack}\">"
+        . "<div style=\"{$fontStack}font-size:11px;font-weight:bold;color:#64748B;text-transform:uppercase;\">Blended Rate</div>"
+        . "<div style=\"{$fontStack}font-size:18px;font-weight:bold;color:#060A2D;margin-top:3px;\">" . number_format($weightedAvgRate, 3) . "%</div>"
+        . "</td>"
+        . "</tr></table>"
+        . "<div style=\"margin-top:10px;padding-top:10px;border-top:1px solid #E2E8F0;{$fontStack}font-size:12.5px;color:#475569;line-height:1.5;\">"
+        . "Open the interactive scenario below to check which debts to pay off and compare <strong style=\"color:#060A2D;\">HELOC</strong> vs. <strong style=\"color:#060A2D;\">Fixed 2nd</strong> consolidation payments side by side."
+        . "</div>"
+        . "</td></tr></table>";
 }
 
-$savingsBadge = $monthlySavings > 0
-    ? "<span style=\"display:inline-block;margin-left:8px;background:#10B981;color:#FFFFFF;font-size:12px;font-weight:bold;padding:3px 9px;border-radius:999px;\">Save " . fmt_currency($monthlySavings) . "/mo</span>"
-    : '';
-
-$safeScenarioTitle = esc($scenarioName);
 $safeShareUrl = esc($shareUrl);
-$helocRateStr = number_format($helocRate, 3);
-$rateDrop = $weightedAvgRate - $newWeightedRate;
-$rateDropText = $rateDrop > 0.001
-    ? " <span style=\"color:#15803D;font-size:12px;font-weight:bold;\">(Drop of " . number_format($rateDrop, 2) . "%)</span>"
-    : '';
+$safeScheduleUrl = esc($scheduleUrl);
+$logoUrl = 'https://insidermortgage.com/images/insider-mortgage-logo-white.png';
 
 $htmlBody = "<!DOCTYPE html>
 <html>
-<body style=\"margin:0;padding:0;background-color:#F1F5F9;font-family:Arial,Helvetica,sans-serif;color:#1E293B;\">
-  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#F1F5F9;padding:24px 12px;\">
+<head>
+  <meta charset=\"UTF-8\" />
+  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />
+</head>
+<body style=\"margin:0;padding:0;background-color:#F1F5F9;{$fontStack}color:#1E293B;\">
+  <!-- Hidden Preview Text (Preheader) -->
+  <div style=\"display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#F1F5F9;opacity:0;\">
+    " . esc($preheaderText) . "
+  </div>
+
+  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#F1F5F9\" style=\"background-color:#F1F5F9;padding:24px 12px;\">
     <tr>
       <td align=\"center\">
-        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:660px;background-color:#FFFFFF;border-radius:14px;overflow:hidden;border:1px solid #CBD5E1;\">
-          <!-- Header -->
+        <table role=\"presentation\" width=\"640\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#FFFFFF\" style=\"width:100%;max-width:640px;background-color:#FFFFFF;border:1px solid #CBD5E1;border-collapse:collapse;\">
+          <!-- Branded Header with Insider Mortgage Logo -->
           <tr>
-            <td style=\"background-color:#060A2D;padding:24px 26px;border-bottom:4px solid #EFB51E;\">
-              <div style=\"font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#EFB51E;margin-bottom:6px;\">
-                BLENDED RATE CALCULATOR &amp; CONSOLIDATION LOAN
-              </div>
-              <h1 style=\"margin:0;font-size:22px;line-height:1.25;color:#FFFFFF;\">
-                {$safeScenarioTitle}
-              </h1>
+            <td bgcolor=\"#060A2D\" style=\"background-color:#060A2D;padding:20px 24px;border-bottom:4px solid #EFB51E;\">
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
+                <tr>
+                  <td valign=\"middle\" align=\"left\" style=\"padding-right:12px;\">
+                    <div style=\"{$fontStack}font-size:19px;font-weight:bold;letter-spacing:0.6px;line-height:1.2;text-transform:uppercase;color:#EFB51E;margin-bottom:6px;\">
+                      BLENDED RATE &amp;<br/>CONSOLIDATION CALCULATOR
+                    </div>
+                    <div style=\"margin:0;{$fontStack}font-size:14px;font-weight:bold;line-height:1.3;color:#FFFFFF;\">
+                      {$headerSubtitle}
+                    </div>
+                  </td>
+                  <td valign=\"middle\" align=\"right\" width=\"176\" style=\"width:176px;text-align:right;\">
+                    <a href=\"https://insidermortgage.com/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none;\">
+                      <img src=\"{$logoUrl}\" alt=\"Insider Mortgage\" width=\"170\" height=\"46\" border=\"0\" style=\"display:block;width:170px;height:46px;border:0;outline:none;text-decoration:none;margin-left:auto;\" />
+                    </a>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
 
-          <!-- Body -->
+          <!-- Main Body -->
           <tr>
-            <td style=\"padding:24px 26px;\">
+            <td bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;padding:22px 24px 24px;\">
+              <!-- Intro -->
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
+                <tr>
+                  <td bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;{$fontStack}font-size:14px;line-height:1.55;color:#334155;\">
+                    Here is your customized <strong style=\"color:#060A2D;\">Blended Rate &amp; Debt Consolidation</strong> analysis from Insider Mortgage. Below is a breakdown of your current debts, how consolidation impacts your monthly payment and blended interest rate, and a link to reopen or adjust these numbers anytime.
+                  </td>
+                </tr>
+                <tr><td height=\"16\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td></tr>
+              </table>
+
               {$noteHtml}
 
-              <h2 style=\"margin:0 0 10px;font-size:15px;color:#060A2D;text-transform:uppercase;letter-spacing:0.5px;\">
+              <!-- Section 1: Debt Schedule -->
+              <div style=\"{$fontStack}font-size:13px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.6px;margin:0 0 8px;\">
                 1. Debt Schedule Breakdown
-              </h2>
-              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;border:1px solid #E2E8F0;font-size:13px;margin-bottom:22px;\">
+              </div>
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;border:1px solid #CBD5E1;\">
                 <thead>
-                  <tr style=\"background-color:#F8FAFC;\">
-                    <th style=\"padding:9px 10px;text-align:left;border-bottom:2px solid #CBD5E1;color:#060A2D;\">Description</th>
-                    <th style=\"padding:9px 10px;text-align:right;border-bottom:2px solid #CBD5E1;color:#060A2D;\">Balance</th>
-                    <th style=\"padding:9px 10px;text-align:right;border-bottom:2px solid #CBD5E1;color:#060A2D;\">Payment /mo</th>
-                    <th style=\"padding:9px 10px;text-align:right;border-bottom:2px solid #CBD5E1;color:#060A2D;\">Rate</th>
-                    <th style=\"padding:9px 10px;text-align:center;border-bottom:2px solid #CBD5E1;color:#060A2D;\">Action</th>
+                  <tr bgcolor=\"#F8FAFC\" style=\"background-color:#F8FAFC;\">
+                    <th align=\"left\" bgcolor=\"#F8FAFC\" style=\"padding:8px 10px;text-align:left;border-bottom:2px solid #CBD5E1;background-color:#F8FAFC;color:#060A2D;{$fontStack}font-size:12px;\">Description</th>
+                    <th align=\"right\" bgcolor=\"#F8FAFC\" style=\"padding:8px 10px;text-align:right;border-bottom:2px solid #CBD5E1;background-color:#F8FAFC;color:#060A2D;{$fontStack}font-size:12px;white-space:nowrap;\">Balance</th>
+                    <th align=\"right\" bgcolor=\"#F8FAFC\" style=\"padding:8px 10px;text-align:right;border-bottom:2px solid #CBD5E1;background-color:#F8FAFC;color:#060A2D;{$fontStack}font-size:12px;white-space:nowrap;\">Payment /mo</th>
+                    <th align=\"right\" bgcolor=\"#F8FAFC\" style=\"padding:8px 10px;text-align:right;border-bottom:2px solid #CBD5E1;background-color:#F8FAFC;color:#060A2D;{$fontStack}font-size:12px;white-space:nowrap;\">Rate</th>
+                    <th align=\"center\" bgcolor=\"#F8FAFC\" style=\"padding:8px 10px;text-align:center;border-bottom:2px solid #CBD5E1;background-color:#F8FAFC;color:#060A2D;{$fontStack}font-size:12px;white-space:nowrap;\">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -236,56 +402,40 @@ $htmlBody = "<!DOCTYPE html>
                 </tbody>
               </table>
 
-              <h2 style=\"margin:0 0 10px;font-size:15px;color:#060A2D;text-transform:uppercase;letter-spacing:0.5px;\">
-                2. Before &amp; After HELOC Consolidation
-              </h2>
-              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;margin-bottom:22px;\">
-                <tr>
-                  <td style=\"padding:12px 14px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;\">
-                    <div style=\"font-size:12px;font-weight:bold;color:#64748B;text-transform:uppercase;\">Current Debt Summary</div>
-                    <div style=\"margin-top:6px;font-size:14px;color:#0F172A;\">
-                      Total Balance: <strong>" . fmt_currency($totalBalance) . "</strong> &nbsp;|&nbsp;
-                      Total Payment: <strong>" . fmt_currency($totalPayment) . "/mo</strong> &nbsp;|&nbsp;
-                      Blended Rate: <strong>" . number_format($weightedAvgRate, 3) . "%</strong>
-                    </div>
-                  </td>
-                </tr>
-                <tr><td style=\"height:10px;\"></td></tr>
-                <tr>
-                  <td style=\"padding:12px 14px;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;\">
-                    <div style=\"font-size:12px;font-weight:bold;color:#B91C1C;text-transform:uppercase;\">Debt Being Paid Off (with New Consolidation Loan)</div>
-                    <div style=\"margin-top:6px;font-size:14px;color:#0F172A;\">
-                      Total Payoff: <strong>" . fmt_currency($helocBalance) . "</strong> &nbsp;|&nbsp;
-                      Current Payments: <strong>" . fmt_currency($payoffPayment) . "/mo</strong> &nbsp;|&nbsp;
-                      Blended Rate: <strong>" . number_format($payoffWeightedRate, 3) . "%</strong>
-                    </div>
-                  </td>
-                </tr>
-                <tr><td style=\"height:10px;\"></td></tr>
-                <tr>
-                  <td style=\"padding:14px;background:#FFFBEB;border:2px solid #EFB51E;border-radius:8px;\">
-                    <div style=\"font-size:12px;font-weight:bold;color:#92400E;text-transform:uppercase;\">
-                      NEW Debt Summary · {$loanTypeLabel} @ {$helocRateStr}% {$savingsBadge}
-                    </div>
-                    <div style=\"margin-top:6px;font-size:15px;color:#060A2D;\">
-                      Total Debt: <strong>" . fmt_currency($totalBalance) . "</strong> &nbsp;|&nbsp;
-                      New Total Payments: <strong>" . fmt_currency($newTotalPayment) . "/mo</strong> &nbsp;|&nbsp;
-                      New Blended Rate: <strong>" . number_format($newWeightedRate, 3) . "%</strong>{$rateDropText}
-                    </div>
-                    <div style=\"margin-top:4px;font-size:12px;color:#475569;\">
-                      New consolidation loan payment on " . fmt_currency($helocBalance) . ": " . fmt_currency($helocPayment) . "/mo ({$loanTypeLabel})
-                    </div>
-                  </td>
-                </tr>
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
+                <tr><td height=\"20\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td></tr>
               </table>
 
-              <!-- CTA Button -->
-              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">
+              <!-- Section 2: Comparison / Blended Rate Summary -->
+              {$section2Html}
+
+              <!-- Dual Bulletproof CTA Buttons -->
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
+                <tr><td height=\"22\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td></tr>
                 <tr>
-                  <td align=\"center\" style=\"padding:8px 0 6px;\">
-                    <a href=\"{$safeShareUrl}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:inline-block;background-color:#060A2D;color:#EFB51E;text-decoration:none;font-weight:bold;font-size:15px;padding:13px 26px;border-radius:999px;border:2px solid #EFB51E;\">
-                      Open Blended Rate Scenario →
-                    </a>
+                  <td align=\"center\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;\">
+                    <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:separate;\">
+                      <tr>
+                        <td align=\"center\" bgcolor=\"#060A2D\" style=\"background-color:#060A2D;border:2px solid #EFB51E;border-radius:8px;padding:11px 22px;\">
+                          <a href=\"{$safeShareUrl}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"{$fontStack}font-size:14px;font-weight:bold;color:#EFB51E;text-decoration:none;display:inline-block;\">
+                            <span style=\"color:#EFB51E;text-decoration:none;\">Open Blended Rate Scenario &rarr;</span>
+                          </a>
+                        </td>
+                        <td width=\"12\" bgcolor=\"#FFFFFF\" style=\"width:12px;background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td>
+                        <td align=\"center\" bgcolor=\"#EFB51E\" style=\"background-color:#EFB51E;border:2px solid #060A2D;border-radius:8px;padding:11px 22px;\">
+                          <a href=\"{$safeScheduleUrl}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"{$fontStack}font-size:14px;font-weight:bold;color:#060A2D;text-decoration:none;display:inline-block;\">
+                            <span style=\"color:#060A2D;text-decoration:none;\">Schedule a Call</span>
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr><td height=\"12\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;font-size:0;line-height:0;\">&nbsp;</td></tr>
+                <tr>
+                  <td align=\"center\" bgcolor=\"#FFFFFF\" style=\"background-color:#FFFFFF;{$fontStack}font-size:13px;color:#475569;\">
+                    Questions about HELOC or debt consolidation options? Call or text
+                    <a href=\"tel:+18588485653\" style=\"color:#060A2D;font-weight:bold;text-decoration:underline;\">(858) 848-5653</a>
                   </td>
                 </tr>
               </table>
@@ -294,11 +444,14 @@ $htmlBody = "<!DOCTYPE html>
 
           <!-- Footer -->
           <tr>
-            <td style=\"background-color:#F8FAFC;padding:16px 26px;border-top:1px solid #E2E8F0;font-size:12px;color:#475569;line-height:1.5;\">
-              <strong style=\"color:#060A2D;\">David Sider</strong> (NMLS #254108 · CA DRE #01193796) &amp;
-              <strong style=\"color:#060A2D;\">Rakesh Jain</strong> (NMLS #240594 · CA DRE #01336748)<br/>
-              Insider Mortgage powered by C2 Financial Corporation (NMLS #135622) · (858) 848-5653 ·
-              <a href=\"mailto:dsrj@insidermtg.com\" style=\"color:#0468E9;\">dsrj@insidermtg.com</a>
+            <td bgcolor=\"#F8FAFC\" style=\"background-color:#F8FAFC;padding:16px 24px;border-top:1px solid #E2E8F0;{$fontStack}font-size:12px;color:#334155;line-height:1.55;\">
+              {$loFooterHtml}<br/>
+              Insider Mortgage powered by C2 Financial Corporation (NMLS #135622 &middot; CA DRE #01821025) &middot;
+              Equal Housing Opportunity &middot;
+              <a href=\"https://www.nmlsconsumeraccess.org/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0468E9;text-decoration:underline;\">NMLS Consumer Access</a>
+              <div style=\"margin-top:8px;{$fontStack}font-size:12px;color:#475569;line-height:1.5;\">
+                Estimates are for educational and illustrative purposes only and are not a commitment to lend. Actual loan rates, APR, terms, and closing costs depend on your individual credit profile, equity, and lender underwriting guidelines.
+              </div>
             </td>
           </tr>
         </table>
@@ -308,9 +461,7 @@ $htmlBody = "<!DOCTYPE html>
 </body>
 </html>";
 
-$subject = "Blended Rate & HELOC Scenario: {$scenarioName}";
 $fromAddress = 'noreply@insidermortgage.com';
-$replyTo = $shareWithTeam ? $senderEmail : 'dsrj@insidermtg.com';
 $toHeader = implode(', ', $finalRecipients);
 
 // 1. Prefer authenticated SSL SMTP via smtp.dreamhost.com:465 (proper SPF/DKIM & real 250 delivery)

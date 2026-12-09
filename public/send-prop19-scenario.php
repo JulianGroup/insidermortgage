@@ -236,12 +236,12 @@ $htmlBody = "<!DOCTYPE html>
               <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
                 <tr>
                   <td valign=\"middle\" align=\"left\" style=\"padding-right:12px;\">
-                    <div style=\"font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#EFB51E;margin-bottom:5px;\">
-                      CALIFORNIA PROPOSITION 19 CALCULATOR
+                    <div style=\"font-size:19px;font-weight:bold;letter-spacing:0.6px;line-height:1.2;text-transform:uppercase;color:#EFB51E;margin-bottom:6px;font-family:Arial,Helvetica,sans-serif;\">
+                      CALIFORNIA PROPOSITION 19<br/>CALCULATOR
                     </div>
-                    <h1 style=\"margin:0;font-size:21px;line-height:1.25;color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;\">
-                      {$safeScenarioTitle}
-                    </h1>
+                    <div style=\"margin:0;font-size:15px;font-weight:bold;line-height:1.3;color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;\">
+                      Scenario: {$safeScenarioTitle}
+                    </div>
                   </td>
                   <td valign=\"middle\" align=\"right\" width=\"180\" style=\"width:180px;text-align:right;\">
                     <a href=\"https://insidermortgage.com/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none;\">
@@ -256,6 +256,16 @@ $htmlBody = "<!DOCTYPE html>
           <!-- Main Body -->
           <tr>
             <td style=\"padding:22px 24px 24px;\">
+              <!-- Intro -->
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
+                <tr>
+                  <td style=\"font-size:14px;line-height:1.55;color:#334155;\">
+                    Here is your customized <strong style=\"color:#060A2D;\">California Proposition 19</strong> property tax transfer estimate from Insider Mortgage. Below you&rsquo;ll find your property assumptions, estimated first-year and 10-year tax savings, and a button to reopen or adjust these numbers anytime.
+                  </td>
+                </tr>
+                <tr><td height=\"16\" style=\"font-size:0;line-height:0;\">&nbsp;</td></tr>
+              </table>
+
               {$noteHtml}
 
               <!-- Section 1: Summary -->

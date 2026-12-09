@@ -146,6 +146,7 @@ export default function CAProp19Calculator() {
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [userEmail, setUserEmail] = useState('');
   const [otherEmails, setOtherEmails] = useState('');
+  const [preparedFor, setPreparedFor] = useState('');
   const [shareWithTeam, setShareWithTeam] = useState(false);
   const [emailNote, setEmailNote] = useState('');
   const [emailHoneypot, setEmailHoneypot] = useState('');
@@ -580,6 +581,7 @@ export default function CAProp19Calculator() {
         body: JSON.stringify({
           senderEmail: trimmedUser,
           otherEmails: parsedOthers,
+          preparedFor: preparedFor.trim(),
           shareWithTeam,
           note: emailNote.trim(),
           scenarioName: getEffectiveScenarioName(),
@@ -1751,6 +1753,25 @@ export default function CAProp19Calculator() {
                   value={otherEmails}
                   onChange={(e) => setOtherEmails(e.target.value)}
                   placeholder="client@example.com, realtor@example.com"
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '0.92rem'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#060a2d', marginBottom: '0.3rem' }}>
+                  3. Prepared For <span style={{ color: '#64748b', fontWeight: 500 }}>(Optional client name shown in email header)</span>
+                </label>
+                <input
+                  type="text"
+                  value={preparedFor}
+                  onChange={(e) => setPreparedFor(e.target.value)}
+                  placeholder="e.g., Sri Rao"
                   style={{
                     width: '100%',
                     padding: '0.55rem 0.75rem',

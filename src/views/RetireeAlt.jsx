@@ -345,9 +345,10 @@ export default function RetireeAlt() {
                   style={{
                     color: '#0468e9',
                     fontWeight: 700,
-                    fontSize: '0.94rem',
+                    fontSize: '0.9rem',
                     textDecoration: 'underline',
                     textUnderlineOffset: '3px',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   Explore Our BIG PICTURE Philosophy →
@@ -397,7 +398,11 @@ export default function RetireeAlt() {
                       className="se-btn-avatar se-btn-avatar-overlap"
                     />
                   </span>
-                  <span>Schedule a call with David and Rakesh to explore your options</span>
+                  <span style={{ textAlign: 'left', lineHeight: 1.3 }}>
+                    Schedule a call with David and Rakesh
+                    <br />
+                    to explore your options
+                  </span>
                 </a>
               </div>
             </div>

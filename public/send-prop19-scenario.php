@@ -161,147 +161,186 @@ $cumulativeSavings = (float)($calcs['cumulativeSavings'] ?? 0);
 $noteHtml = '';
 if ($note !== '') {
     $safeNote = nl2br(esc($note));
-    $noteHtml = "<div style=\"margin:0 0 18px;padding:12px 14px;background:#EFF6FF;border-left:4px solid #0468E9;border-radius:0 8px 8px 0;font-size:14px;color:#1E293B;\">"
-        . "<strong style=\"color:#060A2D;\">Note from " . esc($senderEmail) . ":</strong><br/>{$safeNote}"
-        . "</div>";
+    $noteHtml = "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
+        . "<tr><td style=\"padding:12px 14px;background-color:#EFF6FF;border-left:4px solid #0468E9;font-size:13px;line-height:1.5;color:#1E293B;\">"
+        . "<div style=\"font-size:11px;font-weight:bold;letter-spacing:0.6px;text-transform:uppercase;color:#060A2D;margin-bottom:4px;\">Personal Note</div>"
+        . "{$safeNote}"
+        . "</td></tr>"
+        . "<tr><td height=\"18\" style=\"font-size:0;line-height:0;\">&nbsp;</td></tr>"
+        . "</table>";
 }
 
 $locationDetail = "{$rateDisplay}%";
 if ($replacementZip !== '' && $replacementCounty !== '') {
-    $locationDetail = "{$rateDisplay}% (ZIP " . esc($replacementZip) . " · " . esc($replacementCounty) . ")";
+    $locationDetail = "{$rateDisplay}% (ZIP " . esc($replacementZip) . " &middot; " . esc($replacementCounty) . ")";
 } elseif ($replacementZip !== '') {
     $locationDetail = "{$rateDisplay}% (ZIP " . esc($replacementZip) . ")";
 }
 
-$summaryRowsHtml = '';
+$summaryItems = [];
 if ($address !== '') {
-    $summaryRowsHtml .= "<tr>"
-        . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;color:#475569;\">Departing Residence</td>"
-        . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:600;color:#0F172A;\">" . esc($address) . "</td>"
-        . "</tr>";
+    $summaryItems[] = ['Departing Residence', esc($address)];
 }
-$summaryRowsHtml .= "<tr>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;color:#475569;\">Current Net Taxable Value (Prop 13 Base)</td>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:600;color:#0F172A;\">" . fmt_currency($originalBase) . "</td>"
-    . "</tr>"
-    . "<tr>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;color:#475569;\">Timing of Replacement Purchase</td>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:600;color:#0F172A;\">" . esc($timingLabel) . "</td>"
-    . "</tr>"
-    . "<tr>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;color:#475569;\">Original Home Sale Price</td>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:600;color:#0F172A;\">" . fmt_currency($origSale) . "</td>"
-    . "</tr>"
-    . "<tr>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;color:#475569;\">Replacement Purchase Price</td>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:600;color:#0F172A;\">" . fmt_currency($newPurchase) . "</td>"
-    . "</tr>"
-    . "<tr>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;color:#475569;\">Replacement Est. Ad Valorem Tax Rate</td>"
-    . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:600;color:#0F172A;\">{$locationDetail}</td>"
-    . "</tr>";
-
+$summaryItems[] = ['Current Net Taxable Value (Prop 13 Base)', fmt_currency($originalBase)];
+$summaryItems[] = ['Timing of Replacement Purchase', esc($timingLabel)];
+$summaryItems[] = ['Est. / Actual Sale Price', fmt_currency($origSale)];
+$summaryItems[] = ['Est. / Actual Purchase Price', fmt_currency($newPurchase)];
+$summaryItems[] = ['Replacement Est. Ad Valorem Tax Rate', $locationDetail];
 if ($melloRoos > 0) {
-    $summaryRowsHtml .= "<tr>"
-        . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;color:#475569;\">Est. Annual Mello-Roos / Special Assessments</td>"
-        . "<td style=\"padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:600;color:#0F172A;\">" . fmt_currency($melloRoos) . "/yr</td>"
+    $summaryItems[] = ['Est. Annual Mello-Roos / Special Assessments', fmt_currency($melloRoos) . '/yr'];
+}
+
+$summaryRowsHtml = '';
+$totalRows = count($summaryItems);
+foreach ($summaryItems as $idx => $item) {
+    $rowBg = ($idx % 2 === 0) ? '#FFFFFF' : '#F8FAFC';
+    $borderBottom = ($idx < $totalRows - 1) ? 'border-bottom:1px solid #E2E8F0;' : '';
+    $summaryRowsHtml .= "<tr bgcolor=\"{$rowBg}\" style=\"background-color:{$rowBg};\">"
+        . "<td style=\"padding:8px 12px;{$borderBottom}color:#475569;font-size:13px;line-height:1.35;\">{$item[0]}</td>"
+        . "<td align=\"right\" style=\"padding:8px 12px;{$borderBottom}text-align:right;font-weight:bold;color:#0F172A;font-size:13px;line-height:1.35;\">{$item[1]}</td>"
         . "</tr>";
 }
 
 $prop19BaseNote = $isBuyUp
-    ? "Adjusted Base: " . fmt_currency($newAssessedBase) . " (" . fmt_currency($originalBase) . " + " . fmt_currency($buyUpDifference) . " buy-up over " . fmt_currency($allowedCap) . " cap)"
+    ? "Adjusted Base: " . fmt_currency($newAssessedBase) . " (" . fmt_currency($originalBase) . " + " . fmt_currency($buyUpDifference) . " buy-up)"
     : "100% Transferred Base: " . fmt_currency($newAssessedBase);
 
 $buyFirstNoteHtml = '';
 if (abs($timingMultiplier - 1.0) < 0.001) {
-    $buyFirstNoteHtml = "<div style=\"margin:0 0 20px;padding:12px 14px;background:#FEFCE8;border:1px solid #FDE68A;border-left:4px solid #D97706;border-radius:0 8px 8px 0;font-size:13px;color:#334155;line-height:1.5;\">"
+    $buyFirstNoteHtml = "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">"
+        . "<tr><td height=\"14\" style=\"font-size:0;line-height:0;\">&nbsp;</td></tr>"
+        . "<tr><td bgcolor=\"#FEFCE8\" style=\"padding:12px 14px;background-color:#FEFCE8;border:1px solid #FDE68A;border-left:4px solid #D97706;font-size:12.5px;color:#334155;line-height:1.5;\">"
         . "<strong style=\"color:#060A2D;\">Buying Before Selling Reminder:</strong> Your departing primary residence must sell within <strong>2 years</strong> of buying the replacement home to qualify for Prop 19. Full market-value taxes apply on the new home until the original home sells (no retroactive refund), and Form BOE-19-B is filed after both escrows close."
-        . "</div>";
+        . "</td></tr>"
+        . "</table>";
 }
 
 $safeScenarioTitle = esc($scenarioName);
 $safeShareUrl = esc($shareUrl);
+$logoUrl = 'https://insidermortgage.com/images/logo-white.png';
 
 $htmlBody = "<!DOCTYPE html>
 <html>
+<head>
+  <meta charset=\"UTF-8\" />
+  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />
+</head>
 <body style=\"margin:0;padding:0;background-color:#F1F5F9;font-family:Arial,Helvetica,sans-serif;color:#1E293B;\">
-  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#F1F5F9;padding:24px 12px;\">
+  <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#F1F5F9\" style=\"background-color:#F1F5F9;padding:24px 12px;\">
     <tr>
       <td align=\"center\">
-        <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:660px;background-color:#FFFFFF;border-radius:14px;overflow:hidden;border:1px solid #CBD5E1;\">
-          <!-- Header -->
+        <table role=\"presentation\" width=\"640\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#FFFFFF\" style=\"width:100%;max-width:640px;background-color:#FFFFFF;border:1px solid #CBD5E1;border-collapse:collapse;\">
+          <!-- Branded Header with Insider Mortgage Logo -->
           <tr>
-            <td style=\"background-color:#060A2D;padding:24px 26px;border-bottom:4px solid #EFB51E;\">
-              <div style=\"font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#EFB51E;margin-bottom:6px;\">
-                CALIFORNIA PROPOSITION 19 CALCULATOR
-              </div>
-              <h1 style=\"margin:0;font-size:22px;line-height:1.25;color:#FFFFFF;\">
-                {$safeScenarioTitle}
-              </h1>
+            <td bgcolor=\"#060A2D\" style=\"background-color:#060A2D;padding:20px 24px;border-bottom:4px solid #EFB51E;\">
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
+                <tr>
+                  <td valign=\"middle\" align=\"left\" style=\"padding-right:12px;\">
+                    <div style=\"font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#EFB51E;margin-bottom:5px;\">
+                      CALIFORNIA PROPOSITION 19 CALCULATOR
+                    </div>
+                    <h1 style=\"margin:0;font-size:21px;line-height:1.25;color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;\">
+                      {$safeScenarioTitle}
+                    </h1>
+                  </td>
+                  <td valign=\"middle\" align=\"right\" width=\"180\" style=\"width:180px;text-align:right;\">
+                    <a href=\"https://insidermortgage.com/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none;\">
+                      <img src=\"{$logoUrl}\" alt=\"Insider Mortgage\" width=\"175\" height=\"38\" border=\"0\" style=\"display:block;width:175px;height:38px;border:0;outline:none;text-decoration:none;margin-left:auto;\" />
+                    </a>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
 
-          <!-- Body -->
+          <!-- Main Body -->
           <tr>
-            <td style=\"padding:24px 26px;\">
+            <td style=\"padding:22px 24px 24px;\">
               {$noteHtml}
 
-              <h2 style=\"margin:0 0 10px;font-size:15px;color:#060A2D;text-transform:uppercase;letter-spacing:0.5px;\">
+              <!-- Section 1: Summary -->
+              <div style=\"font-size:13px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.6px;margin:0 0 8px;\">
                 1. Property &amp; Relocation Summary
-              </h2>
-              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;border:1px solid #E2E8F0;font-size:13px;margin-bottom:22px;\">
+              </div>
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;border:1px solid #CBD5E1;\">
                 <tbody>
                   {$summaryRowsHtml}
                 </tbody>
               </table>
 
-              <h2 style=\"margin:0 0 10px;font-size:15px;color:#060A2D;text-transform:uppercase;letter-spacing:0.5px;\">
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">
+                <tr><td height=\"20\" style=\"font-size:0;line-height:0;\">&nbsp;</td></tr>
+              </table>
+
+              <!-- Section 2: Side-by-Side Comparison + Hero Savings -->
+              <div style=\"font-size:13px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.6px;margin:0 0 10px;\">
                 2. Estimated Prop 19 Property Tax Savings
-              </h2>
-              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;margin-bottom:20px;\">
+              </div>
+
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
                 <tr>
-                  <td style=\"padding:12px 14px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;\">
-                    <div style=\"font-size:12px;font-weight:bold;color:#64748B;text-transform:uppercase;\">Standard Market Reassessment</div>
-                    <div style=\"margin-top:4px;font-size:15px;color:#0F172A;\">
-                      <strong>" . fmt_currency($standardTax) . " / yr</strong> (" . fmt_currency($standardTax / 12) . "/mo)
-                    </div>
+                  <td width=\"48.5%\" valign=\"top\" bgcolor=\"#F8FAFC\" style=\"width:48.5%;padding:12px 14px;background-color:#F8FAFC;border:1px solid #CBD5E1;\">
+                    <div style=\"font-size:11px;font-weight:bold;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;\">Without Prop 19</div>
+                    <div style=\"font-size:12px;color:#475569;margin-top:2px;\">Standard Market Reassessment</div>
+                    <div style=\"margin-top:8px;font-size:18px;font-weight:bold;color:#0F172A;\">" . fmt_currency($standardTax) . " <span style=\"font-size:13px;font-weight:normal;color:#475569;\">/ yr</span></div>
+                    <div style=\"margin-top:2px;font-size:12px;color:#64748B;\">(" . fmt_currency($standardTax / 12) . "/mo)</div>
+                  </td>
+                  <td width=\"3%\" style=\"width:3%;font-size:0;line-height:0;\">&nbsp;</td>
+                  <td width=\"48.5%\" valign=\"top\" bgcolor=\"#F8FAFC\" style=\"width:48.5%;padding:12px 14px;background-color:#F8FAFC;border:1px solid #060A2D;\">
+                    <div style=\"font-size:11px;font-weight:bold;color:#060A2D;text-transform:uppercase;letter-spacing:0.4px;\">With Prop 19</div>
+                    <div style=\"font-size:12px;color:#475569;margin-top:2px;\">Transferred Property Tax</div>
+                    <div style=\"margin-top:8px;font-size:18px;font-weight:bold;color:#060A2D;\">" . fmt_currency($prop19Tax) . " <span style=\"font-size:13px;font-weight:normal;color:#475569;\">/ yr</span></div>
+                    <div style=\"margin-top:2px;font-size:12px;color:#64748B;\">(" . fmt_currency($prop19Tax / 12) . "/mo)</div>
+                    <div style=\"margin-top:6px;font-size:11.5px;color:#475569;line-height:1.35;\">{$prop19BaseNote}</div>
                   </td>
                 </tr>
-                <tr><td style=\"height:10px;\"></td></tr>
+              </table>
+
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">
+                <tr><td height=\"12\" style=\"font-size:0;line-height:0;\">&nbsp;</td></tr>
+              </table>
+
+              <!-- Highlighted Green Savings Box -->
+              <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
                 <tr>
-                  <td style=\"padding:12px 14px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;\">
-                    <div style=\"font-size:12px;font-weight:bold;color:#060A2D;text-transform:uppercase;\">Prop 19 Transferred Property Tax</div>
-                    <div style=\"margin-top:4px;font-size:15px;color:#0F172A;\">
-                      <strong>" . fmt_currency($prop19Tax) . " / yr</strong> (" . fmt_currency($prop19Tax / 12) . "/mo)
-                    </div>
-                    <div style=\"margin-top:4px;font-size:12px;color:#475569;\">{$prop19BaseNote}</div>
-                  </td>
-                </tr>
-                <tr><td style=\"height:10px;\"></td></tr>
-                <tr>
-                  <td style=\"padding:14px;background:#F0FDF4;border:2px solid #86EFAC;border-radius:8px;\">
-                    <div style=\"font-size:12px;font-weight:bold;color:#166534;text-transform:uppercase;\">
+                  <td bgcolor=\"#F0FDF4\" style=\"padding:14px 16px;background-color:#F0FDF4;border:2px solid #86EFAC;\">
+                    <div style=\"font-size:11px;font-weight:bold;color:#166534;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;\">
                       Estimated Prop 19 Tax Savings
                     </div>
-                    <div style=\"margin-top:6px;font-size:17px;color:#15803D;\">
-                      First-Year Savings: <strong>" . fmt_currency($annualSavings) . " / yr</strong> (" . fmt_currency($monthlySavings) . "/mo)
-                    </div>
-                    <div style=\"margin-top:4px;font-size:13px;color:#166534;\">
-                      10-Year Cumulative Projected Savings (2% Prop 13 cap): <strong>" . fmt_currency($cumulativeSavings) . "</strong>
-                    </div>
+                    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">
+                      <tr>
+                        <td width=\"50%\" valign=\"top\" style=\"width:50%;padding-right:10px;\">
+                          <div style=\"font-size:12px;color:#166534;\">First-Year Savings</div>
+                          <div style=\"font-size:20px;font-weight:bold;color:#15803D;margin-top:2px;\">" . fmt_currency($annualSavings) . " <span style=\"font-size:13px;font-weight:normal;\">/ yr</span></div>
+                          <div style=\"font-size:12px;color:#166534;margin-top:2px;\">(" . fmt_currency($monthlySavings) . "/mo)</div>
+                        </td>
+                        <td width=\"50%\" valign=\"top\" style=\"width:50%;padding-left:12px;border-left:1px solid #BBF7D0;\">
+                          <div style=\"font-size:12px;color:#166534;\">10-Year Projected Savings</div>
+                          <div style=\"font-size:20px;font-weight:bold;color:#15803D;margin-top:2px;\">" . fmt_currency($cumulativeSavings) . "</div>
+                          <div style=\"font-size:11.5px;color:#166534;margin-top:2px;\">With 2% annual Prop 13 cap</div>
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                 </tr>
               </table>
 
               {$buyFirstNoteHtml}
 
-              <!-- CTA Button -->
+              <!-- Bulletproof CTA Button -->
               <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">
+                <tr><td height=\"22\" style=\"font-size:0;line-height:0;\">&nbsp;</td></tr>
                 <tr>
-                  <td align=\"center\" style=\"padding:8px 0 6px;\">
-                    <a href=\"{$safeShareUrl}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:inline-block;background-color:#060A2D;color:#EFB51E;text-decoration:none;font-weight:bold;font-size:15px;padding:13px 26px;border-radius:999px;border:2px solid #EFB51E;\">
-                      Open Prop 19 Scenario →
-                    </a>
+                  <td align=\"center\">
+                    <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:separate;\">
+                      <tr>
+                        <td align=\"center\" bgcolor=\"#060A2D\" style=\"background-color:#060A2D;border:2px solid #EFB51E;border-radius:8px;padding:12px 28px;\">
+                          <a href=\"{$safeShareUrl}\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#EFB51E;text-decoration:none;display:inline-block;\">
+                            <span style=\"color:#EFB51E;text-decoration:none;\">Open Prop 19 Scenario &rarr;</span>
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                 </tr>
               </table>
@@ -310,11 +349,14 @@ $htmlBody = "<!DOCTYPE html>
 
           <!-- Footer -->
           <tr>
-            <td style=\"background-color:#F8FAFC;padding:16px 26px;border-top:1px solid #E2E8F0;font-size:12px;color:#475569;line-height:1.5;\">
-              <strong style=\"color:#060A2D;\">David Sider</strong> (NMLS #254108 · CA DRE #01193796) &amp;
-              <strong style=\"color:#060A2D;\">Rakesh Jain</strong> (NMLS #240594 · CA DRE #01336748)<br/>
-              Insider Mortgage powered by C2 Financial Corporation (NMLS #135622) · (858) 848-5653 ·
-              <a href=\"mailto:dsrj@insidermtg.com\" style=\"color:#0468E9;\">dsrj@insidermtg.com</a>
+            <td bgcolor=\"#F8FAFC\" style=\"background-color:#F8FAFC;padding:16px 24px;border-top:1px solid #E2E8F0;font-size:12px;color:#475569;line-height:1.55;\">
+              <strong style=\"color:#060A2D;\">David Sider</strong> (NMLS #254108 &middot; CA DRE #01193796) &amp;
+              <strong style=\"color:#060A2D;\">Rakesh Jain</strong> (NMLS #240594 &middot; CA DRE #01336748)<br/>
+              Insider Mortgage powered by C2 Financial Corporation (NMLS #135622) &middot; (858) 848-5653 &middot;
+              <a href=\"mailto:dsrj@insidermtg.com\" style=\"color:#0468E9;text-decoration:underline;\">dsrj@insidermtg.com</a>
+              <div style=\"margin-top:8px;font-size:11px;color:#64748B;line-height:1.45;\">
+                Estimates are for informational purposes only based on California Proposition 19 guidelines. Confirm final eligibility and property tax assessment with your County Assessor or a qualified California tax advisor.
+              </div>
             </td>
           </tr>
         </table>

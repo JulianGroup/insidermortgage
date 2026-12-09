@@ -4,6 +4,8 @@ import Link from 'next/link';
 import ReviewCard from '../components/ReviewCard';
 import ScheduleCallForm from '../components/ScheduleCallForm';
 import RelatedInsights from '../components/blog/RelatedInsights';
+import BlogCard from '../components/blog/BlogCard';
+import { getPostBySlug } from '../lib/blog';
 import './SelfEmployed.css';
 
 const retireeReviews = [
@@ -151,6 +153,7 @@ const EQUITY_REASONS = [
 
 export default function RetireeAlt() {
   const [openQuestionIds, setOpenQuestionIds] = useState([]);
+  const equitySelectPost = getPostBySlug('equityselect-heloc-for-high-equity-homeowners');
 
   const toggleQuestion = (id) => {
     setOpenQuestionIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
@@ -372,18 +375,29 @@ export default function RetireeAlt() {
               <div style={{ marginTop: '1.25rem' }}>
                 <a
                   href="#consultation"
-                  style={{
-                    display: 'inline-block',
-                    backgroundColor: '#060a2d',
-                    color: '#f2c230',
-                    fontWeight: 700,
-                    fontSize: '0.94rem',
-                    padding: '0.75rem 1.4rem',
-                    borderRadius: '999px',
-                    textDecoration: 'none',
-                  }}
+                  className="btn btn-primary se-gold-headshot-btn"
                 >
-                  Schedule a Call with Team Insider
+                  <span className="se-btn-avatars">
+                    <img
+                      src="/david-sider-sm.webp"
+                      alt="David Sider"
+                      width={46}
+                      height={46}
+                      loading="lazy"
+                      decoding="async"
+                      className="se-btn-avatar"
+                    />
+                    <img
+                      src="/rakesh-jain.webp"
+                      alt="Rakesh Jain"
+                      width={46}
+                      height={46}
+                      loading="lazy"
+                      decoding="async"
+                      className="se-btn-avatar se-btn-avatar-overlap"
+                    />
+                  </span>
+                  <span>Schedule a call with David and Rakesh to explore your options</span>
                 </a>
               </div>
             </div>
@@ -752,11 +766,17 @@ export default function RetireeAlt() {
                 <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
                   Traditional &amp; Credit Union HELOCs
                 </h4>
-                <p style={{ margin: 0 }}>
+                <p style={{ margin: '0 0 0.5rem' }}>
                   For borrowers with sufficient qualifying income, banks and credit unions may offer competitive rates
                   and relatively low closing costs. Qualifying income may include Social Security, pensions, annuities,
                   rental income and eligible retirement distributions.
                 </p>
+                <Link
+                  href="/resource-library/how-to-shop-for-a-heloc"
+                  style={{ color: '#0468e9', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}
+                >
+                  Read: How to Shop for a HELOC →
+                </Link>
               </div>
               <div>
                 <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
@@ -791,20 +811,11 @@ export default function RetireeAlt() {
                   mean lower borrowing costs; understand how interest accrues, whether balances can increase and when
                   repayment is required.
                 </p>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.25rem' }}>
-                <Link
-                  href="/resource-library/equityselect-heloc-for-high-equity-homeowners"
-                  style={{ color: '#0468e9', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}
-                >
-                  Read: EquitySelect — Accessing Home Equity When Income Is the Challenge →
-                </Link>
-                <Link
-                  href="/resource-library/how-to-shop-for-a-heloc"
-                  style={{ color: '#0468e9', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}
-                >
-                  Read: How to Shop for a HELOC →
-                </Link>
+                {equitySelectPost && (
+                  <div style={{ marginTop: '0.9rem' }}>
+                    <BlogCard post={equitySelectPost} compact />
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -965,6 +976,7 @@ export default function RetireeAlt() {
       {/* 9. Related Insights */}
       <RelatedInsights
         categoryId="cat-retirees"
+        excludeSlug="equityselect-heloc-for-high-equity-homeowners"
         title="Retirement & 55+ Mortgage Insights"
         subtitle="Articles and scenario breakdowns on equity strategies, Prop 19, and asset-depletion qualifying by David and Rakesh."
         background="#FFFFFF"

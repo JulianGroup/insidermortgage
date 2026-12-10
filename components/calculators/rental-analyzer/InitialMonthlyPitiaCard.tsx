@@ -225,6 +225,7 @@ export default function InitialMonthlyPitiaCard({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: '0.75rem',
             paddingBottom: '0.5rem',
             borderBottom: '1px dashed #E2E8F0',
           }}
@@ -237,11 +238,12 @@ export default function InitialMonthlyPitiaCard({
                 borderRadius: '50%',
                 backgroundColor: '#0468E9',
                 display: 'inline-block',
+                flexShrink: 0,
               }}
             />
             Property Taxes ({(inputs.propertyTaxRate * 100).toFixed(2)}%)
           </span>
-          <span style={{ fontWeight: 700, color: '#0F172A' }}>
+          <span style={{ fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', flexShrink: 0 }}>
             {currencyFmt.format(Math.round(monthlyPropertyTax))}/mo
           </span>
         </div>
@@ -251,6 +253,7 @@ export default function InitialMonthlyPitiaCard({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: '0.75rem',
             paddingBottom: '0.5rem',
             borderBottom: '1px dashed #E2E8F0',
           }}
@@ -263,11 +266,12 @@ export default function InitialMonthlyPitiaCard({
                 borderRadius: '50%',
                 backgroundColor: '#EFB51E',
                 display: 'inline-block',
+                flexShrink: 0,
               }}
             />
             Home Insurance ({(inputs.insuranceRate * 100).toFixed(2)}%)
           </span>
-          <span style={{ fontWeight: 700, color: '#0F172A' }}>
+          <span style={{ fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', flexShrink: 0 }}>
             {currencyFmt.format(Math.round(monthlyInsurance))}/mo
           </span>
         </div>
@@ -277,6 +281,7 @@ export default function InitialMonthlyPitiaCard({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: '0.75rem',
           }}
         >
           <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#334155', fontWeight: 600 }}>
@@ -287,11 +292,12 @@ export default function InitialMonthlyPitiaCard({
                 borderRadius: '50%',
                 backgroundColor: '#10B981',
                 display: 'inline-block',
+                flexShrink: 0,
               }}
             />
             HOA / Association Fees
           </span>
-          <span style={{ fontWeight: 700, color: '#0F172A' }}>
+          <span style={{ fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', flexShrink: 0 }}>
             {currencyFmt.format(Math.round(monthlyHoaFee))}/mo
           </span>
         </div>

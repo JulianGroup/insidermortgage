@@ -245,7 +245,7 @@ export default function FeaturedInvestorPicks({
                       </div>
                     </div>
                     <span className="ra-featured-load-cue">
-                      {isActive ? 'Viewing' : 'Analyze →'}
+                      {isActive ? 'View Results ↓' : 'Analyze →'}
                     </span>
                   </div>
 

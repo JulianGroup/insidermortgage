@@ -382,6 +382,129 @@
   color: #B45309;
 }
 
+/* Scroll Anchors & Mobile Quick-Jump Controls */
+.ra-scroll-anchor {
+  scroll-margin-top: 96px;
+}
+
+.ra-mobile-jump-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ra-mobile-only-jump {
+  display: flex;
+  align-items: center;
+}
+
+.ra-mobile-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: #060A2D;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(6, 10, 45, 0.06);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ra-mobile-jump-btn:hover {
+  background-color: #F8FAFC;
+  border-color: #94A3B8;
+}
+
+.ra-mobile-jump-btn-primary {
+  background-color: #060A2D;
+  border-color: #060A2D;
+  color: #EFB51E;
+}
+
+.ra-mobile-jump-btn-primary:hover {
+  background-color: #0C1764;
+  border-color: #0C1764;
+}
+
+@media (min-width: 1024px) {
+  .ra-mobile-jump-bar,
+  .ra-mobile-only-jump {
+    display: none;
+  }
+}
+
+.ra-results-target.is-highlighted > .ra-card-navy,
+.ra-results-target.is-highlighted .ra-card-navy {
+  animation: raResultsReveal 1.3s ease-out;
+}
+
+@keyframes raResultsReveal {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 181, 30, 0.75), 0 12px 28px -6px rgba(6, 10, 45, 0.28);
+  }
+  35% {
+    box-shadow: 0 0 0 5px rgba(239, 181, 30, 0.55), 0 14px 32px -4px rgba(6, 10, 45, 0.34);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 181, 30, 0), 0 12px 28px -6px rgba(6, 10, 45, 0.28);
+  }
+}
+
+/* Responsive Slider Label + Value Header (prevents mobile overlap) */
+.ra-slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.ra-slider-header-value {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Responsive Underwriting Break-Even Lever Row */
+.ra-lever-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 0.6rem;
+  align-items: baseline;
+  font-size: 0.86rem;
+  color: #1E293B;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px dashed #E2E8F0;
+}
+
+.ra-lever-note {
+  grid-column: 1 / -1;
+  font-size: 0.78rem;
+  color: #64748B;
+}
+
+@media (min-width: 560px) {
+  .ra-lever-row {
+    grid-template-columns: minmax(150px, 1.1fr) auto minmax(140px, 1.4fr);
+    gap: 0.6rem;
+    padding-bottom: 0.3rem;
+  }
+
+  .ra-lever-note {
+    grid-column: auto;
+  }
+}
+
 .ra-two-col {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

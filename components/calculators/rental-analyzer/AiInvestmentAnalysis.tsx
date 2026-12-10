@@ -226,22 +226,12 @@ export default function AiInvestmentAnalysis({
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                 {insights.levers.map((l) => (
-                  <div
-                    key={l.label}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'minmax(150px, 1.1fr) auto minmax(140px, 1.4fr)',
-                      gap: '0.6rem',
-                      alignItems: 'baseline',
-                      fontSize: '0.86rem',
-                      color: '#1E293B',
-                      paddingBottom: '0.3rem',
-                      borderBottom: '1px dashed #E2E8F0',
-                    }}
-                  >
+                  <div key={l.label} className="ra-lever-row">
                     <span style={{ fontWeight: 600 }}>{l.label}</span>
-                    <strong style={{ color: '#060A2D', textAlign: 'right' }}>{l.value}</strong>
-                    <span style={{ fontSize: '0.78rem', color: '#64748B' }}>{l.note}</span>
+                    <strong style={{ color: '#060A2D', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      {l.value}
+                    </strong>
+                    <span className="ra-lever-note">{l.note}</span>
                   </div>
                 ))}
               </div>

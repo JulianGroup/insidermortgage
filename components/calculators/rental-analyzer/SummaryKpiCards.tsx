@@ -613,30 +613,32 @@ export default function SummaryKpiCards({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.88rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
                 <span style={{ color: '#64748B' }}>Projected Year 5 Value:</span>
-                <span style={{ fontWeight: 700, color: '#0F172A' }}>
+                <span style={{ fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   {currencyFmt.format(Math.round(summary.fiveYear.propertyValue))}
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
                 <span style={{ color: '#64748B' }}>Remaining Loan Balance:</span>
-                <span style={{ fontWeight: 600, color: '#475569' }}>
+                <span style={{ fontWeight: 600, color: '#475569', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   {currencyFmt.format(Math.round(summary.fiveYear.remainingBalance))}
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
                 <span style={{ color: '#64748B' }}>Net Sale Proceeds (after 5% cost):</span>
-                <span style={{ fontWeight: 700, color: '#060A2D' }}>
+                <span style={{ fontWeight: 700, color: '#060A2D', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   {currencyFmt.format(Math.round(summary.fiveYear.netSaleProceeds))}
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
                 <span style={{ color: '#64748B' }}>5-Yr Cumulative Cash Flow:</span>
                 <span
                   style={{
                     fontWeight: 700,
                     color: summary.fiveYear.cumulativeCashFlow >= 0 ? '#15803D' : '#B91C1C',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
                   }}
                 >
                   {currencyFmt.format(Math.round(summary.fiveYear.cumulativeCashFlow))}
@@ -752,30 +754,32 @@ export default function SummaryKpiCards({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.88rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
                 <span style={{ color: '#64748B' }}>Projected Year 10 Value:</span>
-                <span style={{ fontWeight: 700, color: '#0F172A' }}>
+                <span style={{ fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   {currencyFmt.format(Math.round(summary.tenYear.propertyValue))}
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
                 <span style={{ color: '#64748B' }}>Remaining Loan Balance:</span>
-                <span style={{ fontWeight: 600, color: '#475569' }}>
+                <span style={{ fontWeight: 600, color: '#475569', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   {currencyFmt.format(Math.round(summary.tenYear.remainingBalance))}
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
                 <span style={{ color: '#64748B' }}>Net Sale Proceeds (after 5% cost):</span>
-                <span style={{ fontWeight: 700, color: '#060A2D' }}>
+                <span style={{ fontWeight: 700, color: '#060A2D', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   {currencyFmt.format(Math.round(summary.tenYear.netSaleProceeds))}
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem', borderBottom: '1px dashed #E2E8F0', paddingBottom: '0.45rem' }}>
                 <span style={{ color: '#64748B' }}>10-Yr Cumulative Cash Flow:</span>
                 <span
                   style={{
                     fontWeight: 700,
                     color: summary.tenYear.cumulativeCashFlow >= 0 ? '#15803D' : '#B91C1C',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
                   }}
                 >
                   {currencyFmt.format(Math.round(summary.tenYear.cumulativeCashFlow))}

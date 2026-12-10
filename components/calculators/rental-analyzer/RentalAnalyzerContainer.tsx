@@ -123,6 +123,58 @@ export default function RentalAnalyzerContainer({
   const [saveFeedback, setSaveFeedback] = useState(false);
   const saveFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [resultsHighlight, setResultsHighlight] = useState(false);
+  const [resultsRevealTick, setResultsRevealTick] = useState(0);
+  const resultsHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const featuredSectionRef = useRef<HTMLDivElement | null>(null);
+  const inputsSectionRef = useRef<HTMLDivElement | null>(null);
+  const resultsSectionRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveFeedbackTimerRef.current) clearTimeout(saveFeedbackTimerRef.current);
+      if (resultsHighlightTimerRef.current) clearTimeout(resultsHighlightTimerRef.current);
+    };
+  }, []);
+
+  const scrollToElement = (el: HTMLElement | null) => {
+    if (!el || typeof window === 'undefined') return;
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
+
+  useEffect(() => {
+    if (resultsRevealTick === 0 || typeof window === 'undefined') return;
+    const rafId = window.requestAnimationFrame(() => {
+      const target = resultsSectionRef.current;
+      if (!target) return;
+      const isStackedMobile = window.innerWidth < 1024;
+      const rect = target.getBoundingClientRect();
+      const isOffscreen = rect.top < 76 || rect.top > window.innerHeight * 0.55;
+      if (isStackedMobile || isOffscreen) {
+        scrollToElement(target);
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [resultsRevealTick]);
+
+  const triggerResultsReveal = () => {
+    if (typeof window === 'undefined') return;
+    setResultsHighlight(true);
+    if (resultsHighlightTimerRef.current) {
+      clearTimeout(resultsHighlightTimerRef.current);
+    }
+    resultsHighlightTimerRef.current = setTimeout(() => {
+      setResultsHighlight(false);
+      resultsHighlightTimerRef.current = null;
+    }, 1400);
+    setResultsRevealTick((tick) => tick + 1);
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -257,6 +309,7 @@ export default function RentalAnalyzerContainer({
       ...merged,
       units: nextUnits.slice(0, merged.unitCount || 1),
     });
+    triggerResultsReveal();
   };
 
   const summary = useMemo(() => runUnderwriteModel(inputs), [inputs]);
@@ -514,6 +567,7 @@ export default function RentalAnalyzerContainer({
       units: nextUnits.slice(0, merged.unitCount || 1),
     });
     setActivePreset(`saved:${scenario.id}`);
+    triggerResultsReveal();
   };
 
   const handleDeleteSavedScenario = (id: string, e: React.MouseEvent) => {
@@ -724,19 +778,25 @@ export default function RentalAnalyzerContainer({
       </section>
 
       {/* Featured Investor Picks — White MLS-Style Deal Cards */}
-      <FeaturedInvestorPicks
-        deals={FEATURED_DEALS}
-        baseInputs={INITIAL_DUPLEX_INPUTS}
-        activePreset={activePreset}
-        onSelectDeal={loadFeaturedDeal}
-      />
+      <div ref={featuredSectionRef} className="ra-scroll-anchor">
+        <FeaturedInvestorPicks
+          deals={FEATURED_DEALS}
+          baseInputs={INITIAL_DUPLEX_INPUTS}
+          activePreset={activePreset}
+          onSelectDeal={loadFeaturedDeal}
+        />
+      </div>
 
       {/* Main Workspace */}
       <div className="ra-container" style={{ marginTop: '1.5rem' }}>
         {/* Top Two-Column Grid: Left (Inputs) + Right (Snapshot, 5/10-Yr Cards, What-If) */}
         <div className="ra-main-grid">
           {/* Left Column: Unit Schedule & Acquisition/OpEx/Exit Sliders */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div
+            ref={inputsSectionRef}
+            className="ra-scroll-anchor"
+            style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
+          >
             <div
               className="no-print"
               style={{
@@ -766,6 +826,17 @@ export default function RentalAnalyzerContainer({
                 Enter your investment property&apos;s information in the four boxes below to see
                 our analysis. You can save your scenario and share your deal with others anytime.
               </p>
+              {inputs.purchasePrice > 0 && (
+                <div className="ra-mobile-only-jump" style={{ marginTop: '0.6rem' }}>
+                  <button
+                    type="button"
+                    className="ra-mobile-jump-btn ra-mobile-jump-btn-primary"
+                    onClick={() => scrollToElement(resultsSectionRef.current)}
+                  >
+                    Jump to Results ↓
+                  </button>
+                </div>
+              )}
             </div>
 
             <DynamicUnitSchedule
@@ -920,12 +991,37 @@ export default function RentalAnalyzerContainer({
               </div>
             </div>
 
-            <SummaryKpiCards
-              inputs={inputs}
-              summary={summary}
-              onOpenMath={(metric) => setActiveMathMetric(metric)}
-              featuredDeal={activeFeaturedDeal}
-            />
+            <div
+              ref={resultsSectionRef}
+              className={`ra-scroll-anchor ra-results-target${
+                resultsHighlight ? ' is-highlighted' : ''
+              }`}
+              style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+            >
+              <div className="no-print ra-mobile-jump-bar" aria-label="Quick section navigation">
+                <button
+                  type="button"
+                  className="ra-mobile-jump-btn"
+                  onClick={() => scrollToElement(inputsSectionRef.current)}
+                >
+                  ↑ Edit Property Inputs
+                </button>
+                <button
+                  type="button"
+                  className="ra-mobile-jump-btn"
+                  onClick={() => scrollToElement(featuredSectionRef.current)}
+                >
+                  ★ Curated Picks
+                </button>
+              </div>
+
+              <SummaryKpiCards
+                inputs={inputs}
+                summary={summary}
+                onOpenMath={(metric) => setActiveMathMetric(metric)}
+                featuredDeal={activeFeaturedDeal}
+              />
+            </div>
 
             <AiInvestmentAnalysis
               inputs={inputs}

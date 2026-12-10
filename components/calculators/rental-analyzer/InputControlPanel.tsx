@@ -152,18 +152,14 @@ export default function InputControlPanel({
 
         {/* Down Payment % Slider */}
         <div style={{ marginBottom: '1.1rem' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '0.35rem',
-            }}
-          >
+          <div className="ra-slider-header">
             <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
               Down Payment (%)
             </label>
-            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}>
+            <span
+              className="ra-slider-header-value"
+              style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}
+            >
               {Math.round(inputs.downPaymentPct * 100)}% ({currencyFmt.format(downPaymentDollar)})
             </span>
           </div>
@@ -179,6 +175,7 @@ export default function InputControlPanel({
             style={{
               display: 'flex',
               justifyContent: 'space-between',
+              gap: '0.35rem',
               fontSize: '0.72rem',
               color: '#94A3B8',
               marginTop: '0.2rem',
@@ -193,17 +190,16 @@ export default function InputControlPanel({
         {/* Interest Rate Slider + Input */}
         <div>
           <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '0.35rem',
-            }}
+            className="ra-slider-header"
+            style={{ alignItems: 'center', rowGap: '0.35rem' }}
           >
             <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
               Interest Rate (30-Yr Fixed %)
             </label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <div
+              className="ra-slider-header-value"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+            >
               <input
                 type="number"
                 min={4.0}
@@ -233,6 +229,7 @@ export default function InputControlPanel({
             style={{
               display: 'flex',
               justifyContent: 'space-between',
+              gap: '0.35rem',
               fontSize: '0.72rem',
               color: '#94A3B8',
               marginTop: '0.2rem',
@@ -246,18 +243,14 @@ export default function InputControlPanel({
 
         {/* Months Until Property Is Ready for Rent (0-24 Months) */}
         <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px dashed #E2E8F0' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '0.35rem',
-            }}
-          >
+          <div className="ra-slider-header">
             <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
               Months Until Ready for Rent
             </label>
-            <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#060A2D' }}>
+            <span
+              className="ra-slider-header-value"
+              style={{ fontSize: '0.86rem', fontWeight: 700, color: '#060A2D' }}
+            >
               {(() => {
                 const m = inputs.makeReadyMonths ?? 0;
                 if (m === 0) return 'Ready Immediately (0 mos)';
@@ -279,6 +272,7 @@ export default function InputControlPanel({
             style={{
               display: 'flex',
               justifyContent: 'space-between',
+              gap: '0.35rem',
               fontSize: '0.72rem',
               color: '#94A3B8',
               marginTop: '0.2rem',
@@ -432,18 +426,14 @@ export default function InputControlPanel({
         {/* BOTTOM HALF: All Operating Expense Sliders */}
         {/* Vacancy Rate */}
         <div style={{ marginBottom: '1rem' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '0.3rem',
-            }}
-          >
+          <div className="ra-slider-header" style={{ marginBottom: '0.3rem' }}>
             <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
               Vacancy Rate (%)
             </label>
-            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}>
+            <span
+              className="ra-slider-header-value"
+              style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}
+            >
               {(inputs.vacancyRate * 100).toFixed(1)}%
             </span>
           </div>
@@ -459,18 +449,14 @@ export default function InputControlPanel({
 
         {/* Property Management Fee */}
         <div style={{ marginBottom: '1.1rem' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '0.3rem',
-            }}
-          >
+          <div className="ra-slider-header" style={{ marginBottom: '0.3rem' }}>
             <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
               Property Management Fee (% of EGI)
             </label>
-            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}>
+            <span
+              className="ra-slider-header-value"
+              style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}
+            >
               {(inputs.propMgmtRate * 100).toFixed(0)}%
             </span>
           </div>
@@ -488,17 +474,20 @@ export default function InputControlPanel({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-            gap: '0.75rem',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: '0.85rem 0.9rem',
             paddingTop: '0.25rem',
           }}
         >
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+            <div className="ra-slider-header" style={{ marginBottom: '0.25rem' }}>
               <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#334155' }}>
                 Property Tax Escalation (%/yr)
               </label>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#060A2D' }}>
+              <span
+                className="ra-slider-header-value"
+                style={{ fontSize: '0.8rem', fontWeight: 700, color: '#060A2D' }}
+              >
                 {((inputs.propertyTaxGrowthRate ?? 0.02) * 100).toFixed(1)}%
               </span>
             </div>
@@ -514,11 +503,14 @@ export default function InputControlPanel({
           </div>
 
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+            <div className="ra-slider-header" style={{ marginBottom: '0.25rem' }}>
               <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#334155' }}>
                 Insurance Escalation (%/yr)
               </label>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#060A2D' }}>
+              <span
+                className="ra-slider-header-value"
+                style={{ fontSize: '0.8rem', fontWeight: 700, color: '#060A2D' }}
+              >
                 {((inputs.insuranceGrowthRate ?? 0.05) * 100).toFixed(1)}%
               </span>
             </div>
@@ -591,18 +583,14 @@ export default function InputControlPanel({
 
         {/* Annual Rent Growth */}
         <div style={{ marginBottom: '0.95rem' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '0.3rem',
-            }}
-          >
+          <div className="ra-slider-header" style={{ marginBottom: '0.3rem' }}>
             <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
               Annual Rent Growth (%)
             </label>
-            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}>
+            <span
+              className="ra-slider-header-value"
+              style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}
+            >
               {(inputs.annualRentGrowth * 100).toFixed(1)}%/yr
             </span>
           </div>
@@ -618,18 +606,14 @@ export default function InputControlPanel({
 
         {/* Annual Appreciation */}
         <div style={{ marginBottom: '0.95rem' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '0.3rem',
-            }}
-          >
+          <div className="ra-slider-header" style={{ marginBottom: '0.3rem' }}>
             <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
               Annual Property Appreciation (%)
             </label>
-            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}>
+            <span
+              className="ra-slider-header-value"
+              style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}
+            >
               {(inputs.annualAppreciation * 100).toFixed(1)}%/yr
             </span>
           </div>
@@ -645,18 +629,14 @@ export default function InputControlPanel({
 
         {/* Selling Cost % */}
         <div>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '0.3rem',
-            }}
-          >
+          <div className="ra-slider-header" style={{ marginBottom: '0.3rem' }}>
             <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
               Selling Cost (%)
             </label>
-            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}>
+            <span
+              className="ra-slider-header-value"
+              style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}
+            >
               {(inputs.sellingCostPct * 100).toFixed(1)}%
             </span>
           </div>

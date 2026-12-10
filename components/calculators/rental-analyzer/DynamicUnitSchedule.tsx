@@ -311,7 +311,7 @@ export default function DynamicUnitSchedule({
                 display: 'grid',
                 gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)',
                 gap: '0.65rem',
-                alignItems: 'center',
+                alignItems: 'end',
                 backgroundColor: '#FFFFFF',
                 padding: '0.65rem 0.75rem',
                 borderRadius: '10px',

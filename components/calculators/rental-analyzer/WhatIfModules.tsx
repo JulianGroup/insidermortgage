@@ -217,16 +217,18 @@ export default function WhatIfModules({
             >
               <div>
                 <div
+                  className="ra-slider-header"
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
                     fontSize: '0.84rem',
                     fontWeight: 600,
                     marginBottom: '0.3rem',
                   }}
                 >
                   <span>Target Refinance Year</span>
-                  <span style={{ color: '#0468E9', fontWeight: 700 }}>
+                  <span
+                    className="ra-slider-header-value"
+                    style={{ color: '#0468E9', fontWeight: 700 }}
+                  >
                     End of Year {inputs.refiYear ?? 3} (Starts Year {(inputs.refiYear ?? 3) + 1})
                   </span>
                 </div>
@@ -242,16 +244,18 @@ export default function WhatIfModules({
 
               <div>
                 <div
+                  className="ra-slider-header"
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
                     fontSize: '0.84rem',
                     fontWeight: 600,
                     marginBottom: '0.3rem',
                   }}
                 >
                   <span>New Refinance Rate (%)</span>
-                  <span style={{ color: '#0468E9', fontWeight: 700 }}>
+                  <span
+                    className="ra-slider-header-value"
+                    style={{ color: '#0468E9', fontWeight: 700 }}
+                  >
                     {((inputs.refiNewRate ?? 0.0625) * 100).toFixed(3)}%
                   </span>
                 </div>
@@ -270,6 +274,8 @@ export default function WhatIfModules({
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.5rem',
                   backgroundColor: '#FFFFFF',
                   padding: '0.65rem 0.85rem',
                   borderRadius: '8px',
@@ -518,6 +524,7 @@ export default function WhatIfModules({
                     </div>
                   )}
 
+                  <div style={{ width: '100%', overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
                     <thead>
                       <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
@@ -623,6 +630,7 @@ export default function WhatIfModules({
                       })}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               )}
             </div>
@@ -800,16 +808,18 @@ export default function WhatIfModules({
 
               <div>
                 <div
+                  className="ra-slider-header"
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
                     fontSize: '0.82rem',
                     fontWeight: 600,
                     marginBottom: '0.3rem',
                   }}
                 >
                   <span>ADU Construction Start</span>
-                  <span style={{ color: '#060A2D', fontWeight: 700 }}>
+                  <span
+                    className="ra-slider-header-value"
+                    style={{ color: '#060A2D', fontWeight: 700 }}
+                  >
                     {(() => {
                       const start = inputs.aduStartMonth ?? 0;
                       if (start === 0) return 'Right Away (Month 0)';
@@ -833,16 +843,18 @@ export default function WhatIfModules({
 
               <div>
                 <div
+                  className="ra-slider-header"
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
                     fontSize: '0.82rem',
                     fontWeight: 600,
                     marginBottom: '0.3rem',
                   }}
                 >
                   <span>Construction Downtime</span>
-                  <span style={{ color: '#060A2D', fontWeight: 700 }}>
+                  <span
+                    className="ra-slider-header-value"
+                    style={{ color: '#060A2D', fontWeight: 700 }}
+                  >
                     {(() => {
                       const m = inputs.aduConstructionMonths ?? 6;
                       if (m === 12) return '12 Months (1 Year)';
@@ -863,16 +875,18 @@ export default function WhatIfModules({
 
               <div>
                 <div
+                  className="ra-slider-header"
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
                     fontSize: '0.82rem',
                     fontWeight: 600,
                     marginBottom: '0.3rem',
                   }}
                 >
                   <span>Existing Units Rent Discount During Construction</span>
-                  <span style={{ color: '#060A2D', fontWeight: 700 }}>
+                  <span
+                    className="ra-slider-header-value"
+                    style={{ color: '#060A2D', fontWeight: 700 }}
+                  >
                     {(() => {
                       const pct = Math.round((inputs.aduMainRentDiscountPct ?? 0.2) * 100);
                       if (pct === 0) return '0% (No Discount)';

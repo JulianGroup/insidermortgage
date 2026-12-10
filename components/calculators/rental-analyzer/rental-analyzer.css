@@ -395,11 +395,6 @@
   flex-wrap: wrap;
 }
 
-.ra-mobile-only-jump {
-  display: flex;
-  align-items: center;
-}
-
 .ra-mobile-jump-btn {
   display: inline-flex;
   align-items: center;
@@ -423,20 +418,8 @@
   border-color: #94A3B8;
 }
 
-.ra-mobile-jump-btn-primary {
-  background-color: #060A2D;
-  border-color: #060A2D;
-  color: #EFB51E;
-}
-
-.ra-mobile-jump-btn-primary:hover {
-  background-color: #0C1764;
-  border-color: #0C1764;
-}
-
 @media (min-width: 1024px) {
-  .ra-mobile-jump-bar,
-  .ra-mobile-only-jump {
+  .ra-mobile-jump-bar {
     display: none;
   }
 }

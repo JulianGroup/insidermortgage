@@ -801,42 +801,49 @@ export default function RentalAnalyzerContainer({
               className="no-print"
               style={{
                 backgroundColor: '#EFF6FF',
-                border: '1px solid #BFDBFE',
-                borderLeft: '4px solid #060A2D',
-                borderRadius: '12px',
-                padding: '0.9rem 1.1rem',
+                border: '1.5px solid #93C5FD',
+                borderLeft: '5px solid #060A2D',
+                borderRadius: '14px',
+                padding: '1.15rem 1.3rem',
                 color: '#0F172A',
-                fontSize: '0.9rem',
-                lineHeight: 1.5,
+                boxShadow: '0 4px 12px rgba(6, 10, 45, 0.05)',
               }}
             >
               <div
                 style={{
-                  fontSize: '0.73rem',
+                  fontSize: '0.8rem',
                   fontWeight: 800,
                   textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
+                  letterSpacing: '0.06em',
                   color: '#0468E9',
-                  marginBottom: '0.25rem',
+                  marginBottom: '0.3rem',
                 }}
               >
                 How to Use This Analyzer
               </div>
-              <p style={{ margin: 0 }}>
-                Enter your investment property&apos;s information in the four boxes below to see
-                our analysis. You can save your scenario and share your deal with others anytime.
+              <h2
+                style={{
+                  margin: '0 0 0.4rem',
+                  fontSize: '1.22rem',
+                  fontWeight: 800,
+                  color: '#060A2D',
+                  lineHeight: 1.25,
+                }}
+              >
+                Analyze Your Own Property Deal
+              </h2>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '0.98rem',
+                  color: '#1E293B',
+                  lineHeight: 1.55,
+                }}
+              >
+                Enter your investment property&apos;s details in the four boxes below to run a full
+                cash flow, DSCR, and 10-year return analysis. You can save your scenario and share
+                your deal with others anytime.
               </p>
-              {inputs.purchasePrice > 0 && (
-                <div className="ra-mobile-only-jump" style={{ marginTop: '0.6rem' }}>
-                  <button
-                    type="button"
-                    className="ra-mobile-jump-btn ra-mobile-jump-btn-primary"
-                    onClick={() => scrollToElement(resultsSectionRef.current)}
-                  >
-                    Jump to Results ↓
-                  </button>
-                </div>
-              )}
             </div>
 
             <DynamicUnitSchedule

@@ -1,11 +1,11 @@
 {
-  "lastChecked": "2026-11-05",
+  "lastChecked": "2026-12-11",
   "currentPrimeRate": 7,
   "currentEffectiveDate": "2026-09-17",
   "fedFundsTargetLower": 3.75,
   "fedFundsTargetUpper": 4,
   "lastFomcMeeting": {
-    "date": "2026-10-28",
+    "date": "2026-12-09",
     "action": "maintained",
     "summary": "The FOMC voted to keep the target range for the federal funds rate at 3.75% – 4.00%. Therefore, the U.S. Prime Rate continues at 7.00%."
   },

@@ -181,10 +181,10 @@ export default function Retirees() {
       <section
         style={{
           padding: '4.25rem 1.25rem 3.75rem',
-          backgroundColor: '#060a2d',
+          backgroundColor: 'var(--primary-light, #0C1764)',
           color: '#ffffff',
           textAlign: 'center',
-          borderBottom: '4px solid #f2c230',
+          borderBottom: '4px solid var(--accent, #EFB51E)',
         }}
       >
         <div style={{ maxWidth: '900px', margin: '0 auto' }}>
@@ -208,7 +208,7 @@ export default function Retirees() {
               lineHeight: 1.4,
               margin: '0 auto 1.25rem',
               maxWidth: '780px',
-              color: '#f2c230',
+              color: 'var(--accent, #EFB51E)',
             }}
           >
             Protect Your Lifestyle. Preserve Your Wealth.
@@ -694,13 +694,13 @@ export default function Retirees() {
             borderRadius: '16px',
           }}
         >
-          <div style={{ marginBottom: '1.75rem' }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0468e9', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.4rem' }}>
-              Insider Solutions
-            </div>
-            <h2
+          <div style={{ textAlign: 'center', maxWidth: '820px', margin: '0 auto 2rem' }}>
+            <h2 style={{ color: 'var(--primary)', marginBottom: '0.75rem' }}>
+              INSIDER SOLUTIONS
+            </h2>
+            <h3
               style={{
-                fontSize: 'clamp(1.55rem, 2.8vw, 2.1rem)',
+                fontSize: 'clamp(1.35rem, 2.5vw, 1.75rem)',
                 fontWeight: 800,
                 color: '#060a2d',
                 margin: '0 0 0.45rem',
@@ -708,11 +708,11 @@ export default function Retirees() {
               }}
             >
               Your Financing Toolkit for Retirement
-            </h2>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#334155', margin: '0 0 0.75rem' }}>
-              Retirement Financing Is NOT One-Size-Fits-All
             </h3>
-            <p style={{ fontSize: '1rem', lineHeight: 1.65, color: '#334155', margin: 0, maxWidth: '820px' }}>
+            <p style={{ fontSize: '1.1rem', fontWeight: 700, color: '#334155', margin: '0 0 0.75rem' }}>
+              Retirement Financing Is NOT One-Size-Fits-All
+            </p>
+            <p style={{ fontSize: '1rem', lineHeight: 1.65, color: '#334155', margin: '0 auto', maxWidth: '780px' }}>
               As independent mortgage brokers, we compare traditional and specialty financing programs to identify
               options that align with your income, assets, equity, existing debt and retirement goals.
             </p>
@@ -891,6 +891,18 @@ export default function Retirees() {
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', fontSize: '0.96rem', lineHeight: 1.65, color: '#334155' }}>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Modern 55+ &amp; 62+ Equity-Based Solutions (Reverse Options)
+                </h4>
+                <p style={{ margin: 0 }}>
+                  Modern reverse programs—including 55+ second-position reverse HELOCs that leave a low-rate first
+                  mortgage intact, 55+ “proprietary reverse mortgages”, traditional 62+ Proprietary and HECM reverse
+                  mortgages, and HECM-for-Purchase options—ALL are heavily regulated, non-recourse, and very different
+                  from outdated stereotypes. They are never our default pitch, but for the right borrower situation a
+                  reverse mortgage is a powerful loan option and financial planning tool.
+                </p>
+              </div>
               <div>
                 <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
                   Traditional FHA-Insured HECM

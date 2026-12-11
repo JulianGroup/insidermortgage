@@ -10,32 +10,52 @@ const Solutions = () => {
   );
 
   return (
-    <section className="section solutions-section" id="solutions">
-      <div className="container">
+    <section
+      className="section solutions-section"
+      id="solutions"
+      aria-labelledby="wws-title"
+    >
+      <div className="solutions-container">
         <div className="solutions-header">
-          <h2>Who We Serve</h2>
-          <p>We believe mortgage solutions shouldn't be one-size-fits-all. We specialize in tailoring programs to fit your unique financial picture.</p>
+          <h2 id="wws-title">WHO WE SERVE</h2>
+          <p className="solutions-subtitle">
+            Different financial circumstances. Different challenges. Thoughtful mortgage solutions.
+          </p>
         </div>
-        
+
         <div className="solutions-grid">
           {categories.map((cat) => (
-            <div className="solution-card" key={cat.id}>
-              <div className="solution-icon">{cat.icon}</div>
+            <article
+              className="solution-card"
+              key={cat.id}
+              id={cat.anchorId || undefined}
+            >
+              <img
+                src={cat.iconImage}
+                alt=""
+                width={320}
+                height={200}
+                loading="lazy"
+                decoding="async"
+                className="solution-icon-img"
+              />
               <h3>{cat.label}</h3>
-              <p>{cat.description}</p>
-              
+              <p className="solution-desc">{cat.description}</p>
+
               <ul className="solution-features">
                 {cat.highlights.map((highlight, idx) => (
-                  <li key={idx}>
-                    {highlight}
-                  </li>
+                  <li key={idx}>{highlight}</li>
                 ))}
               </ul>
-              
-              <Link href={cat.route} className="btn btn-outline" style={{ width: '100%', textAlign: 'center', display: 'inline-block' }}>
-                Learn More
+
+              <Link
+                href={cat.route}
+                className="solution-cta"
+                aria-label={`Dive In: ${cat.label}`}
+              >
+                Dive In &rarr;
               </Link>
-            </div>
+            </article>
           ))}
         </div>
       </div>
@@ -44,4 +64,3 @@ const Solutions = () => {
 };
 
 export default Solutions;
-

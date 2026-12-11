@@ -65,12 +65,18 @@ export const AUTHORS = {
 export const WHO_WE_SERVE_CATEGORIES = [
   {
     id: 'cat-self-employed',
+    anchorId: 'self-employed',
     label: 'Self-Employed Borrowers',
     shortLabel: 'Self-Employed',
     icon: '💼',
+    iconImage: '/icons/who-we-serve/self-employed.png',
     description:
-      "We understand that your tax returns don't always tell the whole story. Leverage our alternative documentation programs designed for entrepreneurs.",
-    highlights: ['Bank Statement Loans', 'P&L Only Programs', '1099 Expense Ratio Loans'],
+      'Mortgage solutions for entrepreneurs, business owners and independent professionals with unique income and documentation needs.',
+    highlights: [
+      'Flexible income documentation',
+      'Strategies beyond tax returns',
+      'Solutions for complex ownership',
+    ],
     route: '/self-employed-programs',
     matchingSlugs: [
       'self-employed-programs',
@@ -88,12 +94,18 @@ export const WHO_WE_SERVE_CATEGORIES = [
   },
   {
     id: 'cat-investors',
+    anchorId: 'investors',
     label: 'Investment Properties',
     shortLabel: 'Investors & DSCR',
     icon: '🏢',
+    iconImage: '/icons/who-we-serve/investment-properties.png',
     description:
-      'Expand your real estate portfolio without the red tape. Qualify strictly based on the cash flow of the property, not your personal income.',
-    highlights: ['DSCR Loans', 'No Personal Income Limits', '2nd mortgages'],
+      'Financing strategies for rental properties, multi-unit and investment real estate to help you build and grow your portfolio.',
+    highlights: [
+      'Traditional and DSCR loans',
+      '1–4 units, LLCs and portfolios',
+      'Cash flow and long-term returns',
+    ],
     route: '/investor-loans',
     matchingSlugs: ['investor-loans', 'dscr-loans'],
     showOnHomepageWhoWeServe: true,
@@ -101,12 +113,18 @@ export const WHO_WE_SERVE_CATEGORIES = [
   },
   {
     id: 'cat-first-time',
+    anchorId: 'first-time-buyers',
     label: 'First-Time Home Buyers',
     shortLabel: 'First-Time Buyers',
     icon: '🔑',
+    iconImage: '/icons/who-we-serve/first-time-home-buyers.png',
     description:
-      'Navigate the home buying process with confidence. We provide a step-by-step roadmap and low-down-payment options to get you into your first home.',
-    highlights: ['Low Down Payment', 'Down Payment Assistance', 'Educational Roadmap'],
+      'A clear, step-by-step path to homeownership with guidance, flexible down payment options and creative financing solutions.',
+    highlights: [
+      'Pre-approval and the buying process',
+      'Low down payment & assistance',
+      'Family help and shared ownership',
+    ],
     route: '/first-time',
     matchingSlugs: ['first-time'],
     showOnHomepageWhoWeServe: true,
@@ -114,12 +132,18 @@ export const WHO_WE_SERVE_CATEGORIES = [
   },
   {
     id: 'cat-retirees',
+    anchorId: 'retirees',
     label: 'Retirees',
     shortLabel: 'Retirees & 55+',
     icon: '🌅',
+    iconImage: '/icons/who-we-serve/retirees.png',
     description:
-      'Unlock the equity in your home or qualify for a new purchase using your hard-earned retirement assets, even without traditional employment income.',
-    highlights: ['Asset Depletion Programs', 'Reverse Mortgages', 'Retirement Account Qualifying'],
+      'Mortgage and home equity strategies that support your retirement goals and long-term financial security.',
+    highlights: [
+      'Mortgages and debt in retirement',
+      'Accessing home equity wisely',
+      'Qualifying without employment income',
+    ],
     route: '/retirees',
     matchingSlugs: ['retirees'],
     showOnHomepageWhoWeServe: true,

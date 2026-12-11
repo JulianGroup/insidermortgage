@@ -1,9 +1,11 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import ReviewCard from '../components/ReviewCard';
 import ScheduleCallForm from '../components/ScheduleCallForm';
 import RelatedInsights from '../components/blog/RelatedInsights';
+import BlogCard from '../components/blog/BlogCard';
+import { getPostBySlug } from '../lib/blog';
 import './SelfEmployed.css';
 
 const retireeReviews = [
@@ -21,555 +23,946 @@ const retireeReviews = [
   },
 ];
 
-const RETIREE_CHALLENGES = [
+const COMMON_QUESTIONS = [
   {
-    title: '1. Should I Use My Savings (or IRA) to Pay Off My Mortgage—or Keep My Cash Liquid?',
+    id: 'q1',
+    title: 'Can I Qualify for a Mortgage or HELOC Without Employment Income?',
     preview:
-      'Retiring “debt-free” feels comforting emotionally, but putting $250,000–$500,000 of liquid savings into your home turns flexible cash into illiquid equity—and once your paycheck stops, getting that equity back out later can be much harder.',
-    moreParagraphs: [
-      'Pulling a large lump sum from a pre-tax 401(k) or IRA to pay off a mortgage or buy a home all-cash can also push you into a higher tax bracket, make more of your Social Security taxable, and potentially trigger higher Medicare IRMAA premiums two years later.',
-      'Before paying off a low-rate loan or writing an all-cash check, we model the side-by-side math of keeping healthy liquid reserves, carrying a manageable payment, or recasting a loan after selling a prior home—so you can review the trade-offs alongside your CPA and financial advisor.',
+      'Retirement does not mean you can no longer qualify for financing. Even without a paycheck, your retirement income, assets and home equity may provide opportunities to borrow.',
+    more: [
+      'Whether you want to make home improvements, consolidate debt, refinance into a lower rate or access cash to manage rising insurance, healthcare and living expenses, there are several ways to approach qualification.',
+      'Traditional lenders may recognize Social Security, pensions, annuities, rental income, investment income and eligible retirement account distributions. Specialty lenders may also calculate qualifying income from eligible assets or accept newly established retirement distributions under specific guidelines.',
+      'If traditional or alternative documentation financing is not available, a reverse mortgage may be worth evaluating. The right solution must be affordable and consistent with your long-term housing plans.',
     ],
   },
   {
-    title: '2. How Can I Qualify for a Mortgage or HELOC Without Employment Income?',
+    id: 'q2',
+    title: 'We Have a Low-Rate First Mortgage — or No Mortgage at All. How Should We Borrow More?',
     preview:
-      'Many financially strong retirees are stunned when a big retail bank declines them for a straightforward mortgage or line of credit simply because their W-2 paycheck stopped—even when they have substantial home equity and retirement accounts.',
-    moreParagraphs: [
-      'Traditional automated underwriting often penalizes borrowers who live off investment portfolios or keep taxable withdrawals low. However, retirement-friendly mortgage guidelines allow us to qualify borrowers using Social Security (which can often be “grossed up” for qualifying), pensions, scheduled IRA/401(k) distributions, and asset-based (asset depletion) calculations.',
-      'Whether you are purchasing a single-story home, refinancing, or opening a standby equity line, your net worth and retirement assets can often tell a far stronger story than a W-2.',
+      'Accessing additional equity does not necessarily mean giving up an attractive interest rate on your existing mortgage.',
+    more: [
+      'We start by comparing the amount you need, your existing mortgage balance and rate, and the expected borrowing period. A blended-rate analysis helps determine whether to retain your first mortgage and add a second or refinance into a new first mortgage. We also compare payments, closing costs and total interest over your expected holding period.',
+      'A fixed-rate closed-end second (HELOAN) mortgage provides a lump sum and predictable payments. A variable-rate HELOC provides flexibility to draw funds as needed. Either may be available in first position if your home is paid off.',
+      'If income does not qualify, we explore asset-based programs and retirement distributions. If the resulting payment is not sustainable, we evaluate whether a reverse mortgage or moving would be a better long-term solution.',
+    ],
+    link: { href: '/geek-out/weighted-average', label: 'Explore the Blended Rate Calculator →' },
+  },
+  {
+    id: 'q3',
+    title: 'How Can We Help Family Without Putting Our Own Retirement at Risk?',
+    preview:
+      'Many retirees would rather help their children and grandchildren today, when their generosity can make a meaningful difference, than wait to pass along an inheritance.',
+    more: [
+      'Helping family purchase a home, providing financial support or distributing part of an inheritance during your lifetime can be rewarding. Options may include gifts, properly documented family loans or co-borrowing, each with different obligations and implications.',
+      'Should the funds come from liquid savings, investment accounts, retirement distributions or home equity? Each has different tax, cash flow and liquidity consequences.',
+      'We encourage you to coordinate with your CPA and financial advisor any substantial gifts, loans or obligations. The objective is to help your family while preserving your own financial independence and ability to handle unexpected expenses.',
     ],
   },
   {
-    title: '3. How Do We Protect a Surviving Spouse If One of Us Passes Away First?',
+    id: 'q4',
+    title: 'Should We Make Home Improvements or Downsize Into a Single-Story Home?',
     preview:
-      'It is one of the most important—and least talked about—retirement questions: when one spouse passes away, one Social Security check disappears, some pensions step down, and tax brackets often tighten for the surviving spouse.',
-    moreParagraphs: [
-      'Structuring your housing payment, cash reserves, and standby credit access while both spouses are healthy ensures the surviving spouse is never forced to sell under pressure or scramble to qualify for refinancing on a single income.',
-      'We help couples stress-test their housing budget against a single-income future so both partners have real peace of mind.',
+      'Should you invest in making your existing home suitable for the years ahead, or move into a home that better accommodates your future needs?',
+    more: [
+      'Remodeling bathrooms, improving accessibility, relocating bedrooms and addressing deferred maintenance can help you remain in the home and neighborhood you love.',
+      'Compare the cost of improvements with the full cost of moving: mortgage debt, property taxes, insurance, maintenance, transaction costs and potential capital gains taxes. Consider how much equity and liquidity each option leaves you with.',
+      'If financing improvements is required and cashflow won’t work as a result, a reverse mortgage may be a reasonable solution.',
+      'Conversely, moving and utilizing the benefits of California Proposition 19 may be the right solution. Prop 19 allows eligible homeowners age 55 and older or qualifying severely disabled homeowners to transfer their existing property tax base to a replacement primary residence. Planning ahead gives you greater control over your housing decisions.',
+    ],
+    links: [
+      { href: '/CAprop-19-calculator', label: 'Explore our California Prop 19 Calculator →' },
+      { href: '#reverse', label: 'Explore the Pros and Cons of a Reverse Mortgage →' },
     ],
   },
   {
-    title: '4. How Can We Help Our Kids Buy a Home Now—Without Putting Our Own Retirement at Risk?',
+    id: 'q5',
+    title: 'We Want to Move. How Do We BUY BEFORE WE SELL?',
     preview:
-      'Many parents and grandparents want to give “with warm hands”—helping family with a down payment today when it makes the biggest difference, rather than waiting decades to pass assets through an estate.',
-    moreParagraphs: [
-      'The challenge is helping family without draining your own emergency cash, disrupting your investment plan, or triggering unnecessary taxes from retirement account withdrawals.',
-      'We walk families through structured options—such as tapping home equity cleanly for a gift, comparing co-signing vs. non-occupant co-borrowing, or building an on-site ADU for multi-generational living—while keeping your own financial security first.',
+      'Avoid moving twice, putting belongings in storage or feeling pressured to sell before finding the right replacement home.',
+    more: [
+      'We begin by estimating your departing residence’s value, mortgage debt, selling expenses and accessible equity. Financing options may include a HELOC, bridge financing, temporary financing on the new property or financing based on retirement assets.',
+      'After your existing home sells, you may be able to pay off temporary financing or apply sale proceeds to the new mortgage and recast its monthly payment, if the lender permits.',
+      'We also evaluate the expense of carrying two properties and the impact of a delayed sale or lower-than-expected sales price. The goal is to move once, on your terms, without unnecessary financial risk.',
     ],
   },
   {
-    title: '5. How Do I Increase Monthly Cash Flow as Taxes, Insurance & Healthcare Rise?',
+    id: 'q6',
+    title: 'We Like the Idea of NO MORTGAGE PAYMENT. What Are the Pros and Cons of Paying Off Our Mortgage?',
     preview:
-      'Even homeowners with low or paid-off mortgages feel the pinch of fixed income colliding with rising property taxes, homeowners insurance, HOA dues, utilities, and healthcare expenses.',
-    moreParagraphs: [
-      'A well-structured housing plan can help free up monthly cash flow—whether by consolidating high-interest debt, extending or restructuring an existing mortgage, or creating a flexible standby reserve so you aren’t forced to sell investments during a market downturn.',
-      'We show you transparent month-by-month numbers so you can see exactly how each option improves your breathing room.',
+      'Eliminating a mortgage payment can provide peace of mind. But is using a substantial portion of your financial assets to pay off the mortgage the best financial decision?',
+    more: [
+      'Your existing mortgage rate matters. Paying off high-interest debt may provide meaningful savings, while paying off a low-rate mortgage deserves closer analysis. Compare interest savings with the benefits of preserving liquid assets and the risks of retaining debt.',
+      'The difference between the amount you earn on your savings versus the debt on your mortgage is called your "arbitrage." If you can earn more or near the same in safe liquid investments (like money markets, T-bills, and CDs), then keeping your mortgage may be the right financial thing to do.',
+      'A large withdrawal from a traditional IRA may increase income taxes and Medicare premiums. Your CPA can also assess whether mortgage interest provides a meaningful tax benefit.',
+      'Once liquid assets become home equity, accessing them again may require qualifying for a new loan, potentially at a higher rate. Sometimes paying off the mortgage is right; sometimes retaining it, paying it down partially or restructuring it provides greater financial flexibility.',
     ],
   },
   {
-    title: '6. Should We Remodel to Age in Place—or Move to a Single-Story Home Now?',
+    id: 'q7',
+    title: 'Our Family Doesn’t Live Nearby. Does It Make Sense to Purchase a Second Home?',
     preview:
-      'Deciding whether to invest in your current home for the next 10+ years or move to an easier-to-maintain single-story home is both an emotional and financial crossroads.',
-    moreParagraphs: [
-      'Staying put may mean funding a downstairs bedroom suite, walk-in shower, roof/HVAC updates, or deferred maintenance—while moving means weighing transaction costs, property taxes, and leaving a neighborhood you love.',
-      'Preparing flexible access to your equity while you are healthy also gives you options if mobility or in-home care needs arise down the road, rather than trying to arrange financing during a health crisis.',
+      'Retirement may provide the flexibility to spend more time with family in another city or state without permanently leaving your existing home.',
+    more: [
+      'A modest second home can allow extended visits while maintaining independence. But where should the funds come from: liquid investments, retirement accounts, existing home equity or a mortgage on the second home?',
+      'Evaluate the full cost of owning two properties, including mortgage payments, insurance, taxes, HOA fees, maintenance and travel. Depending on how often you visit, renting may be a better financial alternative.',
+      'We compare financing alternatives and their impact on your retirement cash flow and reserves so that spending more time with family does not compromise your long-term financial security.',
     ],
   },
   {
-    title: '7. How Do I Tap Equity Without Losing My Low-Rate First Mortgage?',
+    id: 'q8',
+    title: 'We Need More Monthly Income. Should We Build an ADU and Rent It Out — or Rent Out Our Main House?',
     preview:
-      'Countless retirees are sitting on a 2.75% to 4.00% first mortgage that they never want to give up—making a traditional cash-out refinance of the entire balance feel painfully expensive.',
-    moreParagraphs: [
-      'You don’t necessarily have to touch your low-rate first mortgage to access your equity. Second-position solutions—including competitive traditional and credit union HELOCs, as well as modern 55+ second-position options—can sit behind your existing mortgage so you preserve the low rate you worked hard to lock in.',
+      'Your existing property may offer an opportunity to generate additional retirement income without selling or leaving your neighborhood.',
+    more: [
+      'You could remain in the main house and rent the accessory dwelling unit (ADU), or move into a smaller, accessible ADU and rent the main home. An ADU may also accommodate family members.',
+      'A full financial analysis should include construction costs, permits, financing, projected rent, vacancy, taxes, insurance, maintenance and the time required to complete the project. Evaluate net income, available equity and your ability to manage rental housing.',
+      'With your CPA and financial advisor, we compare building an ADU with downsizing or other alternatives. Financing may include a HELOC, closed-end mortgage or construction loan. If traditional financing is unavailable, a reverse mortgage may be appropriate (subject to occupancy, property and program requirements).',
     ],
-  },
-  {
-    title: '8. How Do We Buy Our Next Home Before Selling—Without Moving Twice (or Getting Burned)?',
-    preview:
-      'Selling a home full of 30 years of memories while trying to make a competitive offer on a single-story property can feel overwhelming—and retirees rightly worry about being rushed or pushed into the wrong loan.',
-    moreParagraphs: [
-      'With buy-before-you-sell and bridge-financing strategies, many homeowners can purchase their next home non-contingently, move once on their own timeline, and then sell their prior home cleanly—often recasting or paying down the new loan afterward.',
-      'We also flag hidden surprises upfront—like condo/55+ HOA reserve rules and insurance requirements—and walk through every option with zero sales pressure.',
-    ],
+    link: { href: '/tools/rental-analyzer', label: 'Explore our Rental & ADU Analyzer →' },
   },
 ];
 
-const RETIREE_GOALS = [
+const TAX_CHALLENGES = [
   {
-    title: '1. Downsize Into a Single-Story Home',
-    preview:
-      'Right-size into a comfortable, lower-maintenance single-story home while coordinating your buy/sell timing and keeping cash reserves healthy.',
-    moreParagraphs: [
-      'For California homeowners age 55 and older, Proposition 19 may allow you to transfer your existing low property tax base to a replacement home anywhere in the state—dramatically reducing your ongoing monthly housing costs.',
-      'We help you compare paying cash vs. carrying a low-stress mortgage, model loan recasting after your sale closes, and plan non-contingent offers.',
-    ],
-    ctaLink: {
-      href: '/CAprop-19-calculator/',
-      label: 'Explore California Prop 19 Calculator →',
-    },
+    title: 'Managing Highly Appreciated Real Estate in Retirement',
+    body: 'Selling a long-held primary residence, second home or investment property can trigger significant taxes. Explore home-sale exclusions, eligible 1031 exchanges, accessing equity without selling and other strategies to evaluate with your CPA.',
   },
   {
-    title: '2. Prepare Your Home for the Next 10+ Years (Home Improvements)',
-    preview:
-      'Fund aging-in-place upgrades, deferred maintenance, or comfort remodels—so the home and neighborhood you love stay safe and livable for the next decade.',
-    moreParagraphs: [
-      'From converting a main-floor bedroom and accessible bath to replacing a roof, HVAC system, or kitchen, using structured home equity can preserve your invested retirement portfolio and avoid large taxable IRA distributions.',
-      'We compare fixed-rate financing against flexible credit lines so you only borrow what your project actually needs.',
-    ],
+    title: 'Will My Surviving Spouse Be Able to Remain in Our Home?',
+    body: 'When one spouse passes away, Social Security and pension income may decline while housing expenses remain. Planning ahead can help preserve liquidity and protect the surviving spouse’s ability to stay in the home.',
   },
   {
-    title: '3. Build an ADU on Site (Rental Income or Multi-Generational Living)',
-    preview:
-      'Turn your existing lot into a powerful retirement asset: move into a brand-new single-story ADU and rent out the main house for steady monthly income—or let your kids and their family live in the main home.',
-    moreParagraphs: [
-      'Building an Accessory Dwelling Unit (ADU) can solve multiple goals at once: single-story living, family proximity, long-term caregiving flexibility, and substantial supplemental income without selling a long-held property.',
-      'You can even run real cash-flow, cap-rate, and 10-year ADU projections in our interactive underwriting tool before talking to a contractor.',
-    ],
-    ctaLink: {
-      href: '/tools/rental-analyzer/',
-      label: 'Model ADU Cash Flow in Our Rental & ADU Analyzer →',
-    },
+    title: 'IRA Withdrawals Are Creating a Significant Tax Liability. Are There Alternatives?',
+    body: 'Large taxable retirement distributions can increase income taxes and Medicare premiums. Compare accessing real estate equity with additional IRA withdrawals, while accounting for borrowing costs and required minimum distributions.',
   },
   {
-    title: '4. Buy a Second Home (Near Family or Vacation Retreat)',
-    preview:
-      'Purchase a getaway near children and grandchildren—or a seasonal retreat—by thoughtfully pairing primary-residence equity with traditional or asset-based financing.',
-    moreParagraphs: [
-      'Instead of liquidating appreciated brokerage holdings or pulling taxable cash from retirement accounts, we compare using a primary-home cash-out refinance, a HELOC, or equity-based financing for the down payment alongside a clean second-home mortgage.',
-      'We model the full carrying cost—including taxes, insurance, and HOA—so your second home stays a joy, not a budget strain.',
-    ],
-  },
-  {
-    title: '5. Increase Cash Reserves & Sleep-at-Night Liquidity',
-    preview:
-      'Build a reliable financial safety net so unexpected medical bills, home repairs, or stock-market downturns never derail your retirement lifestyle.',
-    moreParagraphs: [
-      'Having accessible liquidity acts as a “sequence-of-returns” shield—allowing you to ride out market dips without selling equities at a loss.',
-      'Depending on your goals, a low-cost standby credit line or strategic cash-out structure can put peace of mind in place well before you ever need to draw on it.',
-    ],
-  },
-  {
-    title: '6. Avoid Triggering Major Capital Gains on a Long-Held Home',
-    preview:
-      'Long-time homeowners sitting on $500,000 to $2M+ of appreciation above the federal $250K/$500K exclusion often hesitate to sell because of the immediate capital gains tax bill.',
-    moreParagraphs: [
-      'Rather than forcing a taxable sale just to unlock cash or fund a move, some retirees explore keeping the home and tapping equity, building an ADU, or converting the property into a rental while coordinating long-term estate and step-up-in-basis strategies.',
-      'Because tax and estate rules are highly individual, we work alongside your CPA and estate-planning attorney so the mortgage structure supports their tax strategy.',
-    ],
+    title: 'Transferring Real Estate to Family — Understanding the Tax Consequences',
+    body: 'Gifting real estate during your lifetime rather than passing it through your estate can affect tax basis, capital gains, gift reporting and California property tax reassessment. Understand the consequences before changing title.',
   },
 ];
 
-const FINANCING_TOOLKIT = [
-  {
-    badge: 'Standard Mortgages',
-    title: 'Asset-Based & Retirement-Income Mortgages (30-Yr Fixed / Jumbo)',
-    description:
-      'Conventional and jumbo purchase or refinance loans qualified using Social Security, pensions, IRA/401(k) distributions, and asset-depletion formulas—no W-2 employment required.',
-  },
-  {
-    badge: 'Keep Your Low 1st Mortgage',
-    title: 'Traditional & Credit Union HELOCs',
-    description:
-      'Flexible revolving home equity lines—including highly competitive credit union options—that sit behind your low-rate first mortgage so you only pay interest on what you actually draw.',
-    link: {
-      href: '/resource-library/how-to-shop-for-a-heloc/',
-      label: 'Read: How to Shop for a HELOC →',
-    },
-  },
-  {
-    badge: 'Payment & Equity Control',
-    title: 'Strategic Refinancing & Loan Recasting',
-    description:
-      'Restructure terms, consolidate high-interest balances, tap equity cleanly when rates make sense, or use a loan recast to lower your monthly payment after selling a prior home.',
-  },
-  {
-    badge: 'Move & Build',
-    title: 'ADU Construction & Buy-Before-You-Sell Bridge Financing',
-    description:
-      'Purpose-built financing paths for constructing an on-site ADU or unlocking current-home equity to buy a single-story home non-contingently and move just once.',
-  },
-  {
-    badge: 'Age 55+ & 62+ Options',
-    title: 'Modern 55+ & 62+ Equity-Based Solutions (Reverse Options)',
-    description:
-      'Modern reverse programs—including 55+ second-position reverse HELOCs that leave a low-rate first mortgage intact and traditional 62+ HECM/HECM-for-Purchase options—are heavily regulated, non-recourse, and very different from outdated stereotypes. They are never our default pitch, but for the right balance sheet they can be a powerful planning tool.',
-  },
+const EQUITY_REASONS = [
+  { href: '#q3', label: 'Help my family purchase a home' },
+  { href: '#q3', label: 'Distribute part of my family’s inheritance while I’m alive' },
+  { href: '#q4', label: 'Make home improvements' },
+  { href: '#tax-planning', label: 'Acquire additional investments' },
+  { href: '#q8', label: 'Build an ADU for family, personal use or rental income' },
+  { href: '#q2', label: 'Consolidate debt' },
+  { href: '#heloc', label: 'Increase cash reserves' },
 ];
 
-const ExpandableRetireeCard = ({ card, accentColor = 'var(--secondary)' }) => {
-  const [expanded, setExpanded] = useState(false);
-  const hasMore = Array.isArray(card.moreParagraphs) && card.moreParagraphs.length > 0;
+export default function Retirees() {
+  const [openQuestionIds, setOpenQuestionIds] = useState([]);
+  const equitySelectPost = getPostBySlug('equityselect-heloc-for-high-equity-homeowners');
+
+  const toggleQuestion = (id) => {
+    setOpenQuestionIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const openAndScrollToQuestion = (id) => {
+    setOpenQuestionIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  useEffect(() => {
+    const revealHash = () => {
+      const id = window.location.hash.replace(/^#/, '');
+      if (COMMON_QUESTIONS.some((q) => q.id === id)) {
+        setOpenQuestionIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      }
+    };
+    window.addEventListener('hashchange', revealHash);
+    revealHash();
+    return () => window.removeEventListener('hashchange', revealHash);
+  }, []);
 
   return (
-    <div
-      className="program-card expandable-card"
-      style={{
-        borderLeftColor: accentColor,
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-      }}
-    >
-      <div>
-        <h3>{card.title}</h3>
-        <p style={{ marginBottom: expanded && hasMore ? '1rem' : hasMore || card.ctaLink ? '0.75rem' : 0 }}>
-          {card.preview}
-        </p>
-        {expanded &&
-          hasMore &&
-          card.moreParagraphs.map((para, idx) => (
-            <p
-              key={idx}
-              style={{
-                marginBottom:
-                  idx < card.moreParagraphs.length - 1 || card.ctaLink ? '1rem' : '0.75rem',
-              }}
-            >
-              {para}
-            </p>
-          ))}
-        {card.ctaLink && (
-          <div style={{ marginTop: '0.25rem', marginBottom: hasMore ? '0.85rem' : 0 }}>
-            <Link
-              href={card.ctaLink.href}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                fontWeight: 700,
-                fontSize: '0.93rem',
-                color: 'var(--secondary, #0468E9)',
-                textDecoration: 'underline',
-                textUnderlineOffset: '3px',
-              }}
-            >
-              {card.ctaLink.label}
-            </Link>
-          </div>
-        )}
-      </div>
-      {hasMore && (
-        <button
-          type="button"
-          onClick={() => setExpanded((prev) => !prev)}
-          className="expand-card-btn"
-          aria-expanded={expanded}
-        >
-          {expanded ? 'Show Less ▲' : 'Read More ▼'}
-        </button>
-      )}
-    </div>
-  );
-};
-
-const Retirees = () => {
-  return (
-    <main>
+    <main style={{ minHeight: '100vh', backgroundColor: '#f8fafc', color: '#1e293b' }}>
       {/* 1. Hero Section */}
-      <section className="se-hero se-hero-justify animate-fade-in">
-        <div className="container">
-          <h1>RETIREES</h1>
-          <h2 className="se-hero-subheadline">
-            Team Insider, “Retirement Mortgage Specialists”
+      <section
+        style={{
+          padding: '4.25rem 1.25rem 3.75rem',
+          backgroundColor: '#060a2d',
+          color: '#ffffff',
+          textAlign: 'center',
+          borderBottom: '4px solid #f2c230',
+        }}
+      >
+        <div style={{ maxWidth: '900px', margin: '0 auto' }}>
+          <h1
+            style={{
+              fontSize: 'clamp(2.1rem, 4.6vw, 3.2rem)',
+              fontWeight: 800,
+              lineHeight: 1.18,
+              margin: '0 0 1rem',
+              color: '#ffffff',
+            }}
+          >
+            RETIREES:
+            <br />
+            Home Equity and Finance Strategies
+          </h1>
+          <h2
+            style={{
+              fontSize: 'clamp(1.15rem, 2.3vw, 1.55rem)',
+              fontWeight: 600,
+              lineHeight: 1.4,
+              margin: '0 auto 1.25rem',
+              maxWidth: '780px',
+              color: '#f2c230',
+            }}
+          >
+            Protect Your Lifestyle. Preserve Your Wealth.
+            <br />
+            Maintain Your Financial Independence.
           </h2>
-          <p>
-            We focus on the BIG PICTURE of debt management and tax savings. Whether or not you are currently retired, or one day will be, it’s essential to develop a strategy for managing mortgage debt, preserving wealth, maintaining liquidity and minimizing unnecessary taxes. We work closely with retirees, their financial advisors, CPAs and estate planning attorneys to put the many pieces of the jigsaw puzzle together to build the appropriate financial retirement plan.
+          <p
+            style={{
+              fontSize: '1.06rem',
+              lineHeight: 1.7,
+              color: 'rgba(255, 255, 255, 0.88)',
+              maxWidth: '780px',
+              margin: '0 auto',
+              textAlign: 'justify',
+            }}
+          >
+            We focus on the BIG PICTURE of debt management and tax savings. Whether or not you are currently retired, or
+            one day will be, it’s essential to develop a strategy for managing mortgage debt, preserving wealth,
+            maintaining liquidity and minimizing unnecessary taxes. We work closely with retirees, their financial
+            advisors, CPAs and estate planning attorneys to put the many pieces of the jigsaw puzzle together to build
+            the appropriate financial retirement plan.
           </p>
         </div>
       </section>
 
-      {/* 2. Intro Framing: Retirement Mindset + The "3-Legged Stool" Approach */}
-      <section className="section" style={{ paddingBottom: '2rem', paddingTop: 'var(--space-12)' }}>
-        <div className="container" style={{ maxWidth: '880px' }}>
-          {/* New Intro Section: Retirement Changes the Way We Think About Mortgages and Debt */}
-          <div style={{ marginBottom: '3.25rem' }}>
-            <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-              <h2 style={{ color: 'var(--primary)', marginBottom: 0, fontSize: '2rem' }}>
-                Retirement Changes the Way We Think About Mortgages and Debt
-              </h2>
-            </div>
-
-            <div
+      <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '0 1.25rem' }}>
+        {/* 2. Intro Framing */}
+        <section style={{ padding: '3.25rem 0 2.25rem' }}>
+          <div
+            style={{
+              maxWidth: '880px',
+              margin: '0 auto',
+              backgroundColor: '#ffffff',
+              border: '1px solid #e2e8f0',
+              borderTop: '4px solid #060a2d',
+              borderRadius: '16px',
+              padding: 'clamp(1.75rem, 4vw, 2.5rem)',
+              boxShadow: '0 10px 25px -8px rgba(15, 23, 42, 0.07)',
+            }}
+          >
+            <h2
               style={{
-                padding: 'clamp(1.75rem, 4vw, 2.5rem)',
-                backgroundColor: 'white',
-                borderRadius: 'var(--radius-lg)',
-                boxShadow: 'var(--shadow-sm)',
-                borderTop: '4px solid var(--secondary)',
-                fontSize: '1.12rem',
-                color: 'var(--text-secondary)',
-                lineHeight: 1.75,
+                fontSize: 'clamp(1.55rem, 2.8vw, 2.05rem)',
+                fontWeight: 800,
+                color: '#060a2d',
+                margin: '0 0 1.15rem',
+                lineHeight: 1.25,
               }}
             >
-              <p style={{ marginBottom: '1.1rem' }}>
-                <strong style={{ color: 'var(--primary)' }}>For those not yet retired:</strong>{' '}
-                <span style={{ color: 'var(--primary)', fontWeight: 600 }}>
-                  Learn More: Mortgage and Refinance Strategies Leading Up to Retirement
-                </span>{' '}
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '0.15rem 0.6rem',
-                    borderRadius: '999px',
-                    backgroundColor: 'rgba(239, 181, 30, 0.16)',
-                    border: '1px solid rgba(239, 181, 30, 0.45)',
-                    color: '#92400E',
-                    fontSize: '0.74rem',
-                    fontWeight: 800,
-                    letterSpacing: '0.05em',
-                    textTransform: 'uppercase',
-                    verticalAlign: 'middle',
-                    marginLeft: '0.25rem',
-                  }}
-                >
-                  Coming Soon
-                </span>
+              Retirement Changes the Way We Think About Mortgages and Debt
+            </h2>
+            <div style={{ fontSize: '1.03rem', lineHeight: 1.72, color: '#334155', display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+              <p style={{ margin: 0 }}>
+                During our working years, financial decisions often focus on earning income, accumulating assets and
+                paying down debt. Retirement changes that equation.
               </p>
-              <p style={{ marginBottom: 0 }}>
-                <strong style={{ color: 'var(--primary)' }}>For those who have already retired</strong>, there is often a different set of financial priorities. The focus shifts from accumulating wealth to preserving it, generating dependable cash flow, minimizing unnecessary taxes and maintaining financial flexibility.
+              <p style={{ margin: 0 }}>
+                The focus shifts to preserving wealth, generating sustainable income, maintaining liquidity and
+                minimizing unnecessary taxes.
+              </p>
+              <p style={{ margin: 0 }}>
+                Real estate equity is often overlooked as part of a retirement plan and considered only as a last resort
+                when liquid assets begin to run out. Yet many retirees have substantial home equity and discover that
+                accessing it becomes more difficult after their employment income stops.
+              </p>
+              <h3
+                style={{
+                  fontSize: '1.25rem',
+                  fontWeight: 800,
+                  color: '#060a2d',
+                  margin: '0.4rem 0 0',
+                  paddingTop: '1rem',
+                  borderTop: '1px solid #e2e8f0',
+                  lineHeight: 1.35,
+                }}
+              >
+                Being debt-free and being financially secure are not necessarily the same thing.
+              </h3>
+              <p style={{ margin: 0 }}>
+                The objective is to manage your assets, equity and debt in a way that best supports your retirement,
+                rather than simply eliminating debt.
               </p>
             </div>
           </div>
+        </section>
 
-          <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-            <h2 style={{ color: 'var(--primary)', marginBottom: '0.5rem', fontSize: '2rem' }}>
-              Your Home Equity Belongs in Your Retirement Plan
+        {/* 3. Big Picture Teaser */}
+        <section
+          id="big-picture-teaser"
+          style={{
+            margin: '1rem 0 2.5rem',
+            padding: 'clamp(1.75rem, 4vw, 2.5rem)',
+            backgroundColor: '#eef5f8',
+            border: '1px solid #cbdce5',
+            borderRadius: '16px',
+          }}
+        >
+          <h2
+            style={{
+              fontSize: 'clamp(1.55rem, 2.8vw, 2.05rem)',
+              fontWeight: 800,
+              color: '#060a2d',
+              margin: '0 0 1.5rem',
+              lineHeight: 1.25,
+            }}
+          >
+            We Look at the BIG PICTURE
+          </h2>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2rem', alignItems: 'center' }}>
+            <div style={{ flex: '0 1 280px', margin: '0 auto', textAlign: 'center' }}>
+              <Link
+                href="/big-picture"
+                aria-label="Explore our Big Picture philosophy"
+                style={{
+                  display: 'block',
+                  borderRadius: '14px',
+                  overflow: 'hidden',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 12px 24px -10px rgba(6, 10, 45, 0.25)',
+                }}
+              >
+                <img
+                  src="/images/big-picture-whealth.jpg"
+                  alt="Financial WHEALTH — six interconnected areas of financial planning"
+                  loading="lazy"
+                  decoding="async"
+                  style={{ width: '100%', height: 'auto', display: 'block' }}
+                />
+              </Link>
+              <div style={{ marginTop: '0.85rem' }}>
+                <Link
+                  href="/big-picture"
+                  style={{
+                    color: '#0468e9',
+                    fontWeight: 700,
+                    fontSize: '0.9rem',
+                    textDecoration: 'underline',
+                    textUnderlineOffset: '3px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Explore Our BIG PICTURE Philosophy →
+                </Link>
+              </div>
+            </div>
+
+            <div style={{ flex: '1 1 340px', fontSize: '1.02rem', lineHeight: 1.68, color: '#334155' }}>
+              <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#060a2d', margin: '0 0 0.85rem', lineHeight: 1.3 }}>
+                A mortgage is more than a loan. It’s a financial tool and a strategy.
+              </h3>
+              <p style={{ margin: '0 0 0.9rem' }}>
+                Your mortgage, real estate equity, investments, retirement income, tax strategies and estate planning
+                are all interconnected. A decision in one area of your financial life can have significant consequences
+                in another.
+              </p>
+              <p style={{ margin: '0 0 0.9rem' }}>
+                We work alongside your financial advisor, CPA and estate planning attorney to evaluate mortgage
+                strategies within the context of your entire financial picture.
+              </p>
+              <p style={{ margin: '0 0 1.1rem', color: '#060a2d' }}>
+                We call this approach{' '}
+                <strong>Financial “WHEALTH” — a multi-functional approach to producing financial abundance.</strong>
+              </p>
+              <div style={{ marginTop: '1.25rem' }}>
+                <a
+                  href="#consultation"
+                  className="btn btn-primary se-gold-headshot-btn"
+                >
+                  <span className="se-btn-avatars">
+                    <img
+                      src="/david-sider-sm.webp"
+                      alt="David Sider"
+                      width={46}
+                      height={46}
+                      loading="lazy"
+                      decoding="async"
+                      className="se-btn-avatar"
+                    />
+                    <img
+                      src="/rakesh-jain.webp"
+                      alt="Rakesh Jain"
+                      width={46}
+                      height={46}
+                      loading="lazy"
+                      decoding="async"
+                      className="se-btn-avatar se-btn-avatar-overlap"
+                    />
+                  </span>
+                  <span style={{ textAlign: 'left', lineHeight: 1.3 }}>
+                    Schedule a call with David and Rakesh
+                    <br />
+                    to explore your options
+                  </span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Common Questions for Retirees */}
+        <section id="common-questions" style={{ padding: '2rem 0' }}>
+          <div style={{ maxWidth: '780px', marginBottom: '1.75rem' }}>
+            <h2
+              style={{
+                fontSize: 'clamp(1.55rem, 2.8vw, 2.1rem)',
+                fontWeight: 800,
+                color: '#060a2d',
+                margin: '0 0 0.55rem',
+                lineHeight: 1.25,
+              }}
+            >
+              Common Questions for Retirees
             </h2>
-            <p style={{ color: 'var(--secondary, #0468E9)', fontSize: '1.18rem', fontWeight: 600, margin: 0 }}>
-              Coordinating Your Mortgage Strategy Alongside Your Financial Advisor &amp; CPA
+            <p style={{ fontSize: '1.03rem', lineHeight: 1.65, color: '#475569', margin: 0 }}>
+              Explore the real-life financial and housing decisions we help retirees navigate.
             </p>
           </div>
 
           <div
             style={{
-              padding: 'clamp(1.75rem, 4vw, 2.5rem)',
-              backgroundColor: 'white',
-              borderRadius: 'var(--radius-lg)',
-              boxShadow: 'var(--shadow-sm)',
-              borderTop: '4px solid var(--accent)',
-              fontSize: '1.12rem',
-              color: 'var(--text-secondary)',
-              lineHeight: 1.75,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+              gap: '1.25rem',
+              alignItems: 'start',
             }}
           >
-            <p style={{ marginBottom: '1.1rem' }}>
-              Many of our favorite retiree clients think of their retirement finances as a{' '}
-              <strong style={{ color: 'var(--primary)' }}>3-legged stool</strong>: a wealth advisor to grow and preserve investments, a tax accountant (CPA) to minimize taxes, and a mortgage strategist to manage housing equity and debt intelligently.
-            </p>
-            <p style={{ marginBottom: '1.1rem' }}>
-              Too often, homeowners make major housing decisions in isolation—draining liquid cash to pay off a mortgage, taking a big taxable IRA distribution to fund a remodel, or selling a long-held home without modeling alternatives first. Once those moves are made, they are hard to undo.
-            </p>
-            <p style={{ fontWeight: 700, color: 'var(--primary)', marginBottom: 0 }}>
-              We model your options side by side—traditional, asset-based, credit-line, and 55+ equity paths—so your home works for your retirement, not against it.
-            </p>
-          </div>
+            {COMMON_QUESTIONS.map((q) => {
+              const isOpen = openQuestionIds.includes(q.id);
+              return (
+                <article
+                  key={q.id}
+                  id={q.id}
+                  style={{
+                    scrollMarginTop: '96px',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderLeft: '4px solid #0468e9',
+                    borderRadius: '14px',
+                    padding: '1.5rem',
+                    boxShadow: '0 8px 20px -10px rgba(15, 23, 42, 0.08)',
+                  }}
+                >
+                  <h3 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#060a2d', margin: '0 0 0.7rem', lineHeight: 1.35 }}>
+                    {q.title}
+                  </h3>
+                  <p style={{ fontSize: '0.96rem', lineHeight: 1.65, color: '#334155', margin: '0 0 0.9rem' }}>
+                    {q.preview}
+                  </p>
 
-          <div style={{ textAlign: 'center', marginTop: '2.25rem' }}>
-            <a
-              href="#schedule-call"
-              className="btn btn-primary se-gold-headshot-btn"
+                  {isOpen && (
+                    <div
+                      style={{
+                        borderTop: '1px solid #f1f5f9',
+                        paddingTop: '0.9rem',
+                        marginBottom: '0.9rem',
+                        fontSize: '0.94rem',
+                        lineHeight: 1.65,
+                        color: '#334155',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.75rem',
+                      }}
+                    >
+                      {q.more.map((para, idx) => (
+                        <p key={idx} style={{ margin: 0 }}>
+                          {para}
+                        </p>
+                      ))}
+                      {(q.links || (q.link ? [q.link] : [])).map((item) => (
+                        <div key={item.href}>
+                          {item.href.startsWith('#') ? (
+                            <a
+                              href={item.href}
+                              style={{
+                                color: '#0468e9',
+                                fontWeight: 700,
+                                textDecoration: 'underline',
+                                textUnderlineOffset: '3px',
+                              }}
+                            >
+                              {item.label}
+                            </a>
+                          ) : (
+                            <Link
+                              href={item.href}
+                              style={{
+                                color: '#0468e9',
+                                fontWeight: 700,
+                                textDecoration: 'underline',
+                                textUnderlineOffset: '3px',
+                              }}
+                            >
+                              {item.label}
+                            </Link>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => toggleQuestion(q.id)}
+                    aria-expanded={isOpen}
+                    style={{
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      color: '#0468e9',
+                      fontWeight: 700,
+                      fontSize: '0.9rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {isOpen ? 'Show Less ▲' : 'Read More ▼'}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 5. Common Tax and Financial Planning Challenges */}
+        <section
+          id="tax-planning"
+          style={{
+            scrollMarginTop: '96px',
+            margin: '2rem 0',
+            padding: 'clamp(1.75rem, 4vw, 2.5rem)',
+            backgroundColor: '#eef5f8',
+            border: '1px solid #cbdce5',
+            borderRadius: '16px',
+          }}
+        >
+          <div style={{ maxWidth: '820px', marginBottom: '1.5rem' }}>
+            <h2
+              style={{
+                fontSize: 'clamp(1.5rem, 2.8vw, 2.05rem)',
+                fontWeight: 800,
+                color: '#060a2d',
+                margin: '0 0 0.65rem',
+                lineHeight: 1.25,
+              }}
             >
-              <span className="se-btn-avatars">
-                <img
-                  src="/david-sider-sm.webp"
-                  alt="David Sider"
-                  width={46}
-                  height={46}
-                  loading="lazy"
-                  decoding="async"
-                  className="se-btn-avatar"
-                />
-                <img
-                  src="/rakesh-jain.webp"
-                  alt="Rakesh Jain"
-                  width={46}
-                  height={46}
-                  loading="lazy"
-                  decoding="async"
-                  className="se-btn-avatar se-btn-avatar-overlap"
-                />
-              </span>
-              <span>Schedule a call with David and Rakesh to explore your options</span>
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Section 1 — Real Concerns & Challenges Retirees Face */}
-      <section className="section bg-color" style={{ paddingTop: '2.5rem' }}>
-        <div className="container">
-          <div style={{ textAlign: 'center', maxWidth: '820px', margin: '0 auto 2.5rem' }}>
-            <h2 style={{ color: 'var(--primary)', marginBottom: '0.75rem' }}>
-              Real Concerns &amp; Challenges Retirees Face
+              Common Tax and Financial Planning Challenges With Real Estate
             </h2>
-            <p style={{ fontSize: '1.12rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-              These are the kitchen-table questions retirees and near-retirees bring to us every week. Tap <strong>Read More</strong> on any topic to explore how we think through the numbers.
+            <p style={{ fontSize: '1rem', lineHeight: 1.65, color: '#334155', margin: 0 }}>
+              Real estate can represent a significant portion of your net worth. Coordinating your mortgage strategy
+              with your CPA, financial advisor and estate planning attorney can help you evaluate opportunities to
+              preserve wealth and maintain financial flexibility.
             </p>
           </div>
 
-          <div className="programs-grid" style={{ marginTop: 0, alignItems: 'start' }}>
-            {RETIREE_CHALLENGES.map((card, idx) => (
-              <ExpandableRetireeCard key={idx} card={card} accentColor="var(--secondary)" />
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+              gap: '1.15rem',
+            }}
+          >
+            {TAX_CHALLENGES.map((item) => (
+              <article
+                key={item.title}
+                style={{
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #cbdce5',
+                  borderRadius: '12px',
+                  padding: '1.4rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#060a2d', margin: '0 0 0.6rem', lineHeight: 1.35 }}>
+                    {item.title}
+                  </h3>
+                  <p style={{ fontSize: '0.94rem', lineHeight: 1.6, color: '#475569', margin: '0 0 0.9rem' }}>
+                    {item.body}
+                  </p>
+                </div>
+                <div>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      padding: '0.2rem 0.65rem',
+                      borderRadius: '999px',
+                      backgroundColor: 'rgba(242, 194, 48, 0.18)',
+                      border: '1px solid rgba(242, 194, 48, 0.5)',
+                      color: '#92400e',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                    }}
+                  >
+                    Article coming soon
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* 6. Common Reasons Retirees Access Home Equity */}
+        <section style={{ padding: '2rem 0' }}>
+          <div
+            style={{
+              backgroundColor: '#ffffff',
+              border: '1px solid #e2e8f0',
+              borderRadius: '16px',
+              padding: 'clamp(1.75rem, 4vw, 2.5rem)',
+              boxShadow: '0 8px 20px -10px rgba(15, 23, 42, 0.07)',
+            }}
+          >
+            <h2
+              style={{
+                fontSize: 'clamp(1.5rem, 2.8vw, 2.05rem)',
+                fontWeight: 800,
+                color: '#060a2d',
+                margin: '0 0 0.45rem',
+                lineHeight: 1.25,
+              }}
+            >
+              Common Reasons Retirees Want to Access Their Home Equity
+            </h2>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#0468e9', margin: '0 0 0.85rem' }}>
+              You’ve built your equity. What would you like to accomplish with it?
+            </h3>
+            <p style={{ fontSize: '1rem', lineHeight: 1.65, color: '#334155', margin: '0 0 1.25rem' }}>
+              Accessing equity is not necessarily a sign of financial hardship. It may be a way to accomplish important
+              goals without unnecessarily liquidating other assets.
+            </p>
+
+            <ul
+              style={{
+                margin: '0 0 1.25rem',
+                paddingLeft: '1.25rem',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: '0.65rem 1.5rem',
+              }}
+            >
+              {EQUITY_REASONS.map((reason) => (
+                <li key={reason.label} style={{ fontSize: '0.98rem', lineHeight: 1.5 }}>
+                  <a
+                    href={reason.href}
+                    onClick={() => {
+                      const targetId = reason.href.replace(/^#/, '');
+                      if (COMMON_QUESTIONS.some((q) => q.id === targetId)) {
+                        openAndScrollToQuestion(targetId);
+                      }
+                    }}
+                    style={{
+                      color: '#0468e9',
+                      fontWeight: 600,
+                      textDecoration: 'underline',
+                      textUnderlineOffset: '3px',
+                    }}
+                  >
+                    {reason.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+
+            <p style={{ fontSize: '0.98rem', lineHeight: 1.65, color: '#060a2d', fontWeight: 600, margin: 0 }}>
+              Consider your options before a financial need arises. Having substantial equity does not guarantee that
+              you will be able to borrow against it later.
+            </p>
+          </div>
+        </section>
+
+        {/* 7. INSIDER SOLUTIONS — Your Financing Toolkit */}
+        <section
+          id="solutions"
+          style={{
+            margin: '1.5rem 0 2.5rem',
+            padding: 'clamp(1.75rem, 4vw, 2.5rem)',
+            backgroundColor: '#eef5f8',
+            border: '1px solid #cbdce5',
+            borderRadius: '16px',
+          }}
+        >
+          <div style={{ marginBottom: '1.75rem' }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0468e9', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.4rem' }}>
+              Insider Solutions
+            </div>
+            <h2
+              style={{
+                fontSize: 'clamp(1.55rem, 2.8vw, 2.1rem)',
+                fontWeight: 800,
+                color: '#060a2d',
+                margin: '0 0 0.45rem',
+                lineHeight: 1.25,
+              }}
+            >
+              Your Financing Toolkit for Retirement
+            </h2>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#334155', margin: '0 0 0.75rem' }}>
+              Retirement Financing Is NOT One-Size-Fits-All
+            </h3>
+            <p style={{ fontSize: '1rem', lineHeight: 1.65, color: '#334155', margin: 0, maxWidth: '820px' }}>
+              As independent mortgage brokers, we compare traditional and specialty financing programs to identify
+              options that align with your income, assets, equity, existing debt and retirement goals.
+            </p>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '0.9rem',
+              marginBottom: '2rem',
+            }}
+          >
+            {[
+              { href: '#heloc', label: '1. Home Equity Lines of Credit' },
+              { href: '#closed-end', label: '2. Closed-End Mortgages' },
+              { href: '#reverse', label: '3. Reverse Mortgages' },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                style={{
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #cbdce5',
+                  borderTop: '3px solid #060a2d',
+                  borderRadius: '10px',
+                  padding: '1rem 1.15rem',
+                  color: '#060a2d',
+                  fontWeight: 700,
+                  fontSize: '0.96rem',
+                  textDecoration: 'none',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <span>{item.label}</span>
+                <span style={{ color: '#0468e9' }}>↓</span>
+              </a>
             ))}
           </div>
 
-          {/* 4. Section 2 — What Are You Trying to Accomplish? (6 Retirement Goals) */}
-          <div style={{ marginTop: '4.5rem' }}>
-            <div style={{ textAlign: 'center', maxWidth: '820px', margin: '0 auto 2.5rem' }}>
-              <h2 style={{ color: 'var(--primary)', marginBottom: '0.75rem' }}>
-                What Are You Trying to Accomplish?
-              </h2>
-              <p style={{ fontSize: '1.12rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-                Start with your goal—not a loan product. Here are the six most common housing goals retirees come to us to plan.
-              </p>
-            </div>
+          {/* Solution 1: HELOC */}
+          <div id="heloc" style={{ scrollMarginTop: '96px', paddingTop: '1.5rem', borderTop: '1px solid #cbdce5', marginBottom: '1.75rem' }}>
+            <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#060a2d', margin: '0 0 0.75rem' }}>
+              1. Accessing Equity With a Home Equity Line of Credit (HELOC)
+            </h3>
+            <p style={{ fontSize: '0.98rem', lineHeight: 1.68, color: '#334155', margin: '0 0 1rem' }}>
+              A HELOC provides flexible access to funds as needed during the draw period. It may be structured in first
+              position on a paid-off property or second position behind an existing mortgage. Rates and payments are
+              generally variable.
+            </p>
 
-            <div className="programs-grid" style={{ marginTop: 0, alignItems: 'start' }}>
-              {RETIREE_GOALS.map((card, idx) => (
-                <ExpandableRetireeCard key={idx} card={card} accentColor="var(--accent)" />
-              ))}
-            </div>
-          </div>
-
-          {/* 5. Section 3 — Your Financing Toolkit */}
-          <div style={{ marginTop: '4.5rem' }}>
-            <div style={{ textAlign: 'center', maxWidth: '820px', margin: '0 auto 2.5rem' }}>
-              <h2 style={{ color: 'var(--primary)', marginBottom: '0.75rem' }}>
-                Your Financing Toolkit — Not One-Size-Fits-All
-              </h2>
-              <p style={{ fontSize: '1.12rem', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-                As independent mortgage brokers, we compare across dozens of wholesale lenders, credit unions, and specialty retirement programs—starting with conventional options first.
-              </p>
-            </div>
-
-            <div className="programs-grid" style={{ marginTop: 0 }}>
-              {FINANCING_TOOLKIT.map((tool, idx) => (
-                <div
-                  key={idx}
-                  className={`program-card ${idx === FINANCING_TOOLKIT.length - 1 ? 'program-card-double-wide' : ''}`}
-                  style={{
-                    borderLeftColor: idx === FINANCING_TOOLKIT.length - 1 ? 'var(--primary)' : 'var(--secondary)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                  }}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', fontSize: '0.96rem', lineHeight: 1.65, color: '#334155' }}>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Traditional &amp; Credit Union HELOCs
+                </h4>
+                <p style={{ margin: '0 0 0.5rem' }}>
+                  For borrowers with sufficient qualifying income, banks and credit unions may offer competitive rates
+                  and relatively low closing costs. Qualifying income may include Social Security, pensions, annuities,
+                  rental income and eligible retirement distributions.
+                </p>
+                <Link
+                  href="/resource-library/how-to-shop-for-a-heloc"
+                  style={{ color: '#0468e9', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}
                 >
-                  <div>
-                    <div
-                      style={{
-                        display: 'inline-block',
-                        padding: '0.22rem 0.7rem',
-                        backgroundColor: 'rgba(4, 104, 233, 0.08)',
-                        color: 'var(--secondary, #0468E9)',
-                        fontSize: '0.78rem',
-                        fontWeight: 700,
-                        borderRadius: '999px',
-                        marginBottom: '0.75rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
-                      }}
-                    >
-                      {tool.badge}
-                    </div>
-                    <h3 style={{ marginBottom: '0.65rem' }}>{tool.title}</h3>
-                    <p style={{ marginBottom: tool.link ? '0.9rem' : 0 }}>{tool.description}</p>
-                    {tool.link && (
-                      <Link
-                        href={tool.link.href}
-                        style={{
-                          fontWeight: 700,
-                          fontSize: '0.94rem',
-                          color: 'var(--secondary, #0468E9)',
-                          textDecoration: 'underline',
-                          textUnderlineOffset: '3px',
-                        }}
-                      >
-                        {tool.link.label}
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Dedicated "Coming Soon" Reverse Mortgage Deep-Dive Callout */}
-            <div
-              style={{
-                marginTop: '2.25rem',
-                padding: 'clamp(1.5rem, 3.5vw, 2.25rem)',
-                backgroundColor: '#FFFFFF',
-                borderRadius: 'var(--radius-lg)',
-                boxShadow: 'var(--shadow-md)',
-                border: '1px solid #E2E8F0',
-                borderLeft: '5px solid var(--accent)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '1.5rem',
-              }}
-            >
-              <div style={{ flex: '1 1 460px' }}>
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.22rem 0.75rem',
-                    borderRadius: '999px',
-                    backgroundColor: 'rgba(239, 181, 30, 0.16)',
-                    border: '1px solid rgba(239, 181, 30, 0.45)',
-                    color: '#92400E',
-                    fontSize: '0.75rem',
-                    fontWeight: 800,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                    marginBottom: '0.65rem',
-                  }}
-                >
-                  Coming Soon • Dedicated Deep-Dive Guide
-                </div>
-                <h3 style={{ color: 'var(--primary)', margin: '0 0 0.5rem', fontSize: '1.3rem' }}>
-                  Our Complete Reverse Mortgage Deep-Dive Guide
-                </h3>
-                <p style={{ color: 'var(--text-secondary)', margin: 0, lineHeight: 1.65, fontSize: '0.98rem' }}>
-                  Want to separate myth from math on traditional 62+ reverse mortgages and modern 55+ second-position reverse HELOCs—including honest pros, trade-offs, and who they are (and aren’t) right for? Our dedicated educational guide is coming soon. In the meantime, ask David or Rakesh for a zero-pressure, side-by-side comparison.
+                  Read: How to Shop for a HELOC →
+                </Link>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Alternative Documentation HELOCs — Asset-Based &amp; Retirement Income
+                </h4>
+                <p style={{ margin: 0 }}>
+                  Some lenders convert eligible financial assets into calculated monthly qualifying income through asset
+                  depletion. This does not necessarily require actually withdrawing those assets. Other programs may
+                  accept documented recurring retirement distributions, including newly established distributions when
+                  guidelines permit. Eligibility, asset adjustments and income continuance requirements vary. Coordinate
+                  any new distribution plan with your CPA or financial advisor.
                 </p>
               </div>
-              <div style={{ flexShrink: 0 }}>
-                <a
-                  href="#schedule-call"
-                  className="btn btn-primary"
-                  style={{ whiteSpace: 'nowrap', borderRadius: '999px', padding: '0.75rem 1.4rem' }}
-                >
-                  Request a Private Walkthrough →
-                </a>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Streamlined HELOCs — Funding in as Little as Five Days
+                </h4>
+                <p style={{ margin: 0 }}>
+                  Some programs use automated valuations, online verification and electronic documentation to expedite
+                  financing. Eligible transactions may fund in as little as five days, subject to underwriting,
+                  documentation, property eligibility and applicable waiting periods.
+                </p>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  EquitySelect — Larger Credit Lines With Lower Required Payments
+                </h4>
+                <p style={{ margin: 0 }}>
+                  Traditional HELOC qualifying payments can limit borrowing power even for homeowners with substantial
+                  equity. EquitySelect offers an alternative approach that may provide larger lines and lower required
+                  payments in first or second position, subject to program guidelines. Lower payments do not necessarily
+                  mean lower borrowing costs; understand how interest accrues, whether balances can increase and when
+                  repayment is required.
+                </p>
+                {equitySelectPost && (
+                  <div style={{ marginTop: '0.9rem' }}>
+                    <BlogCard post={equitySelectPost} compact />
+                  </div>
+                )}
               </div>
             </div>
-
-            <p
-              style={{
-                marginTop: '1.5rem',
-                fontSize: '0.84rem',
-                color: 'var(--text-muted)',
-                textAlign: 'center',
-                lineHeight: 1.6,
-                maxWidth: '860px',
-                marginLeft: 'auto',
-                marginRight: 'auto',
-              }}
-            >
-              <em>
-                Educational &amp; Planning Note: Insider Mortgage provides mortgage financing guidance and does not provide tax, legal, Medicare, or financial-advisory advice. Please consult your CPA, estate attorney, or financial advisor regarding capital gains exclusions, retirement account distributions, Prop 19 eligibility, and estate planning. All loans are subject to underwriting approval and program guidelines.
-              </em>
-            </p>
           </div>
-        </div>
-      </section>
 
-      {/* 6. Retiree Reviews Section (1 General 3-Legged-Stool Review + 1 Reverse Mortgage Review) */}
-      <section className="section bg-color" style={{ paddingTop: '1rem' }}>
+          {/* Solution 2: Closed-End */}
+          <div id="closed-end" style={{ scrollMarginTop: '96px', paddingTop: '1.5rem', borderTop: '1px solid #cbdce5', marginBottom: '1.75rem' }}>
+            <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#060a2d', margin: '0 0 0.75rem' }}>
+              2. Accessing Equity With a Closed-End First or Second Mortgage
+            </h3>
+            <p style={{ fontSize: '0.98rem', lineHeight: 1.68, color: '#334155', margin: '0 0 1rem' }}>
+              A closed-end mortgage provides a specified lump sum at closing. Fixed-rate options can provide predictable
+              principal and interest payments, making them attractive when the amount needed is known upfront.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', fontSize: '0.96rem', lineHeight: 1.65, color: '#334155' }}>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  First Mortgage or Fixed-Rate Second Mortgage?
+                </h4>
+                <p style={{ margin: '0 0 0.5rem' }}>
+                  A new first mortgage may make sense when your home is paid off or refinancing the entire balance
+                  produces a better outcome. A closed-end second mortgage can preserve your existing low-rate first
+                  mortgage. We compare blended rates, payments, closing costs and projected interest rather than looking
+                  at the second mortgage rate in isolation.
+                </p>
+                <Link
+                  href="/geek-out/weighted-average"
+                  style={{ color: '#0468e9', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}
+                >
+                  Explore our Blended Rate Calculator →
+                </Link>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Traditional Retirement Income Qualifying
+                </h4>
+                <p style={{ margin: 0 }}>
+                  Conventional, jumbo and specialty programs may recognize Social Security, pensions, annuities,
+                  retirement account distributions, investment income and rental income. Employment income is not
+                  necessarily required.
+                </p>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Alternative Documentation &amp; Asset-Based Qualifying
+                </h4>
+                <p style={{ margin: 0 }}>
+                  When regular income does not reflect your financial strength, specialty lenders may calculate
+                  qualifying income from eligible assets or accept qualifying retirement distributions. Asset depletion
+                  formulas, documentation and eligibility vary by lender. We evaluate these alternatives alongside
+                  traditional financing.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Solution 3: Reverse Mortgages */}
+          <div id="reverse" style={{ scrollMarginTop: '96px', paddingTop: '1.5rem', borderTop: '1px solid #cbdce5' }}>
+            <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#060a2d', margin: '0 0 0.75rem' }}>
+              3. Reverse Mortgages — An Often-Overlooked Retirement Planning Tool
+            </h3>
+            <p style={{ fontSize: '0.98rem', lineHeight: 1.68, color: '#334155', margin: '0 0 1rem' }}>
+              A reverse mortgage may help manage debt, preserve liquid assets and improve cash flow. It generally does
+              not require monthly principal and interest payments on the reverse loan itself. Unpaid interest and
+              applicable charges accumulate, increasing the loan balance and reducing remaining equity. Homeowners
+              retain ownership and remain responsible for property taxes, insurance, maintenance and occupancy
+              requirements.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', fontSize: '0.96rem', lineHeight: 1.65, color: '#334155' }}>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Traditional FHA-Insured HECM
+                </h4>
+                <p style={{ margin: 0 }}>
+                  Generally available to eligible homeowners age 62 and older, a Home Equity Conversion Mortgage may be
+                  used to pay off existing mortgage debt, establish a line of credit, receive periodic disbursements or
+                  purchase a replacement primary residence. The unused portion of an eligible HECM credit line may grow
+                  according to loan terms. FHA mortgage insurance, financial assessment, lending limits and independent
+                  counseling requirements apply.
+                </p>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Proprietary &amp; Jumbo Reverse Mortgages — First Position
+                </h4>
+                <p style={{ margin: 0 }}>
+                  Private reverse mortgage programs may offer higher loan amounts, different property eligibility and
+                  minimum ages as low as 55 in certain states. These programs are not FHA-insured, and their costs,
+                  borrower protections and surviving spouse provisions vary.
+                </p>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Proprietary Second-Position Reverse Mortgages
+                </h4>
+                <p style={{ margin: 0 }}>
+                  Eligible homeowners may be able to retain their existing low-rate first mortgage and access additional
+                  equity through a reverse mortgage in second position, without adding a required monthly principal and
+                  interest payment on the reverse loan. Required payments on the existing first mortgage must continue.
+                </p>
+              </div>
+              <div>
+                <h4 style={{ fontSize: '1.04rem', fontWeight: 700, color: '#060a2d', margin: '0 0 0.35rem' }}>
+                  Is a Reverse Mortgage Right for You?
+                </h4>
+                <p style={{ margin: 0 }}>
+                  We evaluate age, available equity, financing costs, housing plans, surviving spouse protections and
+                  the impact on your estate. A traditional mortgage, HELOC or move may be a better alternative. Reverse
+                  loans typically become due when the last eligible borrower dies, sells or permanently leaves the home,
+                  subject to applicable protections and loan terms.
+                </p>
+              </div>
+
+              <div
+                style={{
+                  marginTop: '0.6rem',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #cbdce5',
+                  borderLeft: '4px solid #f2c230',
+                  borderRadius: '12px',
+                  padding: '1.35rem 1.5rem',
+                }}
+              >
+                <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
+                  Deep Dive • Comprehensive Guide Coming Soon
+                </div>
+                <h4 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#060a2d', margin: '0 0 0.4rem' }}>
+                  Understanding Modern Reverse Mortgages
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.94rem', color: '#475569' }}>
+                  Learn the pros, cons and financial planning strategies of traditional HECMs, proprietary jumbo reverse
+                  mortgages and second-position reverse mortgages.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* 8. Success Stories Section */}
+      <section className="section bg-color" style={{ paddingTop: '1.5rem', paddingBottom: '3.5rem' }}>
         <div className="container">
           <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
             <h2 style={{ color: 'var(--primary)', marginBottom: '0.5rem' }}>Success Stories</h2>
@@ -585,15 +978,17 @@ const Retirees = () => {
         </div>
       </section>
 
+      {/* 9. Related Insights */}
       <RelatedInsights
         categoryId="cat-retirees"
+        excludeSlug="equityselect-heloc-for-high-equity-homeowners"
         title="Retirement & 55+ Mortgage Insights"
         subtitle="Articles and scenario breakdowns on equity strategies, Prop 19, and asset-depletion qualifying by David and Rakesh."
         background="#FFFFFF"
       />
 
-      {/* Consultation Form with David & Rakesh Partner Header */}
-      <section id="schedule-call" className="se-contact-section">
+      {/* 10. Consultation Section */}
+      <section id="consultation" className="se-contact-section" style={{ scrollMarginTop: '80px' }}>
         <div className="container" style={{ maxWidth: '680px' }}>
           <div style={{ textAlign: 'center', marginBottom: '2.25rem' }}>
             <div className="se-partner-contact-header">
@@ -632,22 +1027,40 @@ const Retirees = () => {
             <h2 style={{ color: 'var(--primary)', marginBottom: '0.85rem' }}>
               Let’s Map Out Your Retirement Housing Options Together
             </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '1.08rem', lineHeight: 1.65, maxWidth: '620px', margin: '0 auto' }}>
-              Tell us what you’re hoping to accomplish—no obligation, no hard pitch. We’ll walk you through clear, side-by-side numbers you can also share with your spouse, CPA, or financial advisor.
+            <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.65, maxWidth: '620px', margin: '0 auto 0.75rem' }}>
+              Tell us what you hope to accomplish. We’ll walk through the options and side-by-side numbers you can share
+              with your spouse, family, CPA or financial advisor.
             </p>
-            <p style={{ marginTop: '0.85rem', fontSize: '0.98rem', color: 'var(--primary)', fontWeight: 600 }}>
-              Prefer to call or text us right now? Reach us directly at{' '}
-              <a href="tel:8588485653" style={{ color: 'var(--secondary, #0468E9)', textDecoration: 'underline' }}>
+            <p style={{ color: '#060a2d', fontSize: '1rem', fontWeight: 700, margin: '0 auto 0.85rem' }}>
+              No obligation. No hard pitch. Just an informed conversation about your options.
+            </p>
+            <p style={{ marginTop: '0.5rem', fontSize: '0.98rem', color: 'var(--primary)', fontWeight: 600 }}>
+              Call Team Insider:{' '}
+              <a href="tel:+18588485653" style={{ color: 'var(--secondary, #0468E9)', textDecoration: 'underline' }}>
                 (858) 848-5653
               </a>
             </p>
           </div>
 
           <ScheduleCallForm source="Mortgages for Retirees" />
+
+          <p
+            style={{
+              marginTop: '2rem',
+              fontSize: '0.82rem',
+              color: '#64748b',
+              textAlign: 'center',
+              lineHeight: 1.6,
+            }}
+          >
+            Educational &amp; Planning Note: Insider Mortgage provides mortgage financing guidance, not tax, legal,
+            estate planning or investment advisory services. Consult your qualified advisors before making significant
+            financial decisions. Financing is subject to lender approval, program eligibility, property requirements and
+            applicable regulations. Real estate secures these loans; failure to meet loan obligations may result in
+            foreclosure.
+          </p>
         </div>
       </section>
     </main>
   );
-};
-
-export default Retirees;
+}

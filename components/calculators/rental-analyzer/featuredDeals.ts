@@ -48,7 +48,7 @@ export const FEATURED_DEALS: FeaturedDeal[] = [
       email: 'Rjain@insidermtg.com',
     },
     dealHighlight:
-      'Strong San Diego single-family lot with detached ADU expansion upside (toggle the What-If ADU module to model cash-on-cash lift).',
+      'Strong San Diego single-family rental in a high-demand neighborhood with solid long-term appreciation and rent growth potential.',
     inputs: {
       propertyAddress: '6234 Crawford St, San Diego, CA 92120',
       unitCount: 1,
@@ -71,7 +71,7 @@ export const FEATURED_DEALS: FeaturedDeal[] = [
       email: 'DSider@InsiderMtg.com',
     },
     dealHighlight:
-      'San Marcos duplex with dual income streams and multi-family CA ADU eligibility for up to 2 detached ADUs.',
+      'San Marcos duplex with dual rental income streams, value-add make-ready upside, and strong North County tenant demand.',
     inputs: {
       propertyAddress: '535 Tam O Shanter Dr, San Marcos, CA 92069',
       unitCount: 2,

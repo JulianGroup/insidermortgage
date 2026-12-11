@@ -243,7 +243,7 @@ const HeroV6 = () => {
               <div className="partner-info">
                 <h3>David Sider</h3>
                 <p className="partner-title">Managing Partner / Broker</p>
-                <Link href="/bio-david" className="partner-bio-btn">Bio</Link>
+                <Link href="/bio-david" className="partner-bio-btn">Read Bio &rarr;</Link>
               </div>
             </div>
 
@@ -252,7 +252,7 @@ const HeroV6 = () => {
               <div className="partner-info">
                 <h3>Rakesh Jain</h3>
                 <p className="partner-title">Managing Partner / Broker</p>
-                <Link href="/bio-rakesh" className="partner-bio-btn">Bio</Link>
+                <Link href="/bio-rakesh" className="partner-bio-btn">Read Bio &rarr;</Link>
               </div>
             </div>
           </div>

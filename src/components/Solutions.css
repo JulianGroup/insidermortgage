@@ -1,6 +1,7 @@
 .solutions-section {
   background-color: var(--bg-color);
   scroll-margin-top: 88px;
+  padding-bottom: 2.5rem;
 }
 
 .solutions-container {

@@ -11,7 +11,7 @@ const LeadCapture = () => {
         <div className="lead-content">
           <h2>Let&apos;s Create Your Roadmap</h2>
           <p>
-            Every financial journey is different. Let&apos;s start with a conversation about where you are today, where
+            Every financial journey is different. We will start with a conversation about where you are today, where
             you want to go, and how the right mortgage strategy can help you get there.
           </p>
           <TrustChips placement="lead-capture" layout="row" />

@@ -238,7 +238,7 @@ const ScheduleCallForm = ({
         <div className="consult-pill-group">
           <div className="consult-pill-group-header">
             <span className="consult-radio-group-title">Preferred day(s)</span>
-            <span className="consult-pill-hint">Select one or more</span>
+            <span className="consult-pill-hint">&middot; Select one or more</span>
           </div>
           <div className="consult-pills-wrap" role="group" aria-label="Preferred days">
             <button
@@ -273,7 +273,7 @@ const ScheduleCallForm = ({
         <div className="consult-pill-group">
           <div className="consult-pill-group-header">
             <span className="consult-radio-group-title">Preferred time (Pacific Time)</span>
-            <span className="consult-pill-hint">Select one or more</span>
+            <span className="consult-pill-hint">&middot; Select one or more</span>
           </div>
           <div className="consult-pills-wrap" role="group" aria-label="Preferred times">
             <button

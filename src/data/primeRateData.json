@@ -1,13 +1,13 @@
 {
-  "lastChecked": "2026-12-11",
-  "currentPrimeRate": 7,
-  "currentEffectiveDate": "2026-09-17",
-  "fedFundsTargetLower": 3.75,
-  "fedFundsTargetUpper": 4,
+  "lastChecked": "2026-12-12",
+  "currentPrimeRate": 7.25,
+  "currentEffectiveDate": "2026-12-11",
+  "fedFundsTargetLower": 4,
+  "fedFundsTargetUpper": 4.25,
   "lastFomcMeeting": {
     "date": "2026-12-09",
-    "action": "maintained",
-    "summary": "The FOMC voted to keep the target range for the federal funds rate at 3.75% – 4.00%. Therefore, the U.S. Prime Rate continues at 7.00%."
+    "action": "raised",
+    "summary": "The FOMC voted to raise the target range for the federal funds rate to 4.00% – 4.25%, increasing the U.S. Prime Rate by +0.25% to 7.25%."
   },
   "fomcSchedule": [
     "2026-01-28",
@@ -28,6 +28,12 @@
     "2027-12-08"
   ],
   "changes": [
+    {
+      "date": "2026-12-11",
+      "rate": 7.25,
+      "previousRate": 7,
+      "change": 0.25
+    },
     {
       "date": "2026-09-17",
       "rate": 7,

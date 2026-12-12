@@ -20,8 +20,8 @@ const LeadCapture = () => {
         <ScheduleCallForm
           source="LeadCapture"
           title="Let's Connect"
-          scheduleHeading="Schedule a Conversation with David or Rakesh"
-          scheduleSubtext="Let us know when it's convenient for you."
+          scheduleHeading={"Schedule a Conversation with David\u00A0or\u00A0Rakesh"}
+          scheduleSubtext=""
           theme="navy"
         />
       </div>

@@ -223,13 +223,13 @@ const ScheduleCallForm = ({
             <span className="consult-navy-rule" aria-hidden="true" />
           </div>
           <h3 className="consult-navy-heading">{scheduleHeading}</h3>
-          <p className="consult-navy-subtext">{scheduleSubtext}</p>
+          {scheduleSubtext && <p className="consult-navy-subtext">{scheduleSubtext}</p>}
         </div>
       ) : (
         <>
           <h3 className="consult-card-title">{title}</h3>
           <h4 className="consult-schedule-heading">{scheduleHeading}</h4>
-          <p className="consult-schedule-subtext">{scheduleSubtext}</p>
+          {scheduleSubtext && <p className="consult-schedule-subtext">{scheduleSubtext}</p>}
         </>
       )}
 

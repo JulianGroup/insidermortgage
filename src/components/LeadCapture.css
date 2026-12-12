@@ -201,11 +201,12 @@
 
 .consult-navy-heading {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(1.3rem, 2.6vw, 1.65rem);
+  font-size: clamp(1.22rem, 2.25vw, 1.48rem);
   font-weight: 700;
-  line-height: 1.22;
+  line-height: 1.25;
   color: #FFFFFF;
-  margin: 0 0 0.4rem 0;
+  margin: 0;
+  text-wrap: balance;
 }
 
 .consult-navy-subtext {

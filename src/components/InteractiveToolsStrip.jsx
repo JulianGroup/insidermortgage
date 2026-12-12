@@ -22,8 +22,7 @@ const InteractiveToolsStrip = () => {
               right in your browser
             </h2>
             <p className="tools-strip-sub">
-              Model debt consolidation, HELOC vs. Fixed 2nd payments, or a 10-year rental property
-              cash flow forecast privately.
+              Carefully crafted modeling calculators, tools, and resources.
             </p>
             <Link href="/geek-out" className="tools-strip-all-link">
               See all calculators <span className="tools-strip-arrow" aria-hidden="true">&rarr;</span>

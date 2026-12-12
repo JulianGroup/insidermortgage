@@ -883,11 +883,14 @@ export default function Retirees() {
               3. Reverse Mortgages — An Often-Overlooked Retirement Planning Tool
             </h3>
             <p style={{ fontSize: '0.98rem', lineHeight: 1.68, color: '#334155', margin: '0 0 1rem' }}>
-              A reverse mortgage may help manage debt, preserve liquid assets and improve cash flow. It generally does
-              not require monthly principal and interest payments on the reverse loan itself. Unpaid interest and
-              applicable charges accumulate, increasing the loan balance and reducing remaining equity. Homeowners
-              retain ownership and remain responsible for property taxes, insurance, maintenance and occupancy
-              requirements.
+              Reverse Mortgages are never our default pitch, but for the right borrower situation they can be a powerful
+              loan option and financial planning tool. Reverse mortgages may help manage debt, preserve liquid assets,
+              improve cash flow, and even be a valuable tax planning tool. These special mortgages generally do not
+              require monthly principal and interest payments. Unpaid interest and applicable charges accumulate,
+              increasing the loan balance and reducing remaining equity. Homeowners retain ownership and remain
+              responsible for property taxes, insurance, maintenance and occupancy requirements. Homeowners can sell
+              their home whenever they want and all net proceeds from the sale go to the borrower. If the borrower/owner
+              dies, the estate inherits the property.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', fontSize: '0.96rem', lineHeight: 1.65, color: '#334155' }}>
@@ -899,8 +902,7 @@ export default function Retirees() {
                   Modern reverse programs—including 55+ second-position reverse HELOCs that leave a low-rate first
                   mortgage intact, 55+ “proprietary reverse mortgages”, traditional 62+ Proprietary and HECM reverse
                   mortgages, and HECM-for-Purchase options—ALL are heavily regulated, non-recourse, and very different
-                  from outdated stereotypes. They are never our default pitch, but for the right borrower situation a
-                  reverse mortgage is a powerful loan option and financial planning tool.
+                  from outdated stereotypes. It is important to understand the Pros and Cons of reverse mortgages.
                 </p>
               </div>
               <div>

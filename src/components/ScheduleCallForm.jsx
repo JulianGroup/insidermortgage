@@ -58,7 +58,12 @@ const EMPTY_ERRORS = { name: '', email: '', phone: '', category: '' };
  * dsider@insidermtg.com via submitConsultationLead(). The page the visitor
  * was on is detected automatically from the URL.
  */
-const ScheduleCallForm = ({ source = 'Schedule a Call Form', title = 'Request a Consultation with David and Rakesh' }) => {
+const ScheduleCallForm = ({
+  source = 'Schedule a Call Form',
+  title = 'Request a Consultation with David and Rakesh',
+  scheduleHeading = 'When is a good time to connect?',
+  scheduleSubtext = 'Let us know what works best for you.'
+}) => {
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState(EMPTY_ERRORS);
   const [showContactSection, setShowContactSection] = useState(false);
@@ -174,8 +179,8 @@ const ScheduleCallForm = ({ source = 'Schedule a Call Form', title = 'Request a 
 
       <form onSubmit={handleSubmit} className="consult-mockup-form" noValidate>
         {/* STEP 1: PREFERRED DAY & TIME */}
-        <h4 className="consult-schedule-heading">When is a good time to connect?</h4>
-        <p className="consult-schedule-subtext">Let us know what works best for you.</p>
+        <h4 className="consult-schedule-heading">{scheduleHeading}</h4>
+        <p className="consult-schedule-subtext">{scheduleSubtext}</p>
 
         <div className="consult-radio-section">
           <span className="consult-radio-group-title">Preferred day</span>

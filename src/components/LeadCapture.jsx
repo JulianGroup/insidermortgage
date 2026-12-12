@@ -9,15 +9,20 @@ const LeadCapture = () => {
     <section className="lead-capture-section" id="contact">
       <div className="container lead-capture-container">
         <div className="lead-content">
-          <h2>Ready to Take the Next Step?</h2>
+          <h2>Let&apos;s Create Your Roadmap</h2>
           <p>
-            Whether you&apos;re just starting to explore your options or you&apos;re ready to get pre-approved,
-            our team is here to provide expert guidance tailored to your scenario.
+            Every financial journey is different. Let&apos;s start with a conversation about where you are today, where
+            you want to go, and how the right mortgage strategy can help you get there.
           </p>
           <TrustChips placement="lead-capture" layout="row" />
         </div>
 
-        <ScheduleCallForm source="LeadCapture" title="Request a Consultation with David and Rakesh" />
+        <ScheduleCallForm
+          source="LeadCapture"
+          title="Let's Connect"
+          scheduleHeading="Schedule a Conversation with David or Rakesh"
+          scheduleSubtext="Let us know when it's convenient for you."
+        />
       </div>
     </section>
   );

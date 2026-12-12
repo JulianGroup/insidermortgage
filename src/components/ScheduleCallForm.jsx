@@ -25,19 +25,18 @@ function isValidUsPhone(phone) {
 }
 
 const PREFERRED_DAY_OPTIONS = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday'
+  { short: 'Mon', full: 'Monday' },
+  { short: 'Tue', full: 'Tuesday' },
+  { short: 'Wed', full: 'Wednesday' },
+  { short: 'Thu', full: 'Thursday' },
+  { short: 'Fri', full: 'Friday' },
+  { short: 'Sat', full: 'Saturday' }
 ];
 
 const TIME_OPTIONS = [
-  'Morning (9 AM–12 PM)',
-  'Afternoon (12 PM–4 PM)',
-  'Late afternoon (4 PM–6 PM)',
-  "I'm flexible"
+  '9 AM–12 PM',
+  '12 PM–4 PM',
+  '4 PM–6 PM'
 ];
 
 const EMPTY_FORM = {
@@ -46,7 +45,7 @@ const EMPTY_FORM = {
   phone: '',
   category: '',
   preferredDays: [],
-  preferredTime: "I'm flexible",
+  preferredTimes: [],
   smsConsent: false
 };
 
@@ -62,25 +61,60 @@ const ScheduleCallForm = ({
   source = 'Schedule a Call Form',
   title = 'Request a Consultation with David and Rakesh',
   scheduleHeading = 'When is a good time to connect?',
-  scheduleSubtext = 'Let us know what works best for you.'
+  scheduleSubtext = 'Let us know what works best for you.',
+  theme = 'light'
 }) => {
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState(EMPTY_ERRORS);
   const [showContactSection, setShowContactSection] = useState(false);
   const [status, setStatus] = useState(null); // 'submitting', 'success', 'error'
 
+  const isNavy = theme === 'navy';
+  const isAnyDay = formData.preferredDays.length === 0;
+  const isAnyTime = formData.preferredTimes.length === 0;
+
   const nameRef = useRef(null);
   const emailRef = useRef(null);
   const phoneRef = useRef(null);
   const categoryRef = useRef(null);
 
-  const handleDayToggle = (day) => {
+  const handleSelectAnyDay = () => {
+    setFormData((prev) => ({ ...prev, preferredDays: [] }));
+  };
+
+  const handleDayToggle = (fullDay) => {
     setFormData((prev) => {
-      const exists = prev.preferredDays.includes(day);
+      const exists = prev.preferredDays.includes(fullDay);
       const nextDays = exists
-        ? prev.preferredDays.filter((d) => d !== day)
-        : [...prev.preferredDays, day];
+        ? prev.preferredDays.filter((d) => d !== fullDay)
+        : [...prev.preferredDays, fullDay];
+      nextDays.sort(
+        (a, b) =>
+          PREFERRED_DAY_OPTIONS.findIndex((d) => d.full === a) -
+          PREFERRED_DAY_OPTIONS.findIndex((d) => d.full === b)
+      );
+      if (nextDays.length === PREFERRED_DAY_OPTIONS.length) {
+        return { ...prev, preferredDays: [] };
+      }
       return { ...prev, preferredDays: nextDays };
+    });
+  };
+
+  const handleSelectAnyTime = () => {
+    setFormData((prev) => ({ ...prev, preferredTimes: [] }));
+  };
+
+  const handleTimeToggle = (time) => {
+    setFormData((prev) => {
+      const exists = prev.preferredTimes.includes(time);
+      const nextTimes = exists
+        ? prev.preferredTimes.filter((t) => t !== time)
+        : [...prev.preferredTimes, time];
+      nextTimes.sort((a, b) => TIME_OPTIONS.indexOf(a) - TIME_OPTIONS.indexOf(b));
+      if (nextTimes.length === TIME_OPTIONS.length) {
+        return { ...prev, preferredTimes: [] };
+      }
+      return { ...prev, preferredTimes: nextTimes };
     });
   };
 
@@ -161,7 +195,13 @@ const ScheduleCallForm = ({
     setStatus('submitting');
 
     try {
-      await submitConsultationLead(formData, source);
+      const payload = {
+        ...formData,
+        preferredDays: formData.preferredDays.length > 0 ? formData.preferredDays : ['Any Day'],
+        preferredTime:
+          formData.preferredTimes.length > 0 ? formData.preferredTimes.join(', ') : "I'm flexible"
+      };
+      await submitConsultationLead(payload, source);
 
       setStatus('success');
       setFormData(EMPTY_FORM);
@@ -174,54 +214,103 @@ const ScheduleCallForm = ({
   };
 
   return (
-    <div className="consult-mockup-card">
-      <h3 className="consult-card-title">{title}</h3>
+    <div className={`consult-mockup-card ${isNavy ? 'consult-mockup-card--navy' : ''}`}>
+      {isNavy ? (
+        <div className="consult-navy-header">
+          <div className="consult-navy-kicker">
+            <span className="consult-navy-rule" aria-hidden="true" />
+            <span>{title}</span>
+            <span className="consult-navy-rule" aria-hidden="true" />
+          </div>
+          <h3 className="consult-navy-heading">{scheduleHeading}</h3>
+          <p className="consult-navy-subtext">{scheduleSubtext}</p>
+        </div>
+      ) : (
+        <>
+          <h3 className="consult-card-title">{title}</h3>
+          <h4 className="consult-schedule-heading">{scheduleHeading}</h4>
+          <p className="consult-schedule-subtext">{scheduleSubtext}</p>
+        </>
+      )}
 
       <form onSubmit={handleSubmit} className="consult-mockup-form" noValidate>
-        {/* STEP 1: PREFERRED DAY & TIME */}
-        <h4 className="consult-schedule-heading">{scheduleHeading}</h4>
-        <p className="consult-schedule-subtext">{scheduleSubtext}</p>
-
-        <div className="consult-radio-section">
-          <span className="consult-radio-group-title">Preferred day</span>
-          <div className="consult-options-grid consult-days-grid">
-            {PREFERRED_DAY_OPTIONS.map((day) => (
-              <label key={day} className="consult-radio-option">
-                <input
-                  type="checkbox"
-                  name="preferredDays"
-                  value={day}
-                  checked={formData.preferredDays.includes(day)}
-                  onChange={() => handleDayToggle(day)}
-                  className="consult-multi-radio-input"
-                />
-                <span>{day}</span>
-              </label>
-            ))}
+        {/* STEP 1: PREFERRED DAY & TIME PILLS */}
+        <div className="consult-pill-group">
+          <div className="consult-pill-group-header">
+            <span className="consult-radio-group-title">Preferred day(s)</span>
+            <span className="consult-pill-hint">Select one or more</span>
+          </div>
+          <div className="consult-pills-wrap" role="group" aria-label="Preferred days">
+            <button
+              type="button"
+              onClick={handleSelectAnyDay}
+              aria-pressed={isAnyDay}
+              className={`consult-choice-pill ${isAnyDay ? 'is-selected' : ''}`}
+            >
+              {isAnyDay ? '✓ ' : ''}Any Day
+            </button>
+            {PREFERRED_DAY_OPTIONS.map((day) => {
+              const selected = !isAnyDay && formData.preferredDays.includes(day.full);
+              return (
+                <button
+                  key={day.full}
+                  type="button"
+                  onClick={() => handleDayToggle(day.full)}
+                  aria-pressed={selected}
+                  aria-label={day.full}
+                  className={`consult-choice-pill ${selected ? 'is-selected' : ''}`}
+                >
+                  {selected ? '✓ ' : ''}
+                  {day.short}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="consult-radio-section">
-          <span className="consult-radio-group-title">Preferred time (Pacific Time)</span>
-          <div className="consult-options-grid consult-times-grid">
-            {TIME_OPTIONS.map((time) => (
-              <label key={time} className="consult-radio-option">
-                <input
-                  type="radio"
-                  name="preferredTime"
-                  value={time}
-                  checked={formData.preferredTime === time}
-                  onChange={handleChange}
-                />
-                <span>{time}</span>
-              </label>
-            ))}
+        <div className="consult-pill-divider" aria-hidden="true" />
+
+        <div className="consult-pill-group">
+          <div className="consult-pill-group-header">
+            <span className="consult-radio-group-title">Preferred time (Pacific Time)</span>
+            <span className="consult-pill-hint">Select one or more</span>
+          </div>
+          <div className="consult-pills-wrap" role="group" aria-label="Preferred times">
+            <button
+              type="button"
+              onClick={handleSelectAnyTime}
+              aria-pressed={isAnyTime}
+              className={`consult-choice-pill ${isAnyTime ? 'is-selected' : ''}`}
+            >
+              {isAnyTime ? '✓ ' : ''}I&apos;m flexible
+            </button>
+            {TIME_OPTIONS.map((time) => {
+              const selected = !isAnyTime && formData.preferredTimes.includes(time);
+              return (
+                <button
+                  key={time}
+                  type="button"
+                  onClick={() => handleTimeToggle(time)}
+                  aria-pressed={selected}
+                  className={`consult-choice-pill ${selected ? 'is-selected' : ''}`}
+                >
+                  {selected ? '✓ ' : ''}
+                  {time}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <button type="button" className="consult-dark-pill-btn" onClick={handleOpenContactDetails}>
-          Schedule Time
-        </button>
+        <div className={isNavy ? 'consult-cta-wrap' : ''}>
+          <button
+            type="button"
+            className={isNavy ? 'consult-gold-pill-btn' : 'consult-dark-pill-btn'}
+            onClick={handleOpenContactDetails}
+          >
+            Schedule Time
+          </button>
+        </div>
 
         {/* STEP 2: CONTACT DETAILS (OPENS WHEN SCHEDULE TIME IS PRESSED) */}
         {showContactSection && (
@@ -325,7 +414,7 @@ const ScheduleCallForm = ({
 
             <button
               type="submit"
-              className="consult-dark-pill-btn consult-final-submit"
+              className={`${isNavy ? 'consult-gold-pill-btn' : 'consult-dark-pill-btn'} consult-final-submit`}
               disabled={status === 'submitting'}
             >
               {status === 'submitting' ? 'Sending...' : 'Request a Call'}

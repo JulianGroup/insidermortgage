@@ -22,6 +22,7 @@ const LeadCapture = () => {
           title="Let's Connect"
           scheduleHeading="Schedule a Conversation with David or Rakesh"
           scheduleSubtext="Let us know when it's convenient for you."
+          theme="navy"
         />
       </div>
     </section>

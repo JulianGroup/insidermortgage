@@ -156,13 +156,221 @@
   font-size: 1.05rem;
   font-weight: 700;
   color: #111827;
-  margin: 0;
+  margin: 0.45rem 0 0 0;
 }
 
 .consult-schedule-subtext {
   font-size: 0.88rem;
   color: #6B7280;
-  margin: -0.65rem 0 0 0;
+  margin: 0.25rem 0 1.15rem 0;
+}
+
+/* Navy Theme Variant (Home Page) */
+.consult-mockup-card--navy {
+  max-width: 680px;
+  background: linear-gradient(160deg, #101c42 0%, #0b1433 100%);
+  border: 1px solid #223266;
+  box-shadow: 0 18px 36px -14px rgba(6, 10, 45, 0.5);
+  color: #FFFFFF;
+}
+
+.consult-navy-header {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.consult-navy-kicker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e5d3a1;
+  margin-bottom: 0.45rem;
+}
+
+.consult-navy-rule {
+  display: inline-block;
+  width: 34px;
+  height: 1px;
+  background-color: rgba(239, 181, 30, 0.65);
+}
+
+.consult-navy-heading {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.3rem, 2.6vw, 1.65rem);
+  font-weight: 700;
+  line-height: 1.22;
+  color: #FFFFFF;
+  margin: 0 0 0.4rem 0;
+}
+
+.consult-navy-subtext {
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.82);
+  margin: 0;
+}
+
+/* Pill Selector Groups */
+.consult-pill-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.consult-pill-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.consult-pill-hint {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #6B7280;
+}
+
+.consult-pills-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.consult-choice-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.52rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  background-color: #F8FAFC;
+  color: #1E293B;
+  border: 1px solid #CBD5E1;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.consult-choice-pill:hover {
+  border-color: #0C1764;
+  background-color: #EEF5FF;
+}
+
+.consult-choice-pill:active {
+  transform: scale(0.97);
+}
+
+.consult-choice-pill.is-selected {
+  background-color: #0C1764;
+  color: #FFFFFF;
+  border-color: #0C1764;
+}
+
+.consult-choice-pill:focus-visible {
+  outline: 2px solid #EFB51E;
+  outline-offset: 2px;
+}
+
+.consult-pill-divider {
+  height: 1px;
+  background-color: #E5E7EB;
+  margin: 0.65rem 0;
+}
+
+/* Navy Theme Pill & Drawer Overrides */
+.consult-mockup-card--navy .consult-radio-group-title {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.consult-mockup-card--navy .consult-pill-hint {
+  color: #e5d3a1;
+}
+
+.consult-mockup-card--navy .consult-choice-pill {
+  background-color: rgba(255, 255, 255, 0.09);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.consult-mockup-card--navy .consult-choice-pill:hover {
+  background-color: rgba(255, 255, 255, 0.17);
+  border-color: rgba(239, 181, 30, 0.7);
+}
+
+.consult-mockup-card--navy .consult-choice-pill.is-selected {
+  background-color: #EFB51E;
+  color: #060a2d;
+  border-color: #EFB51E;
+}
+
+.consult-mockup-card--navy .consult-pill-divider {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.consult-cta-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.65rem;
+}
+
+.consult-gold-pill-btn {
+  padding: 0.85rem 2.5rem;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(180deg, #f3c84b 0%, #dca428 100%);
+  color: #060a2d;
+  font-size: 0.96rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.16s ease, transform 0.14s ease;
+}
+
+.consult-gold-pill-btn:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.consult-mockup-card--navy .consult-schedule-drawer {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+
+.consult-mockup-card--navy .consult-card-subtitle,
+.consult-mockup-card--navy .consult-label,
+.consult-mockup-card--navy .consult-sms-label {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.consult-mockup-card--navy .consult-helper-text,
+.consult-mockup-card--navy .consult-sms-disclaimer {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.consult-mockup-card--navy .consult-error-text {
+  color: #FCA5A5;
+}
+
+.consult-mockup-card--navy .consult-sms-label input[type="checkbox"] {
+  accent-color: #EFB51E;
+}
+
+.consult-mockup-card--navy .consult-final-submit {
+  width: 100%;
+}
+
+.consult-mockup-card--navy .status-success {
+  background-color: rgba(16, 185, 129, 0.18);
+  color: #6EE7B7;
+}
+
+.consult-mockup-card--navy .status-error {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #FCA5A5;
 }
 
 .consult-radio-section {
@@ -199,15 +407,13 @@
     padding: 1.35rem 1.25rem;
   }
 
-  /* Keep days in 2 columns on mobile (short labels fit easily), stack longer time labels cleanly */
-  .consult-days-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem 0.75rem;
+  .consult-gold-pill-btn {
+    width: 100%;
   }
 
-  .consult-times-grid {
-    grid-template-columns: 1fr;
-    gap: 0.45rem;
+  .consult-choice-pill {
+    padding: 0.5rem 0.82rem;
+    font-size: 0.82rem;
   }
 }
 

@@ -1,0 +1,93 @@
+name: Daily Google Reviews Sync & Deploy
+
+on:
+  schedule:
+    # Runs every day at 09:00 UTC (2:00 AM Pacific Time)
+    - cron: '0 9 * * *'
+  push:
+    branches: [master]
+    paths:
+      - 'public/google-reviews/data/curation.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dreamhost-build
+  cancel-in-progress: false
+
+jobs:
+  sync-reviews:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Fetch Google Reviews & Apply Pinning/Curation
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          GBP_ACCOUNT_ID: ${{ secrets.GBP_ACCOUNT_ID }}
+          GBP_LOCATION_ID: ${{ secrets.GBP_LOCATION_ID }}
+          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
+          GOOGLE_PLACE_ID: ${{ secrets.GOOGLE_PLACE_ID }}
+        run: node scripts/sync-reviews.mjs
+
+      - name: Check for Review Changes
+        id: check_diff
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/google-reviews/data/reviews.json
+          if git diff --staged --quiet; then
+            echo "Google Reviews already up to date — skipping rebuild."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore(reviews): automated daily Google Reviews sync [skip ci]"
+            git push origin master
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.check_diff.outputs.changed == 'true'
+        run: npm ci
+
+      - name: Build Static Site
+        if: steps.check_diff.outputs.changed == 'true'
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+      - name: Check the export is built for the domain root
+        if: steps.check_diff.outputs.changed == 'true'
+        run: |
+          test -f out/index.html
+          if grep -q '/insidermortgage/' out/index.html; then
+            echo "::error::out/index.html still uses the /insidermortgage basePath; remove basePath from next.config.mjs"
+            exit 1
+          fi
+
+      - name: Publish to the dreamhost-build branch
+        if: steps.check_diff.outputs.changed == 'true'
+        working-directory: out
+        run: |
+          if [ -f .htaccess ]; then mv .htaccess htaccess.from-build; fi
+          MASTER_SHA=$(git -C .. rev-parse --short=8 HEAD)
+          git init -q -b dreamhost-build
+          git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Build of master ${MASTER_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:dreamhost-build

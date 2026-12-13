@@ -38,7 +38,7 @@ const TrustChips = ({
 }) => {
   const [reviewStats, setReviewStats] = useState({
     rating: '5.0',
-    count: 61
+    count: 62
   });
 
   useEffect(() => {

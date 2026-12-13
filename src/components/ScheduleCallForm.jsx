@@ -59,10 +59,10 @@ const EMPTY_ERRORS = { name: '', email: '', phone: '', category: '' };
  */
 const ScheduleCallForm = ({
   source = 'Schedule a Call Form',
-  title = 'Request a Consultation with David and Rakesh',
-  scheduleHeading = 'When is a good time to connect?',
-  scheduleSubtext = 'Let us know what works best for you.',
-  theme = 'light'
+  title = "Let's Connect",
+  scheduleHeading = "Schedule a Conversation with David\u00A0or\u00A0Rakesh",
+  scheduleSubtext = '',
+  theme = 'navy'
 }) => {
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState(EMPTY_ERRORS);
@@ -308,7 +308,7 @@ const ScheduleCallForm = ({
             className={isNavy ? 'consult-gold-pill-btn' : 'consult-dark-pill-btn'}
             onClick={handleOpenContactDetails}
           >
-            Schedule Time
+            Schedule Call
           </button>
         </div>
 

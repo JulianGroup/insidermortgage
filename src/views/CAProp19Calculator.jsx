@@ -1624,7 +1624,7 @@ export default function CAProp19Calculator() {
           </div>
 
           <div style={{ maxWidth: '640px', margin: '0 auto' }}>
-            <ScheduleCallForm source="CA Prop 19 Calculator" title="Schedule Your Prop 19 Consultation" />
+            <ScheduleCallForm source="CA Prop 19 Calculator" />
           </div>
         </section>
 

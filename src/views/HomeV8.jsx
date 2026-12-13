@@ -763,7 +763,7 @@ const HomeV8 = () => {
                   className="v8-dark-pill-btn"
                   onClick={handleOpenSchedule}
                 >
-                  Schedule Time
+                  Schedule Call
                 </button>
 
                 {showScheduleSection && (

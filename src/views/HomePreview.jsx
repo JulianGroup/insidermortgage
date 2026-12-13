@@ -276,10 +276,7 @@ export default function HomePreview() {
 
           <TrustChips placement="lead-capture" layout="row" />
 
-          <ScheduleCallForm
-            source="HomePreview"
-            title="Request a Consultation with David and Rakesh"
-          />
+          <ScheduleCallForm source="HomePreview" />
         </div>
       </section>
     </main>

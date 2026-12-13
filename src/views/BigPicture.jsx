@@ -410,7 +410,7 @@ export default function BigPicture() {
           </div>
 
           <div style={{ maxWidth: '640px', margin: '0 auto' }}>
-            <ScheduleCallForm source="Big Picture" title="Schedule a Call with Team Insider" />
+            <ScheduleCallForm source="Big Picture" />
           </div>
 
           <p

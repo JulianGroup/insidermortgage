@@ -878,7 +878,14 @@ const SpecialtyPage = ({ data }) => {
                     : {})
                 }}
               >
-                {data.formTitle || 'Speak with David & Rakesh'}
+                {String(data.formTitle || 'Speak with David & Rakesh')
+                  .split('\n')
+                  .map((line, idx, arr) => (
+                    <React.Fragment key={idx}>
+                      {line}
+                      {idx < arr.length - 1 && <br />}
+                    </React.Fragment>
+                  ))}
               </h2>
               {Array.isArray(data.formSubtitle) ? (
                 data.formSubtitle.map((paragraph, idx) => (

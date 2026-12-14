@@ -1039,13 +1039,13 @@ export default function Retirees() {
             </div>
 
             <h2 style={{ color: 'var(--primary)', marginBottom: '0.85rem' }}>
-              Collaborate with Team Insider to Map Out Your Retirement Housing Options
+              Map Out Your Retirement Housing Options
             </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.65, maxWidth: '660px', margin: '0 auto 0.85rem' }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.65, maxWidth: '660px', margin: '0 auto 0.85rem', textAlign: 'justify' }}>
               You’ll never be handed off to a junior loan officer or call center. Schedule a one-on-one conversation
               with David Sider or Rakesh Jain and tell us what you hope to accomplish.
             </p>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.65, maxWidth: '660px', margin: '0 auto' }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.65, maxWidth: '660px', margin: '0 auto', textAlign: 'justify' }}>
               Together, we’ll put the pieces of the puzzle together, explore your options, and review the numbers side
               by side so you can establish a thoughtful plan in collaboration with your family, CPA and/or financial
               advisors.

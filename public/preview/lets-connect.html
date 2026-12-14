@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Preview: Let's Connect — "What Brings You Here?" | Insider Mortgage</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: #F1F5F9;
+      color: #0F172A;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .toolbar {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .toolbar h1 {
+      margin: 0;
+      font-size: 17px;
+      color: #060A2D;
+    }
+    .toolbar p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #475569;
+    }
+    .mode-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background: #F1F5F9;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #CBD5E1;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .mode-btn.is-active {
+      background: #060A2D;
+      color: #FFFFFF;
+    }
+
+    .stage-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 28px;
+    }
+    .col-desktop {
+      flex: 1 1 520px;
+      max-width: 640px;
+      min-width: 0;
+    }
+    .col-mobile {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .col-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #475569;
+      margin-bottom: 10px;
+      width: 100%;
+    }
+    .selection-badge {
+      text-transform: none;
+      letter-spacing: 0;
+      font-weight: 600;
+      color: #060A2D;
+      font-size: 12px;
+    }
+
+    .phone-shell {
+      width: 360px;
+      max-width: 100%;
+      border-radius: 30px;
+      border: 6px solid #1E293B;
+      background: #F8FAFC;
+      padding: 12px 10px;
+      box-shadow: 0 18px 34px rgba(15, 23, 42, 0.18);
+    }
+
+    /* Exact Navy Let's Connect Card Styling */
+    .navy-card {
+      background: linear-gradient(160deg, #101c42 0%, #0b1433 100%);
+      border: 1px solid #223266;
+      border-radius: 22px;
+      box-shadow: 0 18px 36px -14px rgba(6, 10, 45, 0.5);
+      color: #FFFFFF;
+      padding: 26px 28px;
+    }
+    .navy-card.is-mobile {
+      border-radius: 18px;
+      padding: 18px 15px;
+    }
+
+    .navy-header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .navy-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #e5d3a1;
+      margin-bottom: 6px;
+    }
+    .navy-rule {
+      display: inline-block;
+      width: 28px;
+      height: 1px;
+      background: rgba(239, 181, 30, 0.65);
+    }
+    .navy-heading {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #FFFFFF;
+      margin: 0;
+    }
+    .navy-card.is-mobile .navy-heading {
+      font-size: 16.5px;
+    }
+
+    .section-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.14);
+      margin: 14px 0;
+    }
+
+    .field-group {
+      margin-bottom: 12px;
+    }
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      margin-bottom: 5px;
+    }
+    .field-hint {
+      font-size: 12px;
+      font-weight: 500;
+      color: #e5d3a1;
+      margin-left: 5px;
+    }
+    .col-micro {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: rgba(229, 211, 161, 0.88);
+      margin-bottom: 6px;
+    }
+
+    .pill-input,
+    .pill-select {
+      width: 100%;
+      padding: 10px 15px;
+      border-radius: 999px;
+      border: 1px solid #D1D5DB;
+      background: #FFFFFF;
+      color: #111827;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    .pill-textarea {
+      width: 100%;
+      padding: 10px 15px;
+      border-radius: 16px;
+      border: 1px solid #D1D5DB;
+      background: #FFFFFF;
+      color: #111827;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      resize: vertical;
+    }
+    .navy-card.is-mobile .pill-input,
+    .navy-card.is-mobile .pill-select,
+    .navy-card.is-mobile .pill-textarea {
+      padding: 8px 13px;
+      font-size: 13px;
+    }
+
+    .two-col-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .navy-card.is-mobile .two-col-inputs {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    .pills-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .choice-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+      font-family: inherit;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.09);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      transition: all 0.14s ease;
+    }
+    .choice-pill:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(239, 181, 30, 0.72);
+    }
+    .choice-pill.is-selected {
+      background: #EFB51E;
+      color: #060a2d;
+      border-color: #EFB51E;
+    }
+    .navy-card.is-mobile .choice-pill {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    /* Layout A: 2-Column Checkbox Tiles */
+    .two-col-tiles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 14px;
+    }
+    .navy-card.is-mobile .two-col-tiles {
+      gap: 7px 8px;
+    }
+    .tile-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .tile-opt {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.14s ease;
+    }
+    .navy-card.is-mobile .tile-opt {
+      padding: 7px 8px;
+      font-size: 11.8px;
+      gap: 6px;
+    }
+    .tile-opt:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(239, 181, 30, 0.65);
+    }
+    .tile-opt.is-selected {
+      background: rgba(239, 181, 30, 0.18);
+      border-color: #EFB51E;
+    }
+    .tile-box {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .tile-opt.is-selected .tile-box {
+      background: #EFB51E;
+      border-color: #EFB51E;
+      color: #060a2d;
+    }
+    .other-row {
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sms-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.92);
+      margin: 12px 0 14px;
+    }
+    .gold-btn {
+      width: 100%;
+      padding: 12px 20px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(180deg, #f3c84b 0%, #dca428 100%);
+      color: #060a2d;
+      font-size: 14.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    @media (max-width: 760px) {
+      .col-desktop { display: none; }
+      .phone-shell { width: 100%; border: none; padding: 0; background: transparent; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="toolbar">
+      <div>
+        <h1>Preview: Let&rsquo;s Connect &mdash; &ldquo;What Brings You Here?&rdquo;</h1>
+        <p>Tap any options (including <strong>Other</strong>) to test multi-select behavior. Unlisted preview page (noindex).</p>
+      </div>
+      <div class="mode-group" role="group" aria-label="Layout comparison">
+        <button type="button" class="mode-btn is-active" data-mode="pills">Layout B: Matching Pills (Recommended)</button>
+        <button type="button" class="mode-btn" data-mode="two-col">Layout A: 2-Column Grid</button>
+        <button type="button" class="mode-btn" data-mode="dropdown">Current Dropdown</button>
+      </div>
+    </div>
+
+    <div class="stage-grid">
+      <div class="col-desktop">
+        <div class="col-heading">
+          <span>Desktop View</span>
+          <span id="readout-desktop" class="selection-badge"></span>
+        </div>
+        <div id="mount-desktop"></div>
+      </div>
+
+      <div class="col-mobile">
+        <div class="col-heading">
+          <span>Mobile View</span>
+          <span id="readout-mobile" class="selection-badge"></span>
+        </div>
+        <div class="phone-shell">
+          <div id="mount-mobile"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GOALS = ['Purchase a Home', 'Lower Rate Refi', 'Cash-Out Refi', 'HELOC / Fixed 2nd'];
+    const PROFILES = ['First-Time Buyer', 'Self-Employed', 'Investor', 'Retiree'];
+
+    let state = {
+      mode: 'pills',
+      selected: ['Purchase a Home', 'Self-Employed'],
+      otherOn: false,
+      otherText: ''
+    };
+
+    function renderSelector() {
+      if (state.mode === 'dropdown') {
+        return `
+          <div class="field-group" style="margin-bottom:0;">
+            <label class="field-label">I am best described as a...</label>
+            <select class="pill-select">
+              <option>Select a profile...</option>
+              <option>Self-Employed Borrower</option>
+              <option>Retiree</option>
+              <option>Real Estate Investor (Rental Property)</option>
+              <option>First-Time Home Buyer</option>
+              <option>Other / Standard Refinance</option>
+            </select>
+          </div>
+        `;
+      }
+
+      if (state.mode === 'two-col') {
+        const mk = (list) => list.map((opt) => {
+          const sel = state.selected.includes(opt);
+          return `<button type="button" class="tile-opt ${sel ? 'is-selected' : ''}" data-opt="${opt}"><span class="tile-box">${sel ? '✓' : ''}</span><span>${opt}</span></button>`;
+        }).join('');
+        return `
+          <div>
+            <div class="field-label" style="margin-bottom:8px;">
+              What brings you here? <span class="field-hint">&middot; Select one or more</span>
+            </div>
+            <div class="two-col-tiles">
+              <div class="tile-stack"><div class="col-micro">Loan Goal</div>${mk(GOALS)}</div>
+              <div class="tile-stack"><div class="col-micro">About You</div>${mk(PROFILES)}</div>
+            </div>
+            <div class="other-row">
+              <button type="button" class="tile-opt ${state.otherOn ? 'is-selected' : ''}" data-other="1" style="width:auto;flex-shrink:0;">
+                <span class="tile-box">${state.otherOn ? '✓' : ''}</span><span>Other</span>
+              </button>
+              ${state.otherOn
+                ? `<input type="text" class="pill-input other-inp" placeholder="Tell us briefly..." value="${state.otherText.replace(/"/g, '&quot;')}" style="padding:7px 12px;font-size:12.5px;" />`
+                : `<span style="font-size:11.5px;color:rgba(255,255,255,0.58);">Tap &ldquo;Other&rdquo; to specify</span>`}
+            </div>
+          </div>
+        `;
+      }
+
+      const mkPill = (list) => list.map((opt) => {
+        const sel = state.selected.includes(opt);
+        return `<button type="button" class="choice-pill ${sel ? 'is-selected' : ''}" data-opt="${opt}">${sel ? '✓ ' : ''}${opt}</button>`;
+      }).join('');
+
+      return `
+        <div>
+          <div class="field-label" style="margin-bottom:8px;">
+            What brings you here? <span class="field-hint">&middot; Select one or more</span>
+          </div>
+          <div style="margin-bottom:10px;">
+            <div class="col-micro">Loan Goal</div>
+            <div class="pills-wrap">${mkPill(GOALS)}</div>
+          </div>
+          <div>
+            <div class="col-micro">About You</div>
+            <div class="pills-wrap">
+              ${mkPill(PROFILES)}
+              <button type="button" class="choice-pill ${state.otherOn ? 'is-selected' : ''}" data-other="1">${state.otherOn ? '✓ ' : ''}Other</button>
+            </div>
+          </div>
+          ${state.otherOn
+            ? `<div style="margin-top:9px;"><input type="text" class="pill-input other-inp" placeholder="Tell us what brings you here..." value="${state.otherText.replace(/"/g, '&quot;')}" /></div>`
+            : ''}
+        </div>
+      `;
+    }
+
+    function renderCard(isMobile) {
+      return `
+        <div class="navy-card ${isMobile ? 'is-mobile' : ''}">
+          <div class="navy-header">
+            <div class="navy-kicker">
+              <span class="navy-rule"></span>
+              <span>Let&rsquo;s Connect</span>
+              <span class="navy-rule"></span>
+            </div>
+            <h2 class="navy-heading">Schedule a Conversation with David or Rakesh</h2>
+          </div>
+
+          <div class="pills-wrap" style="opacity:0.92;">
+            <span class="choice-pill is-selected" style="pointer-events:none;">✓ Any Day</span>
+            <span class="choice-pill" style="pointer-events:none;">ASAP</span>
+            <span class="choice-pill" style="pointer-events:none;">Mon</span>
+            <span class="choice-pill" style="pointer-events:none;">Tue</span>
+            <span class="choice-pill" style="pointer-events:none;">Wed</span>
+            ${isMobile ? '' : '<span class="choice-pill" style="pointer-events:none;">Thu</span><span class="choice-pill" style="pointer-events:none;">Fri</span>'}
+          </div>
+
+          <div class="section-divider"></div>
+
+          <div class="field-group">
+            <label class="field-label">Full Name</label>
+            <input type="text" class="pill-input" value="Alex Morgan" readonly />
+          </div>
+
+          <div class="two-col-inputs">
+            <div class="field-group">
+              <label class="field-label">Email Address</label>
+              <input type="email" class="pill-input" value="alex@example.com" readonly />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Phone Number</label>
+              <input type="tel" class="pill-input" value="(858) 555-0192" readonly />
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+          ${renderSelector()}
+          <div class="section-divider"></div>
+
+          <div class="field-group">
+            <label class="field-label">Who referred you, and anything you&rsquo;d like us to know?</label>
+            <textarea rows="2" class="pill-textarea" placeholder="e.g., Referred by my CPA / looking to buy in the next 3 months..." readonly></textarea>
+          </div>
+
+          <div class="sms-row">
+            <input type="checkbox" checked readonly style="accent-color:#EFB51E;width:16px;height:16px;" />
+            <strong>Yes, you may text me.</strong>
+          </div>
+
+          <button type="button" class="gold-btn">Request a Call</button>
+        </div>
+      `;
+    }
+
+    function bind(el) {
+      el.querySelectorAll('[data-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const o = btn.dataset.opt;
+          state.selected = state.selected.includes(o)
+            ? state.selected.filter((x) => x !== o)
+            : [...state.selected, o];
+          render();
+        });
+      });
+      el.querySelectorAll('[data-other]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.otherOn = !state.otherOn;
+          render();
+        });
+      });
+      el.querySelectorAll('.other-inp').forEach((inp) => {
+        inp.addEventListener('input', (e) => {
+          state.otherText = e.target.value;
+          updateReadouts();
+        });
+      });
+    }
+
+    function updateReadouts() {
+      const list = [...state.selected];
+      if (state.otherOn) list.push(state.otherText.trim() ? `Other: ${state.otherText.trim()}` : 'Other');
+      const txt = list.length ? `${list.length} selected` : 'None selected';
+      document.getElementById('readout-desktop').textContent = txt;
+      document.getElementById('readout-mobile').textContent = txt;
+    }
+
+    function render() {
+      const dm = document.getElementById('mount-desktop');
+      const mm = document.getElementById('mount-mobile');
+      dm.innerHTML = renderCard(false);
+      mm.innerHTML = renderCard(true);
+      bind(dm);
+      bind(mm);
+      updateReadouts();
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.mode === state.mode);
+      });
+    }
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>

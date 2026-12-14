@@ -10,11 +10,11 @@ const HeroV6 = () => {
       href: '#self-employed',
       twoLine: false,
       icon: (
-        <svg viewBox="0 0 36 36" width="30" height="30" fill="none" stroke="#0A2342" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="15" cy="11" r="4.5" />
-          <path d="M7 26c0-4.2 3.6-7.5 8-7.5 2.4 0 4.5.9 6 2.3" />
-          <path d="M18 21h10l-2 7H16z" />
-          <path d="M6 28h24" />
+        <svg viewBox="0 0 36 32" width="30" height="27" fill="none" stroke="#0A2342" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="13.5" cy="9.5" r="5" />
+          <path d="M11 17.5C6.8 18.2 4 21.5 4 26v2h11.5" />
+          <circle cx="24.5" cy="22" r="3.2" />
+          <path d="M24.5 15.2v2.1M24.5 26.7v2.1M17.7 22h2.1M29.2 22h2.1M19.7 17.2l1.5 1.5M27.8 25.3l1.5 1.5M29.3 17.2l-1.5 1.5M21.2 25.3l-1.5 1.5" strokeWidth="2.4" />
         </svg>
       )
     },
@@ -23,10 +23,19 @@ const HeroV6 = () => {
       href: '#investors',
       twoLine: false,
       icon: (
-        <svg viewBox="0 0 36 36" width="30" height="30" fill="none" stroke="#0A2342" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 17L18 6l13 11" />
-          <path d="M9 14.5V29h18V14.5" />
-          <rect x="15" y="20" width="6" height="9" />
+        <svg viewBox="0 0 38 32" width="32" height="27" fill="none" stroke="#0A2342" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18.5 12V4.5h11v12.5" />
+          <rect x="21.5" y="7.5" width="1.6" height="1.6" fill="#0A2342" stroke="none" />
+          <rect x="25.5" y="7.5" width="1.6" height="1.6" fill="#0A2342" stroke="none" />
+          <rect x="21.5" y="11" width="1.6" height="1.6" fill="#0A2342" stroke="none" />
+          <rect x="25.5" y="11" width="1.6" height="1.6" fill="#0A2342" stroke="none" />
+          <path d="M5.5 23V14.5L13.5 9l8 5.5V22" />
+          <rect x="8.5" y="15.5" width="1.8" height="1.8" fill="#0A2342" stroke="none" />
+          <rect x="12.6" y="15.5" width="1.8" height="1.8" fill="#0A2342" stroke="none" />
+          <rect x="16.7" y="15.5" width="1.8" height="1.8" fill="#0A2342" stroke="none" />
+          <rect x="12.3" y="19.5" width="2.4" height="4.5" fill="#0A2342" stroke="none" />
+          <path d="M3 26.5C13 28.5 24 25.5 32.5 17.5" strokeWidth="2.5" />
+          <path d="M27.8 16.8l5.2.3-.5 5.2" strokeWidth="2.4" />
         </svg>
       )
     },
@@ -35,10 +44,11 @@ const HeroV6 = () => {
       href: '#first-time-buyers',
       twoLine: false,
       icon: (
-        <svg viewBox="0 0 36 36" width="30" height="30" fill="none" stroke="#0A2342" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 17L18 6l13 11" />
-          <path d="M9 14.5V29h18V14.5" />
-          <rect x="15" y="20" width="6" height="9" />
+        <svg viewBox="0 0 38 32" width="32" height="27" fill="none" stroke="#0A2342" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3.5 15.5L15 6.5l9.5 7.5" />
+          <path d="M6.5 13V6.5h4.2v3.6" />
+          <path d="M6.5 17.5V27h5.8v-6.5h5.4V27h5.8v-6.5" />
+          <path d="M31 11.5v9M26.5 16h9" strokeWidth="2.6" />
         </svg>
       )
     },
@@ -47,37 +57,26 @@ const HeroV6 = () => {
       href: '#retirees',
       twoLine: false,
       icon: (
-        <svg viewBox="0 0 36 36" width="30" height="30" fill="none" stroke="#0A2342" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M18 28V13" />
-          <path d="M18 13c-3-4-8-4-10-1 3 0 6 1 10 1z" />
-          <path d="M18 13c3-4 8-4 10-1-3 0-6 1-10 1z" />
-          <path d="M18 13c-5-1-9 2-10 5 3-1 6-2 10-5z" />
-          <path d="M18 13c5-1 9 2 10 5-3-1-6-2-10-5z" />
-          <path d="M11 29c2.2-1.8 4.6-2.5 7-2.5s4.8.7 7 2.5" />
+        <svg viewBox="0 0 38 32" width="32" height="27" fill="none" stroke="#0A2342" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12.5 20.5a6.5 6.5 0 0 1 13 0" />
+          <path d="M19 5.5v4M11.8 7.8l2 3.4M26.2 7.8l-2 3.4M6.8 13.2l3.3 2.1M31.2 13.2l-3.3 2.1" />
+          <path d="M3.5 25c5.5-3 11.5-2.5 16.5 1.5" strokeWidth="2.5" />
+          <path d="M16.5 28c4.8-4.5 11.5-5.5 18-3" strokeWidth="2.5" />
         </svg>
       )
     },
     {
-      label: (
-        <>
-          Borrowers with
-          <br />
-          Complicated Scenarios
-        </>
-      ),
-      key: 'Borrowers with Complicated Scenarios',
-      href: '#complicated-scenarios',
-      twoLine: true,
+      label: 'Accessing Equity',
+      key: 'Accessing Equity',
+      href: '/refinance',
+      twoLine: false,
       icon: (
-        <svg viewBox="0 0 40 36" width="34" height="32" fill="none" stroke="#0A2342" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-          {/* Document */}
-          <path d="M23 27H9a2.5 2.5 0 0 1-2.5-2.5v-17A2.5 2.5 0 0 1 9 5h13a2.5 2.5 0 0 1 2.5 2.5v9" />
-          <line x1="11" y1="11" x2="19" y2="11" />
-          <line x1="11" y1="15.5" x2="19" y2="15.5" />
-          <line x1="11" y1="20" x2="16" y2="20" />
-          {/* Gear */}
-          <circle cx="27" cy="24" r="3.2" />
-          <path d="M27 18.2v1.6M27 28.2v1.6M21.2 24h1.6M31.2 24h1.6M22.9 19.9l1.1 1.1M30 27l1.1 1.1M31.1 19.9L30 21M24 27l-1.1 1.1" />
+        <svg viewBox="0 0 38 32" width="32" height="27" fill="none" stroke="#0A2342" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3.5 15.5L15 6.5l9.5 7.5" />
+          <path d="M6.5 13V6.5h4.2v3.6" />
+          <path d="M6.5 17.5V27h5.8v-6.5h5.4V27h5.8v-6.5" />
+          <path d="M31 9.5v13" strokeWidth="2" />
+          <path d="M34 13c0-1.4-1.3-2.3-3-2.3s-3 .9-3 2.2c0 1.4 1.2 1.9 3 2.3 1.8.4 3.1 1 3.1 2.4 0 1.5-1.3 2.4-3.1 2.4s-3.1-.9-3.1-2.3" strokeWidth="2.1" />
         </svg>
       )
     }
@@ -424,7 +423,7 @@ const HeroV6 = () => {
 
         .hero-v6-spec-pills {
           display: grid;
-          grid-template-columns: 1fr 0.88fr 1.14fr 0.86fr 1.36fr;
+          grid-template-columns: 1fr 0.86fr 1.12fr 0.84fr 1.08fr;
           gap: 0.75rem;
           width: 100%;
         }

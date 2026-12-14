@@ -1039,20 +1039,16 @@ export default function Retirees() {
             </div>
 
             <h2 style={{ color: 'var(--primary)', marginBottom: '0.85rem' }}>
-              Let’s Map Out Your Retirement Housing Options Together
+              Collaborate with Team Insider to Map Out Your Retirement Housing Options
             </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.65, maxWidth: '620px', margin: '0 auto 0.75rem' }}>
-              Tell us what you hope to accomplish. We’ll walk through the options and side-by-side numbers you can share
-              with your spouse, family, CPA or financial advisor.
+            <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.65, maxWidth: '660px', margin: '0 auto 0.85rem' }}>
+              You’ll never be handed off to a junior loan officer or call center. Schedule a one-on-one conversation
+              with David Sider or Rakesh Jain and tell us what you hope to accomplish.
             </p>
-            <p style={{ color: '#060a2d', fontSize: '1rem', fontWeight: 700, margin: '0 auto 0.85rem' }}>
-              No obligation. No hard pitch. Just an informed conversation about your options.
-            </p>
-            <p style={{ marginTop: '0.5rem', fontSize: '0.98rem', color: 'var(--primary)', fontWeight: 600 }}>
-              Call Team Insider:{' '}
-              <a href="tel:+18588485653" style={{ color: 'var(--secondary, #0468E9)', textDecoration: 'underline' }}>
-                (858) 848-5653
-              </a>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.65, maxWidth: '660px', margin: '0 auto' }}>
+              Together, we’ll put the pieces of the puzzle together, explore your options, and review the numbers side
+              by side so you can establish a thoughtful plan in collaboration with your family, CPA and/or financial
+              advisors.
             </p>
           </div>
 

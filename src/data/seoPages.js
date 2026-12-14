@@ -94,7 +94,7 @@ export const seoPages = [
       ]
     },
     gridCards: [],
-    formTitle: 'Talk Directly with David & Rakesh About Your Self-Employed Scenario',
+    formTitle: 'Strategize with David & Rakesh About Your Self-Employed Scenario',
     formSubtitle: 'You will never be handed off to a junior loan officer or call center. Schedule a one-on-one call with David Sider and Rakesh Jain to walk through your tax returns, bank statements, 1099s, or business structure and see which mortgage strategy gives you the strongest buying power.',
     showPartnerHeaderInForm: true,
     leadCategory: 'Self-Employed Borrower',

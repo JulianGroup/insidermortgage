@@ -869,7 +869,15 @@ const SpecialtyPage = ({ data }) => {
                   </div>
                 </div>
               )}
-              <h2 style={{ color: 'var(--primary)', marginBottom: '0.85rem' }}>
+              <h2
+                style={{
+                  color: 'var(--primary)',
+                  marginBottom: '0.85rem',
+                  ...(data.formTitleTwoLine
+                    ? { fontSize: 'clamp(1.55rem, 2.9vw, 2.25rem)', textWrap: 'balance' }
+                    : {})
+                }}
+              >
                 {data.formTitle || 'Speak with David & Rakesh'}
               </h2>
               {Array.isArray(data.formSubtitle) ? (

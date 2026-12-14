@@ -508,7 +508,13 @@ const SpecialtyPage = ({ data }) => {
           </section>
         )}
 
-        <section className="section bg-color" style={data.secondSection ? { paddingTop: '1.25rem' } : undefined}>
+        <section
+          className="section bg-color"
+          style={{
+            ...(data.secondSection ? { paddingTop: '1.25rem' } : {}),
+            ...(data.hideExploreOtherPrograms && data.showBlogsAfterFirstSection ? { paddingBottom: '2.5rem' } : {})
+          }}
+        >
           <div className="container">
             {data.commonIssuesSection && (
               <div style={{ marginBottom: '4rem' }}>
@@ -838,7 +844,11 @@ const SpecialtyPage = ({ data }) => {
           </section>
         )}
 
-        <section id="schedule-call" className="se-contact-section">
+        <section
+          id="schedule-call"
+          className="se-contact-section"
+          style={data.hideExploreOtherPrograms ? { marginTop: 0, paddingTop: '2.75rem' } : undefined}
+        >
           <div className="container" style={{ maxWidth: '680px' }}>
             <div style={{ textAlign: 'center', marginBottom: '2.25rem' }}>
               {data.showPartnerHeaderInForm && (

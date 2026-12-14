@@ -4,6 +4,7 @@ import Link from 'next/link';
 import ScheduleCallForm from '../components/ScheduleCallForm';
 import CurrencyInput from '../components/CurrencyInput';
 import RelatedInsights from '../components/blog/RelatedInsights';
+import Prop19CompareModal from '../components/Prop19CompareModal';
 import { lookupCAZipTaxRate } from '../data/caZipTaxRates';
 
 const STORAGE_KEY_ACTIVE = 'insider_mortgage_prop19_active_v1';
@@ -143,6 +144,7 @@ export default function CAProp19Calculator() {
   const [saveFeedback, setSaveFeedback] = useState(false);
   const [lastSavedName, setLastSavedName] = useState('');
   const [copyFeedback, setCopyFeedback] = useState(false);
+  const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [userEmail, setUserEmail] = useState('');
   const [otherEmails, setOtherEmails] = useState('');
@@ -423,6 +425,70 @@ export default function CAProp19Calculator() {
   }, [netTaxableValue, salePrice, purchasePrice, timingMultiplier, taxRate, melloRoosAnnual]);
 
   const getEffectiveScenarioName = () => scenarioName.trim() || streetName || 'California Prop 19 Scenario';
+
+  const availableCompareScenarios = useMemo(() => {
+    const currentData = {
+      address,
+      netTaxableValue,
+      salePrice,
+      purchasePrice,
+      timingMultiplier,
+      replacementZip,
+      taxRate,
+      taxRateManuallyEdited,
+      melloRoosAnnual,
+      selectedCountyUrl
+    };
+    const keyOf = (d) =>
+      JSON.stringify([
+        d.netTaxableValue,
+        d.salePrice,
+        d.purchasePrice,
+        d.timingMultiplier,
+        d.replacementZip,
+        d.taxRate,
+        d.melloRoosAnnual
+      ]);
+
+    const currentKey = keyOf(currentData);
+    const savedItems = savedScenarios.map((sc) => ({
+      id: `saved:${sc.id}`,
+      rawId: sc.id,
+      name: sc.name || 'Saved Property',
+      sourceLabel: sc.savedAt
+        ? `Saved ${new Date(sc.savedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+        : 'Saved on Device',
+      data: sc
+    }));
+
+    const matchesSaved = savedItems.some((item) => keyOf(item.data) === currentKey);
+    const items = [];
+    if (!matchesSaved) {
+      items.push({
+        id: 'current',
+        rawId: null,
+        name: scenarioName.trim() || streetName || 'Current Property',
+        sourceLabel: 'Current',
+        data: currentData
+      });
+    }
+    items.push(...savedItems);
+    return items;
+  }, [
+    address,
+    netTaxableValue,
+    salePrice,
+    purchasePrice,
+    timingMultiplier,
+    replacementZip,
+    taxRate,
+    taxRateManuallyEdited,
+    melloRoosAnnual,
+    selectedCountyUrl,
+    savedScenarios,
+    scenarioName,
+    streetName
+  ]);
 
   const buildShareUrl = () => {
     if (typeof window === 'undefined') return '';
@@ -1350,6 +1416,45 @@ export default function CAProp19Calculator() {
             </button>
             <button
               type="button"
+              onClick={() => setIsCompareModalOpen(true)}
+              title="Compare 2 to 4 saved properties side by side"
+              style={{
+                padding: '0.5rem 0.95rem',
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                color: '#ffffff',
+                backgroundColor: '#0468e9',
+                border: '1px solid #0468e9',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}
+            >
+              ⚖️ Compare Properties
+              {savedScenarios.length > 0 && (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minWidth: '18px',
+                    height: '18px',
+                    padding: '0 5px',
+                    borderRadius: '999px',
+                    backgroundColor: 'rgba(255,255,255,0.24)',
+                    fontSize: '0.72rem',
+                    fontWeight: 800
+                  }}
+                >
+                  {savedScenarios.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={handleEmailScenario}
               title="Share this scenario via email"
               style={{
@@ -1906,6 +2011,17 @@ export default function CAProp19Calculator() {
           </div>
         </div>
       )}
+
+      <Prop19CompareModal
+        isOpen={isCompareModalOpen}
+        onClose={() => setIsCompareModalOpen(false)}
+        availableScenarios={availableCompareScenarios}
+        onLoadScenario={(data, name, rawId) => {
+          applyScenarioData(data);
+          setScenarioName(name || '');
+          setActiveScenarioId(rawId || null);
+        }}
+      />
     </main>
   );
 }

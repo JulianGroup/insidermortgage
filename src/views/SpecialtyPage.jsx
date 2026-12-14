@@ -813,28 +813,30 @@ const SpecialtyPage = ({ data }) => {
           />
         )}
 
-        <section className="section" style={{ padding: '3rem 1rem', backgroundColor: 'var(--bg-color, #F8FAFC)', borderTop: '1px solid rgba(15, 23, 42, 0.07)' }}>
-          <div className="container" style={{ maxWidth: '1000px', textAlign: 'center' }}>
-            <h3 style={{ marginBottom: '1.5rem', color: 'var(--primary)' }}>Explore Other Specialty Programs</h3>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'center' }}>
-              {seoPages.filter(p => p.slug !== data.slug).map(page => (
-                <Link key={page.slug} href={`/${page.slug}`} style={{ padding: '0.5rem 1rem', backgroundColor: 'white', border: '1px solid #E2E8F0', borderRadius: '999px', color: 'var(--primary)', textDecoration: 'none', fontSize: '0.9rem', fontWeight: '500', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-                  {page.title}
-                </Link>
-              ))}
-              {[
-                { slug: 'bank-statement-loans', title: 'Bank Statement Loans' },
-                { slug: '1099-loans', title: '1099 Income Loans' },
-                { slug: 'mortgage-for-contractors', title: 'Mortgage for Contractors' },
-                { slug: 'refinance', title: 'Refinance' },
-              ].map(page => (
-                <Link key={page.slug} href={`/${page.slug}`} style={{ padding: '0.5rem 1rem', backgroundColor: 'white', border: '1px solid #E2E8F0', borderRadius: '999px', color: 'var(--primary)', textDecoration: 'none', fontSize: '0.9rem', fontWeight: '500', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-                  {page.title}
-                </Link>
-              ))}
+        {!data.hideExploreOtherPrograms && (
+          <section className="section" style={{ padding: '3rem 1rem', backgroundColor: 'var(--bg-color, #F8FAFC)', borderTop: '1px solid rgba(15, 23, 42, 0.07)' }}>
+            <div className="container" style={{ maxWidth: '1000px', textAlign: 'center' }}>
+              <h3 style={{ marginBottom: '1.5rem', color: 'var(--primary)' }}>Explore Other Specialty Programs</h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'center' }}>
+                {seoPages.filter(p => p.slug !== data.slug).map(page => (
+                  <Link key={page.slug} href={`/${page.slug}`} style={{ padding: '0.5rem 1rem', backgroundColor: 'white', border: '1px solid #E2E8F0', borderRadius: '999px', color: 'var(--primary)', textDecoration: 'none', fontSize: '0.9rem', fontWeight: '500', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                    {page.title}
+                  </Link>
+                ))}
+                {[
+                  { slug: 'bank-statement-loans', title: 'Bank Statement Loans' },
+                  { slug: '1099-loans', title: '1099 Income Loans' },
+                  { slug: 'mortgage-for-contractors', title: 'Mortgage for Contractors' },
+                  { slug: 'refinance', title: 'Refinance' },
+                ].map(page => (
+                  <Link key={page.slug} href={`/${page.slug}`} style={{ padding: '0.5rem 1rem', backgroundColor: 'white', border: '1px solid #E2E8F0', borderRadius: '999px', color: 'var(--primary)', textDecoration: 'none', fontSize: '0.9rem', fontWeight: '500', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                    {page.title}
+                  </Link>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         <section id="schedule-call" className="se-contact-section">
           <div className="container" style={{ maxWidth: '680px' }}>
@@ -860,9 +862,26 @@ const SpecialtyPage = ({ data }) => {
               <h2 style={{ color: 'var(--primary)', marginBottom: '0.85rem' }}>
                 {data.formTitle || 'Speak with David & Rakesh'}
               </h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '1.1rem', lineHeight: 1.65, maxWidth: '620px', margin: '0 auto' }}>
-                {data.formSubtitle}
-              </p>
+              {Array.isArray(data.formSubtitle) ? (
+                data.formSubtitle.map((paragraph, idx) => (
+                  <p
+                    key={idx}
+                    style={{
+                      color: 'var(--text-secondary)',
+                      fontSize: '1.08rem',
+                      lineHeight: 1.65,
+                      maxWidth: '660px',
+                      margin: idx < data.formSubtitle.length - 1 ? '0 auto 0.85rem' : '0 auto'
+                    }}
+                  >
+                    {paragraph}
+                  </p>
+                ))
+              ) : (
+                <p style={{ color: 'var(--text-secondary)', fontSize: '1.1rem', lineHeight: 1.65, maxWidth: '620px', margin: '0 auto' }}>
+                  {data.formSubtitle}
+                </p>
+              )}
             </div>
 
             <ScheduleCallForm source={data.formSource || data.title || data.leadCategory} />

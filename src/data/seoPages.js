@@ -280,8 +280,8 @@ export const seoPages = [
       ]
     },
     gridCards: [],
-    formTitle: 'Build Your First-Time Buyer Game Plan with David & Rakesh',
-    formSubtitle: 'Whether you are ready to make offers now or just starting to plan for the months ahead, schedule a one-on-one call with David Sider and Rakesh Jain. We will walk through your budget, down payment options, and questions with zero pressure.',
+    formTitle: 'Build your gameplan with David & Rakesh:',
+    formSubtitle: 'Whether you are ready to make offers now or just starting to plan for the months ahead, schedule a one-on-one call with Team Insider. We will walk through your budget, down payment options and rate strategies to map out your gameplan.',
     insightsTitle: 'First-Time Home Buyer Insights & Breakdowns',
     showPartnerHeaderInForm: true,
     leadCategory: 'First-Time Buyer Lead',
@@ -589,7 +589,13 @@ export const seoPages = [
         ]
       }
     ],
-    formSubtitle: 'Ready to scale your portfolio? Connect with David and Rakesh to discuss your investment property financing strategy.',
+    formTitle: 'Connect with Team Insider to confirm your Investment Objectives and Financing Strategy.',
+    formSubtitle: [
+      'You’ll never be handed off to a junior loan officer or call center. Schedule a one-on-one conversation with David Sider or Rakesh Jain and tell us what you hope to accomplish through real estate investing.',
+      'Together, we’ll evaluate financing structures, cash flow, leverage and projected returns, comparing the numbers side by side to help you make informed decisions that align with your long-term investment objectives.'
+    ],
+    showPartnerHeaderInForm: true,
+    hideExploreOtherPrograms: true,
     leadCategory: 'Investor Loan Lead',
     formSource: 'Investor Loans Page',
     insightsTitle: 'Investment Property Insights & Breakdowns',

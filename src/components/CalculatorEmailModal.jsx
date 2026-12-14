@@ -95,13 +95,31 @@ const CalculatorEmailModal = ({
       .filter((opt) => selectedIds.includes(opt.id))
       .map((opt) => ({
         name: opt.name,
+        program: opt.inputs.program || 'Conventional',
+        savedDate: opt.savedAt
+          ? new Date(opt.savedAt).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric'
+            })
+          : new Date().toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric'
+            }),
         tabLabel: opt.inputs.activeTab === 'dscr' ? 'DSCR / Investment' : 'Standard Purchase',
         homePrice: opt.inputs.homePrice,
         downPaymentPct: opt.inputs.downPaymentPct,
         downPaymentAmount: opt.metrics.downPaymentAmount,
+        baseLoanAmount: opt.metrics.baseLoanAmount ?? opt.metrics.loanAmount,
         loanAmount: opt.metrics.loanAmount,
         interestRate: opt.inputs.interestRate,
         loanTerm: opt.inputs.loanTerm,
+        miRatePct: opt.metrics.miRatePct || 0,
+        monthlyMI: opt.metrics.monthlyMI || 0,
+        upfrontFeeLabel: opt.metrics.upfrontFeeLabel || '',
+        upfrontFeeAmount: opt.metrics.upfrontFeeAmount || 0,
+        upfrontFeeFinanced: Boolean(opt.metrics.upfrontFeeFinanced),
         principalInterest: opt.metrics.principalInterest,
         monthlyTax: opt.metrics.monthlyTax,
         monthlyInsurance: opt.metrics.monthlyInsurance,

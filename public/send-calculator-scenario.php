@@ -154,6 +154,8 @@ if ($note !== '') {
 $cardsHtml = '';
 foreach ($rawScenarios as $idx => $sc) {
     $name = esc(clean_text($sc['name'] ?? ('Scenario ' . ($idx + 1))));
+    $program = esc(clean_text($sc['program'] ?? 'Conventional'));
+    $savedDate = esc(clean_text($sc['savedDate'] ?? date('M j, Y')));
     $tabLabel = esc(clean_text($sc['tabLabel'] ?? 'Standard Purchase'));
     $homePrice = (float)($sc['homePrice'] ?? 0);
     $downPaymentPct = (float)($sc['downPaymentPct'] ?? 20);
@@ -161,6 +163,11 @@ foreach ($rawScenarios as $idx => $sc) {
     $loanAmount = (float)($sc['loanAmount'] ?? 0);
     $interestRate = (float)($sc['interestRate'] ?? 0);
     $loanTerm = (int)($sc['loanTerm'] ?? 30);
+    $miRatePct = (float)($sc['miRatePct'] ?? 0);
+    $monthlyMI = (float)($sc['monthlyMI'] ?? 0);
+    $upfrontFeeLabel = esc(clean_text($sc['upfrontFeeLabel'] ?? ''));
+    $upfrontFeeAmount = (float)($sc['upfrontFeeAmount'] ?? 0);
+    $upfrontFeeFinanced = !empty($sc['upfrontFeeFinanced']);
     $pi = (float)($sc['principalInterest'] ?? 0);
     $monthlyTax = (float)($sc['monthlyTax'] ?? 0);
     $monthlyIns = (float)($sc['monthlyInsurance'] ?? 0);
@@ -173,6 +180,16 @@ foreach ($rawScenarios as $idx => $sc) {
     $monthlyRent = (float)($sc['monthlyRent'] ?? 0);
     $dscrRatio = (float)($sc['dscrRatio'] ?? 0);
     $shareUrl = trim((string)($sc['shareUrl'] ?? ''));
+
+    $miRow = $monthlyMI > 0
+        ? "<tr><td style=\"padding:6px 0;color:#475569;border-bottom:1px solid #E2E8F0;\">Mortgage Insurance (" . number_format($miRatePct, 2) . "%)</td><td style=\"padding:6px 0;text-align:right;font-weight:700;color:#0F172A;border-bottom:1px solid #E2E8F0;\">" . fmt_currency($monthlyMI) . "/mo</td></tr>"
+        : '';
+
+    $upfrontFeeRow = '';
+    if ($upfrontFeeLabel !== '' && ($upfrontFeeAmount > 0 || stripos($upfrontFeeLabel, 'Exempt') !== false)) {
+        $feeModeText = $upfrontFeeAmount > 0 ? ($upfrontFeeFinanced ? ' (Financed)' : ' (Paid Upfront)') : '';
+        $upfrontFeeRow = "<tr><td style=\"padding:6px 0;color:#475569;border-bottom:1px solid #E2E8F0;\">{$upfrontFeeLabel}{$feeModeText}</td><td style=\"padding:6px 0;text-align:right;font-weight:700;color:#0F172A;border-bottom:1px solid #E2E8F0;\">" . fmt_currency($upfrontFeeAmount) . "</td></tr>";
+    }
 
     $hoaRow = $monthlyHoa > 0
         ? "<tr><td style=\"padding:6px 0;color:#475569;border-bottom:1px solid #E2E8F0;\">Monthly HOA</td><td style=\"padding:6px 0;text-align:right;font-weight:700;color:#0F172A;border-bottom:1px solid #E2E8F0;\">" . fmt_currency($monthlyHoa) . "</td></tr>"
@@ -198,7 +215,7 @@ foreach ($rawScenarios as $idx => $sc) {
         <td style=\"padding:0 28px 20px 28px;\">
           <div style=\"border:1px solid #CBD5E1;border-radius:12px;overflow:hidden;background:#FFFFFF;\">
             <div style=\"background:#060A2D;padding:14px 18px;color:#FFFFFF;\">
-              <div style=\"font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#EFB51E;font-weight:700;\">{$tabLabel}</div>
+              <div style=\"font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#EFB51E;font-weight:700;\">{$program} &middot; {$tabLabel} &middot; Saved {$savedDate}</div>
               <div style=\"font-size:17px;font-weight:800;margin-top:2px;\">{$name}</div>
             </div>
             <div style=\"padding:16px 18px;\">
@@ -208,10 +225,12 @@ foreach ($rawScenarios as $idx => $sc) {
                 <tr><td style=\"padding:6px 0;color:#475569;border-bottom:1px solid #E2E8F0;\">Loan Amount</td><td style=\"padding:6px 0;text-align:right;font-weight:700;color:#0F172A;border-bottom:1px solid #E2E8F0;\">" . fmt_currency($loanAmount) . "</td></tr>
                 <tr><td style=\"padding:6px 0;color:#475569;border-bottom:1px solid #E2E8F0;\">Interest Rate / Term</td><td style=\"padding:6px 0;text-align:right;font-weight:700;color:#0F172A;border-bottom:1px solid #E2E8F0;\">" . fmt_pct($interestRate, 3) . " &middot; {$loanTerm} yrs</td></tr>
                 <tr><td style=\"padding:6px 0;color:#475569;border-bottom:1px solid #E2E8F0;\">Principal &amp; Interest</td><td style=\"padding:6px 0;text-align:right;font-weight:700;color:#0F172A;border-bottom:1px solid #E2E8F0;\">" . fmt_currency($pi) . "/mo</td></tr>
+                {$miRow}
                 <tr><td style=\"padding:6px 0;color:#475569;border-bottom:1px solid #E2E8F0;\">Property Tax &amp; Insurance</td><td style=\"padding:6px 0;text-align:right;font-weight:700;color:#0F172A;border-bottom:1px solid #E2E8F0;\">" . fmt_currency($monthlyTax + $monthlyIns) . "/mo</td></tr>
                 {$hoaRow}
                 <tr><td style=\"padding:10px 0 8px;color:#060A2D;font-weight:800;font-size:15px;border-bottom:2px solid #060A2D;\">Total Monthly Payment</td><td style=\"padding:10px 0 8px;text-align:right;font-weight:800;font-size:16px;color:#060A2D;border-bottom:2px solid #060A2D;\">" . fmt_currency($totalPayment) . "/mo</td></tr>
                 <tr><td style=\"padding:8px 0 6px;color:#475569;border-bottom:1px solid #E2E8F0;\">Closing Costs</td><td style=\"padding:8px 0 6px;text-align:right;font-weight:700;color:#0F172A;border-bottom:1px solid #E2E8F0;\">" . fmt_currency($closingCosts) . "</td></tr>
+                {$upfrontFeeRow}
                 <tr><td style=\"padding:6px 0;color:#475569;border-bottom:1px solid #E2E8F0;\">Lender Credits</td><td style=\"padding:6px 0;text-align:right;font-weight:700;color:#059669;border-bottom:1px solid #E2E8F0;\">-" . fmt_currency($lenderCredits) . "</td></tr>
                 <tr><td style=\"padding:8px 0;color:#060A2D;font-weight:800;\">Estimated Cash to Close</td><td style=\"padding:8px 0;text-align:right;font-weight:800;color:#060A2D;\">" . fmt_currency($cashToClose) . "</td></tr>
                 {$dscrRows}

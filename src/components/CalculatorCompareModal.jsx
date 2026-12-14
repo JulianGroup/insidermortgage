@@ -146,6 +146,14 @@ const CalculatorCompareModal = ({
                     </thead>
                     <tbody>
                       <tr>
+                        <td>Loan Program</td>
+                        {compared.map((sc) => (
+                          <td key={sc.id} style={{ fontWeight: 700, color: '#060A2D' }}>
+                            {sc.inputs.program || 'Conventional'}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
                         <td>Property Value</td>
                         {compared.map((sc) => (
                           <td key={sc.id}>{fmtCurrency(sc.inputs.homePrice)}</td>
@@ -178,6 +186,16 @@ const CalculatorCompareModal = ({
                         <td>Principal &amp; Interest</td>
                         {compared.map((sc) => (
                           <td key={sc.id}>{fmtCurrency(sc.metrics.principalInterest)}/mo</td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>Mortgage Insurance</td>
+                        {compared.map((sc) => (
+                          <td key={sc.id}>
+                            {sc.metrics.monthlyMI > 0
+                              ? `${fmtCurrency(sc.metrics.monthlyMI)}/mo (${Number(sc.metrics.miRatePct || 0).toFixed(2)}%)`
+                              : '$0/mo'}
+                          </td>
                         ))}
                       </tr>
                       <tr>
@@ -216,6 +234,18 @@ const CalculatorCompareModal = ({
                         <td>Closing Costs</td>
                         {compared.map((sc) => (
                           <td key={sc.id}>{fmtCurrency(sc.inputs.closingCosts || 0)}</td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>Upfront MIP / VA Fee</td>
+                        {compared.map((sc) => (
+                          <td key={sc.id}>
+                            {sc.metrics.upfrontFeeAmount > 0
+                              ? `${fmtCurrency(sc.metrics.upfrontFeeAmount)} (${sc.metrics.upfrontFeeFinanced ? 'Financed' : 'Upfront'})`
+                              : sc.inputs.program === 'VA' && sc.inputs.vaExempt
+                              ? '$0 (Exempt)'
+                              : '$0'}
+                          </td>
                         ))}
                       </tr>
                       <tr>

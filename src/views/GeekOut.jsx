@@ -10,10 +10,10 @@ const GEEK_OUT_CATEGORIES = [
     subtitle: 'Interactive mortgage, tax-savings, payoff, and investment calculators built to run real numbers side by side.',
     items: [
       {
-        title: 'Interactive Active Calculator',
-        href: '/geek-out/interactive-active-calculator',
+        title: 'Blended Rate Calculator',
+        href: '/geek-out/weighted-average',
         description:
-          'Estimate monthly payments, compare Conventional, FHA, VA, Bank Statement, and DSCR scenarios with closing costs and lender credits, or solve for missing mortgage variables.'
+          'Calculate the blended interest rate across multiple forms of debt and compare total monthly payments.'
       },
       {
         title: 'Investment Analyzer (1–4 Unit Rental Properties)',
@@ -22,16 +22,10 @@ const GEEK_OUT_CATEGORIES = [
           'Evaluate rental properties using key financial metrics including cash flow, Cash-on-Cash Return, and 10-year projected equity. Compare properties side by side to find investments that fit your goals.'
       },
       {
-        title: 'California Prop 19 Tax Transfer Calculator',
-        href: '/CAprop-19-calculator',
+        title: 'Interactive Active Calculator',
+        href: '/geek-out/interactive-active-calculator',
         description:
-          'Calculate your property tax savings under Prop 19 and compare replacement homes side by side. See how homeowners 55+ can transfer their low tax base.'
-      },
-      {
-        title: 'Blended Rate Calculator',
-        href: '/geek-out/weighted-average',
-        description:
-          'Calculate the blended interest rate across multiple forms of debt and compare total monthly payments.'
+          'Estimate monthly payments, compare Conventional, FHA, VA, Bank Statement, and DSCR scenarios with closing costs and lender credits, or solve for missing mortgage variables.'
       },
       {
         title: 'Payoff Time Calculator',
@@ -44,6 +38,12 @@ const GEEK_OUT_CATEGORIES = [
         href: '/geek-out/first-time-buyer-tax-savings',
         description:
           'Estimate potential federal and California income tax savings from mortgage interest and property tax deductions.'
+      },
+      {
+        title: 'California Prop 19 Tax Transfer Calculator',
+        href: '/CAprop-19-calculator',
+        description:
+          'Calculate your property tax savings under Prop 19 and compare replacement homes side by side. See how homeowners 55+ can transfer their low tax base.'
       }
     ]
   },

@@ -123,17 +123,29 @@ const HeroV6 = () => {
             </p>
           </div>
 
-          {/* Right Callout: Exact extracted script graphic positioned over the golden reflection */}
+          {/* Right Callout: White script + gold swoosh positioned over the wave */}
           <div className="hero-v6-wave-callout">
-            <img
-              src="/wave-quote-graphic.webp"
-              alt="I'm riding the interest rate wave"
-              className="hero-v6-wave-quote-img"
-              width={325}
-              height={138}
-              loading="lazy"
-              decoding="async"
-            />
+            <div className="hero-v6-wave-quote-duo">
+              <img
+                src="/wave-quote-graphic.webp"
+                alt="I'm riding the interest rate wave"
+                className="hero-v6-wave-quote-text"
+                width={325}
+                height={138}
+                loading="lazy"
+                decoding="async"
+              />
+              <img
+                src="/wave-quote-graphic.webp"
+                alt=""
+                aria-hidden="true"
+                className="hero-v6-wave-quote-swoosh"
+                width={325}
+                height={138}
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
           </div>
 
           {/* Wavy Divider at the bottom of the 16:9 image */}
@@ -334,18 +346,38 @@ const HeroV6 = () => {
 
         .hero-v6-wave-callout {
           position: absolute;
-          top: 57.5%;
-          left: 77%;
-          width: 21%;
+          top: 56.5%;
+          left: 75.5%;
+          width: 22.5%;
+          padding: 0.5cqw 0.8cqw;
+          background: radial-gradient(ellipse at center, rgba(4, 24, 50, 0.48) 0%, rgba(4, 24, 50, 0.16) 58%, transparent 78%);
           z-index: 3;
           pointer-events: none;
         }
 
-        .hero-v6-wave-quote-img {
+        .hero-v6-wave-quote-duo {
+          position: relative;
+          width: 100%;
+        }
+
+        .hero-v6-wave-quote-text {
           width: 100%;
           height: auto;
           display: block;
-          filter: drop-shadow(0 1px 6px rgba(255, 255, 255, 0.45));
+          -webkit-clip-path: polygon(0% 0%, 100% 0%, 100% 73%, 45% 73%, 0% 79%);
+          clip-path: polygon(0% 0%, 100% 0%, 100% 73%, 45% 73%, 0% 79%);
+          filter: brightness(0) invert(1) drop-shadow(0 2px 5px rgba(4, 20, 45, 0.95)) drop-shadow(0 0 10px rgba(4, 20, 45, 0.78));
+        }
+
+        .hero-v6-wave-quote-swoosh {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          display: block;
+          -webkit-clip-path: polygon(0% 79%, 45% 73%, 100% 73%, 100% 100%, 0% 100%);
+          clip-path: polygon(0% 79%, 45% 73%, 100% 73%, 100% 100%, 0% 100%);
+          filter: brightness(0) saturate(100%) invert(82%) sepia(63%) saturate(1200%) hue-rotate(355deg) brightness(102%) contrast(94%) drop-shadow(0 2px 5px rgba(4, 20, 45, 0.95));
         }
 
         .hero-v6-wave-divider {
@@ -505,7 +537,8 @@ const HeroV6 = () => {
             position: relative;
             top: auto;
             left: auto;
-            width: 200px;
+            width: 212px;
+            padding: 6px 10px;
             margin: 12rem auto 0 auto;
           }
 

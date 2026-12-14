@@ -1,12 +1,16 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { NumericFormat } from 'react-number-format';
+import CalculatorCompareModal from './CalculatorCompareModal';
+import CalculatorEmailModal from './CalculatorEmailModal';
 import './Calculator.css';
+
+const SAVED_SCENARIOS_KEY = 'im_iac_saved_scenarios_v1';
 
 const formatCurrency = (val) => {
   if (isNaN(val) || val === Infinity || val === -Infinity) return 'N/A';
-  return new Intl.NumberFormat('en-US', { 
-    style: 'currency', 
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0,
     minimumFractionDigits: 0
@@ -15,7 +19,96 @@ const formatCurrency = (val) => {
 
 const formatNumber = (val, decimals = 2) => {
   if (isNaN(val) || val === Infinity || val === -Infinity) return 'N/A';
-  return new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(val);
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  }).format(val);
+};
+
+const formatRateShort = (val) => {
+  const num = Number(val || 0);
+  if (isNaN(num)) return '0%';
+  return `${num.toFixed(3).replace(/\.?0+$/, '')}%`;
+};
+
+const calculatePI = (principal, annualRate, years) => {
+  const monthlyRate = (annualRate || 0) / 100 / 12;
+  const numberOfPayments = (years || 0) * 12;
+  if (monthlyRate === 0) return principal / (numberOfPayments || 1);
+  return (
+    (principal * monthlyRate * Math.pow(1 + monthlyRate, numberOfPayments)) /
+    (Math.pow(1 + monthlyRate, numberOfPayments) - 1)
+  );
+};
+
+const computeScenarioMetrics = (inp) => {
+  const homePrice = Number(inp.homePrice) || 0;
+  const downPaymentPct = Number(inp.downPaymentPct) || 0;
+  const interestRate = Number(inp.interestRate) || 0;
+  const loanTerm = Number(inp.loanTerm) || 30;
+  const propertyTax = Number(inp.propertyTax) || 0;
+  const homeInsurance = Number(inp.homeInsurance) || 0;
+  const monthlyHoa = Number(inp.monthlyHoa) || 0;
+  const closingCosts = Number(inp.closingCosts) || 0;
+  const lenderCredits = Number(inp.lenderCredits) || 0;
+  const monthlyRent = Number(inp.monthlyRent) || 0;
+
+  const downPaymentAmount = homePrice * (downPaymentPct / 100);
+  const loanAmount = Math.max(0, homePrice - downPaymentAmount);
+  const principalInterest = calculatePI(loanAmount, interestRate, loanTerm);
+  const monthlyTax = propertyTax / 12;
+  const monthlyInsurance = homeInsurance / 12;
+  const totalPayment = principalInterest + monthlyTax + monthlyInsurance + monthlyHoa;
+  const estimatedCashToClose = Math.max(0, downPaymentAmount + closingCosts - lenderCredits);
+  const dscrRatio = totalPayment > 0 ? monthlyRent / totalPayment : 0;
+
+  return {
+    downPaymentAmount,
+    loanAmount,
+    principalInterest,
+    monthlyTax,
+    monthlyInsurance,
+    totalPayment,
+    estimatedCashToClose,
+    dscrRatio
+  };
+};
+
+const buildDefaultScenarioName = (loanAmt, rate, downPct) => {
+  const downFormatted = Number(downPct || 0).toFixed(1).replace(/\.0$/, '');
+  return `${formatCurrency(loanAmt)} · ${formatRateShort(rate)} · ${downFormatted}% Down`;
+};
+
+const buildShareUrlForInputs = (inp) => {
+  if (typeof window === 'undefined') return '';
+  const pathname = window.location.pathname.endsWith('/')
+    ? window.location.pathname
+    : `${window.location.pathname}/`;
+  const originPath = `${window.location.origin}${pathname}`;
+  try {
+    const payload = {
+      t: inp.activeTab === 'dscr' ? 'dscr' : 'standard',
+      p: inp.homePrice,
+      d: inp.downPaymentPct,
+      r: inp.interestRate,
+      y: inp.loanTerm,
+      tx: Math.round(inp.propertyTax),
+      ins: Math.round(inp.homeInsurance),
+      hoa: inp.monthlyHoa || 0,
+      cc: inp.closingCosts || 0,
+      lc: inp.lenderCredits || 0,
+      ...(inp.activeTab === 'dscr' ? { rent: inp.monthlyRent || 0 } : {})
+    };
+    const utf8 = unescape(encodeURIComponent(JSON.stringify(payload)));
+    const b64url = window
+      .btoa(utf8)
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    return `${originPath}?s=${b64url}`;
+  } catch {
+    return originPath;
+  }
 };
 
 const Calculator = () => {
@@ -26,12 +119,14 @@ const Calculator = () => {
   const [downPaymentPct, setDownPaymentPct] = useState(20);
   const [interestRate, setInterestRate] = useState(6.5);
   const [loanTerm, setLoanTerm] = useState(30);
-  
-  // Tax, Insurance, and HOA State
+
+  // Tax, Insurance, HOA, Closing Costs & Lender Credits State
   const [propertyTax, setPropertyTax] = useState(500000 * 0.0125);
   const [homeInsurance, setHomeInsurance] = useState(500000 * 0.0035);
   const [monthlyHoa, setMonthlyHoa] = useState(0);
-  
+  const [closingCosts, setClosingCosts] = useState(0);
+  const [lenderCredits, setLenderCredits] = useState(0);
+
   // Flags to know if the user manually overrode the defaults
   const [manualTax, setManualTax] = useState(false);
   const [manualIns, setManualIns] = useState(false);
@@ -50,8 +145,64 @@ const Calculator = () => {
   const [uPrincipal, setUPrincipal] = useState(300000);
   const [uRate, setURate] = useState(6.5);
   const [uTerm, setUTerm] = useState(360);
-  const [uPayment, setUPayment] = useState(1896.20);
+  const [uPayment, setUPayment] = useState(1896.2);
   const [copied, setCopied] = useState(false);
+
+  // Saved Scenarios (localStorage), Compare & Email Modals
+  const [savedScenarios, setSavedScenarios] = useState([]);
+  const [customScenarioName, setCustomScenarioName] = useState('');
+  const [activeSavedId, setActiveSavedId] = useState(null);
+  const [saveFeedback, setSaveFeedback] = useState(false);
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [isEmailOpen, setIsEmailOpen] = useState(false);
+
+  // Load saved scenarios from localStorage + hydrate from ?s=... share link if present
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    try {
+      const raw = window.localStorage.getItem(SAVED_SCENARIOS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setSavedScenarios(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const sParam = params.get('s');
+      if (sParam) {
+        const b64 = sParam.replace(/-/g, '+').replace(/_/g, '/');
+        const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+        const decoded = JSON.parse(decodeURIComponent(escape(window.atob(padded))));
+        if (decoded && typeof decoded === 'object') {
+          if (decoded.t === 'dscr' || decoded.t === 'standard') setActiveTab(decoded.t);
+          if (typeof decoded.p === 'number') setHomePrice(decoded.p);
+          if (typeof decoded.d === 'number') setDownPaymentPct(decoded.d);
+          if (typeof decoded.r === 'number') setInterestRate(decoded.r);
+          if (typeof decoded.y === 'number') setLoanTerm(decoded.y);
+          if (typeof decoded.tx === 'number') {
+            setManualTax(true);
+            setPropertyTax(decoded.tx);
+          }
+          if (typeof decoded.ins === 'number') {
+            setManualIns(true);
+            setHomeInsurance(decoded.ins);
+          }
+          if (typeof decoded.hoa === 'number') setMonthlyHoa(decoded.hoa);
+          if (typeof decoded.cc === 'number') setClosingCosts(decoded.cc);
+          if (typeof decoded.lc === 'number') setLenderCredits(decoded.lc);
+          if (typeof decoded.rent === 'number') setMonthlyRent(decoded.rent);
+        }
+      }
+    } catch {
+      // ignore invalid share URL param
+    }
+  }, []);
 
   // Helper to safely parse normal inputs
   const parseInput = (val) => {
@@ -59,27 +210,140 @@ const Calculator = () => {
     return isNaN(num) ? 0 : num;
   };
 
-  // --- Calculation Logic: Standard & DSCR ---
-  const calculatePI = (principal, annualRate, years) => {
-    const monthlyRate = (annualRate || 0) / 100 / 12;
-    const numberOfPayments = (years || 0) * 12;
-    if (monthlyRate === 0) return principal / (numberOfPayments || 1);
-    return (
-      (principal * monthlyRate * Math.pow(1 + monthlyRate, numberOfPayments)) /
-      (Math.pow(1 + monthlyRate, numberOfPayments) - 1)
-    );
+  // --- Current Scenario Inputs & Metrics ---
+  const currentInputs = useMemo(
+    () => ({
+      activeTab: activeTab === 'dscr' ? 'dscr' : 'standard',
+      homePrice,
+      downPaymentPct,
+      interestRate,
+      loanTerm,
+      propertyTax,
+      homeInsurance,
+      monthlyHoa: monthlyHoa || 0,
+      closingCosts: closingCosts || 0,
+      lenderCredits: lenderCredits || 0,
+      monthlyRent
+    }),
+    [
+      activeTab,
+      homePrice,
+      downPaymentPct,
+      interestRate,
+      loanTerm,
+      propertyTax,
+      homeInsurance,
+      monthlyHoa,
+      closingCosts,
+      lenderCredits,
+      monthlyRent
+    ]
+  );
+
+  const currentMetrics = useMemo(() => computeScenarioMetrics(currentInputs), [currentInputs]);
+
+  const {
+    downPaymentAmount,
+    loanAmount,
+    principalInterest,
+    monthlyTax,
+    monthlyInsurance,
+    totalPayment,
+    estimatedCashToClose,
+    dscrRatio
+  } = currentMetrics;
+
+  const safeHoa = monthlyHoa || 0;
+  const safeClosingCosts = closingCosts || 0;
+  const safeLenderCredits = lenderCredits || 0;
+  const effectiveTaxRate = homePrice > 0 ? (propertyTax / homePrice) * 100 : 0;
+
+  const defaultScenarioName = buildDefaultScenarioName(loanAmount, interestRate, downPaymentPct);
+
+  const persistScenarios = (nextList) => {
+    setSavedScenarios(nextList);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(SAVED_SCENARIOS_KEY, JSON.stringify(nextList));
+      } catch {
+        // ignore storage quota errors
+      }
+    }
   };
 
-  const loanAmount = homePrice - (homePrice * (downPaymentPct / 100));
-  const principalInterest = calculatePI(loanAmount, interestRate, loanTerm);
-  const monthlyTax = propertyTax / 12;
-  const monthlyInsurance = homeInsurance / 12;
-  const safeHoa = monthlyHoa || 0;
-  const totalPayment = principalInterest + monthlyTax + monthlyInsurance + safeHoa;
-  const dscrRatio = monthlyRent / totalPayment;
+  const handleSaveScenario = () => {
+    const finalName = customScenarioName.trim() || defaultScenarioName;
+    const newEntry = {
+      id: `sc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: finalName,
+      savedAt: new Date().toISOString(),
+      inputs: { ...currentInputs }
+    };
+    const nextList = [newEntry, ...savedScenarios].slice(0, 12);
+    persistScenarios(nextList);
+    setActiveSavedId(newEntry.id);
+    setCustomScenarioName('');
+    setSaveFeedback(true);
+    setTimeout(() => setSaveFeedback(false), 2200);
+  };
 
-  // Calculate dynamic property tax rate for display
-  const effectiveTaxRate = homePrice > 0 ? (propertyTax / homePrice) * 100 : 0;
+  const handleLoadScenario = (scenarioItem) => {
+    const inp = scenarioItem.inputs;
+    if (!inp) return;
+    setActiveTab(inp.activeTab === 'dscr' ? 'dscr' : 'standard');
+    setHomePrice(inp.homePrice ?? 500000);
+    setDownPaymentPct(inp.downPaymentPct ?? 20);
+    setInterestRate(inp.interestRate ?? 6.5);
+    setLoanTerm(inp.loanTerm ?? 30);
+    setManualTax(true);
+    setPropertyTax(inp.propertyTax ?? 6250);
+    setManualIns(true);
+    setHomeInsurance(inp.homeInsurance ?? 1750);
+    setMonthlyHoa(inp.monthlyHoa ?? 0);
+    setClosingCosts(inp.closingCosts ?? 0);
+    setLenderCredits(inp.lenderCredits ?? 0);
+    if (typeof inp.monthlyRent === 'number') setMonthlyRent(inp.monthlyRent);
+    setActiveSavedId(scenarioItem.rawId || scenarioItem.id || null);
+    setCustomScenarioName('');
+  };
+
+  const handleDeleteSavedScenario = (e, id) => {
+    e.stopPropagation();
+    const nextList = savedScenarios.filter((s) => s.id !== id);
+    persistScenarios(nextList);
+    if (activeSavedId === id) setActiveSavedId(null);
+  };
+
+  const comparableScenarios = useMemo(() => {
+    const items = [];
+    const currentSnap = JSON.stringify(currentInputs);
+
+    const savedItems = savedScenarios.map((sc) => ({
+      id: `saved:${sc.id}`,
+      rawId: sc.id,
+      name: sc.name,
+      sourceLabel: 'Saved on Device',
+      inputs: sc.inputs,
+      metrics: computeScenarioMetrics(sc.inputs)
+    }));
+
+    const matchesExisting = savedItems.some(
+      (item) => JSON.stringify(item.inputs) === currentSnap
+    );
+
+    if (!matchesExisting) {
+      items.push({
+        id: 'current',
+        name: customScenarioName.trim() || defaultScenarioName,
+        sourceLabel: 'Current',
+        inputs: currentInputs,
+        metrics: currentMetrics
+      });
+    }
+
+    items.push(...savedItems);
+    return items;
+  }, [currentInputs, currentMetrics, savedScenarios, customScenarioName, defaultScenarioName]);
 
   // --- Calculation Logic: Utility (What's Missing) ---
   let solvedPrincipal = uPrincipal;
@@ -90,18 +354,24 @@ const Calculator = () => {
   if (activeTab === 'utility') {
     const safePrincipal = uPrincipal || 0;
     const safeRate = uRate || 0;
-    const safeTerm = uTerm || 1; // Prevent division by zero
+    const safeTerm = uTerm || 1;
     const safePayment = uPayment || 0;
 
     try {
       if (solveFor === 'payment') {
-        const i = (safeRate / 100) / 12;
-        solvedPayment = i === 0 ? (safePrincipal / safeTerm) : safePrincipal * (i * Math.pow(1 + i, safeTerm)) / (Math.pow(1 + i, safeTerm) - 1);
+        const i = safeRate / 100 / 12;
+        solvedPayment =
+          i === 0
+            ? safePrincipal / safeTerm
+            : (safePrincipal * (i * Math.pow(1 + i, safeTerm))) / (Math.pow(1 + i, safeTerm) - 1);
       } else if (solveFor === 'principal') {
-        const i = (safeRate / 100) / 12;
-        solvedPrincipal = i === 0 ? (safePayment * safeTerm) : safePayment * (Math.pow(1 + i, safeTerm) - 1) / (i * Math.pow(1 + i, safeTerm));
+        const i = safeRate / 100 / 12;
+        solvedPrincipal =
+          i === 0
+            ? safePayment * safeTerm
+            : (safePayment * (Math.pow(1 + i, safeTerm) - 1)) / (i * Math.pow(1 + i, safeTerm));
       } else if (solveFor === 'term') {
-        const i = (safeRate / 100) / 12;
+        const i = safeRate / 100 / 12;
         if (i === 0) {
           solvedTerm = safePrincipal / (safePayment || 1);
         } else {
@@ -114,24 +384,27 @@ const Calculator = () => {
         let guessRate = 0;
         for (let iter = 0; iter < 100; iter++) {
           guessRate = (low + high) / 2;
-          const i = (guessRate / 100) / 12;
-          const pmt = safePrincipal * (i * Math.pow(1 + i, safeTerm)) / (Math.pow(1 + i, safeTerm) - 1);
+          const i = guessRate / 100 / 12;
+          const pmt =
+            (safePrincipal * (i * Math.pow(1 + i, safeTerm))) / (Math.pow(1 + i, safeTerm) - 1);
           if (pmt > safePayment) high = guessRate;
           else low = guessRate;
         }
         solvedRate = guessRate;
       }
     } catch (e) {
-      console.error("Calculation Error", e);
+      console.error('Calculation Error', e);
     }
   }
 
   // --- Copy to Clipboard Logic ---
   const handleCopy = async () => {
     let text = `Insider Mortgage\n\n`;
-    
+
     if (activeTab !== 'utility') {
+      text += `Scenario: ${customScenarioName.trim() || defaultScenarioName}\n`;
       text += `Property Value: ${formatCurrency(homePrice)}\n`;
+      text += `Down Payment (${downPaymentPct}%): ${formatCurrency(downPaymentAmount)}\n`;
       text += `Loan Amount: ${formatCurrency(loanAmount)}\n`;
       text += `Interest Rate: ${interestRate}%\n`;
       text += `Term: ${loanTerm} Years\n\n`;
@@ -140,8 +413,13 @@ const Calculator = () => {
       text += `Property Taxes: ${formatCurrency(monthlyTax)}\n`;
       text += `Homeowners Insurance: ${formatCurrency(monthlyInsurance)}\n`;
       if (safeHoa > 0) text += `HOA Fees: ${formatCurrency(safeHoa)}\n`;
-      text += `Total Monthly Payment: ${formatCurrency(totalPayment)}\n`;
-      
+      text += `Total Monthly Payment: ${formatCurrency(totalPayment)}\n\n`;
+      text += `--- Cash to Close Summary ---\n`;
+      text += `Down Payment: ${formatCurrency(downPaymentAmount)}\n`;
+      text += `Closing Costs: ${formatCurrency(safeClosingCosts)}\n`;
+      text += `Lender Credits: -${formatCurrency(safeLenderCredits)}\n`;
+      text += `Estimated Cash to Close: ${formatCurrency(estimatedCashToClose)}\n`;
+
       if (activeTab === 'dscr') {
         text += `\n--- Cash Flow Analysis ---\n`;
         text += `Expected Rent: ${formatCurrency(monthlyRent)}\n`;
@@ -169,23 +447,27 @@ const Calculator = () => {
       <div className="container">
         <div className="solutions-header">
           <h2>Interactive Active Calculator</h2>
-          <p>Estimate your monthly payments, analyze an investment property's cash flow, or use the Utility Calculator to solve for a missing variable.</p>
+          <p>
+            Estimate your monthly payments, compare closing costs and lender credits, analyze an
+            investment property&apos;s cash flow, or use the Utility Calculator to solve for a
+            missing variable.
+          </p>
         </div>
 
         <div className="calc-tabs">
-          <button 
+          <button
             className={`calc-tab ${activeTab === 'standard' ? 'active' : ''}`}
             onClick={() => setActiveTab('standard')}
           >
             Standard Purchase
           </button>
-          <button 
+          <button
             className={`calc-tab ${activeTab === 'dscr' ? 'active' : ''}`}
             onClick={() => setActiveTab('dscr')}
           >
             DSCR / Investment
           </button>
-          <button 
+          <button
             className={`calc-tab ${activeTab === 'utility' ? 'active' : ''}`}
             onClick={() => setActiveTab('utility')}
           >
@@ -196,76 +478,139 @@ const Calculator = () => {
         <div className="calc-grid">
           <div className="calc-form">
             <div className="calc-inputs">
-              
               {/* --- STANDARD & DSCR TAB INPUTS --- */}
               {activeTab !== 'utility' && (
                 <>
                   <div className="form-group">
                     <label className="form-label">Property Value ($)</label>
-                    <NumericFormat 
-                      value={homePrice} 
-                      onValueChange={(values) => setHomePrice(values.floatValue || 0)}
-                      thousandSeparator={true} 
-                      className="form-input" 
+                    <NumericFormat
+                      value={homePrice}
+                      onValueChange={(values) => {
+                        setHomePrice(values.floatValue || 0);
+                        setActiveSavedId(null);
+                      }}
+                      thousandSeparator={true}
+                      className="form-input"
                     />
                   </div>
                   <div className="form-group">
                     <label className="form-label">Down Payment (%)</label>
-                    <input type="number" className="form-input" value={downPaymentPct} onChange={(e) => setDownPaymentPct(parseInput(e.target.value))} />
+                    <input
+                      type="number"
+                      className="form-input"
+                      value={downPaymentPct}
+                      onChange={(e) => {
+                        setDownPaymentPct(parseInput(e.target.value));
+                        setActiveSavedId(null);
+                      }}
+                    />
                   </div>
                   <div className="form-group">
                     <label className="form-label">Interest Rate (%)</label>
-                    <input type="number" step="0.1" className="form-input" value={interestRate} onChange={(e) => setInterestRate(parseInput(e.target.value))} />
+                    <input
+                      type="number"
+                      step="0.125"
+                      className="form-input"
+                      value={interestRate}
+                      onChange={(e) => {
+                        setInterestRate(parseInput(e.target.value));
+                        setActiveSavedId(null);
+                      }}
+                    />
                   </div>
                   <div className="form-group">
                     <label className="form-label">Loan Term (Years)</label>
-                    <select className="form-select" value={loanTerm} onChange={(e) => setLoanTerm(parseInput(e.target.value))}>
+                    <select
+                      className="form-select"
+                      value={loanTerm}
+                      onChange={(e) => {
+                        setLoanTerm(parseInput(e.target.value));
+                        setActiveSavedId(null);
+                      }}
+                    >
                       <option value={30}>30 Years</option>
+                      <option value={20}>20 Years</option>
                       <option value={15}>15 Years</option>
                     </select>
                   </div>
                   <div className="form-group">
                     <label className="form-label">Annual Property Tax ($)</label>
-                    <NumericFormat 
-                      value={propertyTax} 
+                    <NumericFormat
+                      value={propertyTax}
                       onValueChange={(values) => {
                         setManualTax(true);
                         setPropertyTax(values.floatValue || 0);
+                        setActiveSavedId(null);
                       }}
-                      thousandSeparator={true} 
-                      className="form-input" 
+                      thousandSeparator={true}
+                      className="form-input"
                     />
                   </div>
                   <div className="form-group">
                     <label className="form-label">Annual Insurance ($)</label>
-                    <NumericFormat 
-                      value={homeInsurance} 
+                    <NumericFormat
+                      value={homeInsurance}
                       onValueChange={(values) => {
                         setManualIns(true);
                         setHomeInsurance(values.floatValue || 0);
+                        setActiveSavedId(null);
                       }}
-                      thousandSeparator={true} 
-                      className="form-input" 
+                      thousandSeparator={true}
+                      className="form-input"
                     />
                   </div>
                   <div className="form-group">
                     <label className="form-label">Monthly HOA Fees ($)</label>
-                    <NumericFormat 
-                      value={monthlyHoa} 
-                      onValueChange={(values) => setMonthlyHoa(values.floatValue || 0)}
-                      thousandSeparator={true} 
-                      className="form-input" 
+                    <NumericFormat
+                      value={monthlyHoa}
+                      onValueChange={(values) => {
+                        setMonthlyHoa(values.floatValue || 0);
+                        setActiveSavedId(null);
+                      }}
+                      thousandSeparator={true}
+                      className="form-input"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Closing Costs ($)</label>
+                    <NumericFormat
+                      value={closingCosts}
+                      onValueChange={(values) => {
+                        setClosingCosts(values.floatValue || 0);
+                        setActiveSavedId(null);
+                      }}
+                      thousandSeparator={true}
+                      allowNegative={false}
+                      prefix="$"
+                      className="form-input"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Lender Credits ($)</label>
+                    <NumericFormat
+                      value={lenderCredits}
+                      onValueChange={(values) => {
+                        setLenderCredits(values.floatValue || 0);
+                        setActiveSavedId(null);
+                      }}
+                      thousandSeparator={true}
+                      allowNegative={false}
+                      prefix="$"
+                      className="form-input"
                     />
                   </div>
 
                   {activeTab === 'dscr' && (
-                    <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                    <div className="form-group">
                       <label className="form-label">Expected Monthly Gross Rent ($)</label>
-                      <NumericFormat 
-                        value={monthlyRent} 
-                        onValueChange={(values) => setMonthlyRent(values.floatValue || 0)}
-                        thousandSeparator={true} 
-                        className="form-input" 
+                      <NumericFormat
+                        value={monthlyRent}
+                        onValueChange={(values) => {
+                          setMonthlyRent(values.floatValue || 0);
+                          setActiveSavedId(null);
+                        }}
+                        thousandSeparator={true}
+                        className="form-input"
                       />
                     </div>
                   )}
@@ -277,7 +622,11 @@ const Calculator = () => {
                 <>
                   <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                     <label className="form-label">Solve For</label>
-                    <select className="form-select" value={solveFor} onChange={(e) => setSolveFor(e.target.value)}>
+                    <select
+                      className="form-select"
+                      value={solveFor}
+                      onChange={(e) => setSolveFor(e.target.value)}
+                    >
                       <option value="payment">Monthly Payment</option>
                       <option value="principal">Loan Amount (Principal)</option>
                       <option value="term">Term (Months)</option>
@@ -287,62 +636,103 @@ const Calculator = () => {
 
                   <div className="form-group">
                     <label className="form-label">Loan Amount ($)</label>
-                    <NumericFormat 
-                      value={solveFor === 'principal' ? solvedPrincipal : uPrincipal} 
+                    <NumericFormat
+                      value={solveFor === 'principal' ? solvedPrincipal : uPrincipal}
                       onValueChange={(values) => setUPrincipal(values.floatValue || 0)}
-                      thousandSeparator={true} 
+                      thousandSeparator={true}
                       decimalScale={2}
-                      className="form-input" 
+                      className="form-input"
                       disabled={solveFor === 'principal'}
-                      style={solveFor === 'principal' ? { backgroundColor: 'var(--bg-color)', borderColor: 'var(--secondary)', color: 'var(--secondary)', fontWeight: 'bold' } : {}}
+                      style={
+                        solveFor === 'principal'
+                          ? {
+                              backgroundColor: 'var(--bg-color)',
+                              borderColor: 'var(--secondary)',
+                              color: 'var(--secondary)',
+                              fontWeight: 'bold'
+                            }
+                          : {}
+                      }
                     />
                   </div>
 
                   <div className="form-group">
                     <label className="form-label">Interest Rate (%)</label>
-                    <input 
-                      type="number" 
+                    <input
+                      type="number"
                       step="0.001"
-                      className="form-input" 
-                      value={solveFor === 'rate' ? solvedRate.toFixed(3) : uRate} 
-                      onChange={(e) => setURate(parseInput(e.target.value))} 
+                      className="form-input"
+                      value={solveFor === 'rate' ? solvedRate.toFixed(3) : uRate}
+                      onChange={(e) => setURate(parseInput(e.target.value))}
                       disabled={solveFor === 'rate'}
-                      style={solveFor === 'rate' ? { backgroundColor: 'var(--bg-color)', borderColor: 'var(--secondary)', color: 'var(--secondary)', fontWeight: 'bold' } : {}}
+                      style={
+                        solveFor === 'rate'
+                          ? {
+                              backgroundColor: 'var(--bg-color)',
+                              borderColor: 'var(--secondary)',
+                              color: 'var(--secondary)',
+                              fontWeight: 'bold'
+                            }
+                          : {}
+                      }
                     />
                   </div>
 
                   <div className="form-group">
                     <label className="form-label">Term (Months)</label>
-                    <input 
-                      type="number" 
-                      className="form-input" 
-                      value={solveFor === 'term' ? (isNaN(solvedTerm) ? 0 : solvedTerm.toFixed(1)) : uTerm} 
-                      onChange={(e) => setUTerm(parseInput(e.target.value))} 
+                    <input
+                      type="number"
+                      className="form-input"
+                      value={
+                        solveFor === 'term'
+                          ? isNaN(solvedTerm)
+                            ? 0
+                            : solvedTerm.toFixed(1)
+                          : uTerm
+                      }
+                      onChange={(e) => setUTerm(parseInput(e.target.value))}
                       disabled={solveFor === 'term'}
-                      style={solveFor === 'term' ? { backgroundColor: 'var(--bg-color)', borderColor: 'var(--secondary)', color: 'var(--secondary)', fontWeight: 'bold' } : {}}
+                      style={
+                        solveFor === 'term'
+                          ? {
+                              backgroundColor: 'var(--bg-color)',
+                              borderColor: 'var(--secondary)',
+                              color: 'var(--secondary)',
+                              fontWeight: 'bold'
+                            }
+                          : {}
+                      }
                     />
                   </div>
 
                   <div className="form-group">
                     <label className="form-label">Monthly Payment ($)</label>
-                    <NumericFormat 
-                      value={solveFor === 'payment' ? solvedPayment : uPayment} 
+                    <NumericFormat
+                      value={solveFor === 'payment' ? solvedPayment : uPayment}
                       onValueChange={(values) => setUPayment(values.floatValue || 0)}
-                      thousandSeparator={true} 
+                      thousandSeparator={true}
                       decimalScale={2}
-                      className="form-input" 
+                      className="form-input"
                       disabled={solveFor === 'payment'}
-                      style={solveFor === 'payment' ? { backgroundColor: 'var(--bg-color)', borderColor: 'var(--secondary)', color: 'var(--secondary)', fontWeight: 'bold' } : {}}
+                      style={
+                        solveFor === 'payment'
+                          ? {
+                              backgroundColor: 'var(--bg-color)',
+                              borderColor: 'var(--secondary)',
+                              color: 'var(--secondary)',
+                              fontWeight: 'bold'
+                            }
+                          : {}
+                      }
                     />
                   </div>
                 </>
               )}
-
             </div>
           </div>
 
           <div className="calc-results" style={{ position: 'relative' }}>
-            <button 
+            <button
               onClick={handleCopy}
               style={{
                 position: 'absolute',
@@ -360,8 +750,8 @@ const Calculator = () => {
                 gap: '0.4rem',
                 transition: 'all 0.2s ease'
               }}
-              onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.2)'}
-              onMouseOut={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
+              onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.2)')}
+              onMouseOut={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
             >
               {copied ? '✅ Copied!' : '📋 Copy Results'}
             </button>
@@ -376,7 +766,7 @@ const Calculator = () => {
                   <span>{formatCurrency(loanAmount)}</span>
                 </div>
                 <div className="result-item">
-                  <span>Principal & Interest</span>
+                  <span>Principal &amp; Interest</span>
                   <span>{formatCurrency(principalInterest)}</span>
                 </div>
                 <div className="result-item">
@@ -397,26 +787,61 @@ const Calculator = () => {
                   <span>Total Monthly Payment</span>
                   <span>{formatCurrency(totalPayment)}</span>
                 </div>
+
+                {/* Cash to Close Breakdown */}
+                <div className="calc-cash-to-close-block">
+                  <div className="calc-cash-to-close-heading">Estimated Cash to Close</div>
+                  <div className="result-item result-item--compact">
+                    <span>Down Payment ({downPaymentPct}%)</span>
+                    <span>{formatCurrency(downPaymentAmount)}</span>
+                  </div>
+                  <div className="result-item result-item--compact">
+                    <span>Closing Costs</span>
+                    <span>{formatCurrency(safeClosingCosts)}</span>
+                  </div>
+                  {safeLenderCredits > 0 && (
+                    <div className="result-item result-item--compact">
+                      <span>Lender Credits</span>
+                      <span style={{ color: '#6EE7B7', fontWeight: 600 }}>
+                        -{formatCurrency(safeLenderCredits)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="result-item result-item--compact result-item--cash-total">
+                    <span>Estimated Cash to Close</span>
+                    <span>{formatCurrency(estimatedCashToClose)}</span>
+                  </div>
+                </div>
+
                 {activeTab === 'dscr' && (
                   <>
-                    <div className="result-item" style={{ marginTop: '1rem' }}>
+                    <div className="result-item" style={{ marginTop: '0.75rem' }}>
                       <span>Expected Rent</span>
                       <span>{formatCurrency(monthlyRent)}</span>
                     </div>
                     <div className={`dscr-alert ${dscrRatio >= 1 ? 'dscr-good' : 'dscr-bad'}`}>
-                      DSCR Ratio: {formatNumber(dscrRatio, 2)} 
-                      {dscrRatio >= 1.2 ? ' (Excellent)' : dscrRatio >= 1 ? ' (Qualifies)' : ' (Needs Higher Rent or Down Payment)'}
+                      DSCR Ratio: {formatNumber(dscrRatio, 2)}
+                      {dscrRatio >= 1.2
+                        ? ' (Excellent)'
+                        : dscrRatio >= 1
+                        ? ' (Qualifies)'
+                        : ' (Needs Higher Rent or Down Payment)'}
                     </div>
                   </>
                 )}
               </>
             ) : (
               <>
-                <h3 style={{ color: 'white', marginBottom: '1.5rem', paddingRight: '100px' }}>Utility Solution</h3>
+                <h3 style={{ color: 'white', marginBottom: '1.5rem', paddingRight: '100px' }}>
+                  Utility Solution
+                </h3>
                 <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
                   Select the variable you want to solve for in the dropdown.
                 </p>
-                <div className="result-item total" style={{ borderTop: 'none', marginTop: 0, paddingTop: 0 }}>
+                <div
+                  className="result-item total"
+                  style={{ borderTop: 'none', marginTop: 0, paddingTop: 0 }}
+                >
                   <span style={{ fontSize: '1.1rem' }}>
                     {solveFor === 'payment' && 'Calculated Payment'}
                     {solveFor === 'principal' && 'Calculated Loan Amount'}
@@ -427,37 +852,163 @@ const Calculator = () => {
                     {solveFor === 'payment' && formatCurrency(solvedPayment)}
                     {solveFor === 'principal' && formatCurrency(solvedPrincipal)}
                     {solveFor === 'rate' && `${formatNumber(solvedRate, 3)}%`}
-                    {solveFor === 'term' && (isNaN(solvedTerm) ? 'N/A' : `${formatNumber(solvedTerm, 0)} mos`)}
+                    {solveFor === 'term' &&
+                      (isNaN(solvedTerm) ? 'N/A' : `${formatNumber(solvedTerm, 0)} mos`)}
                   </span>
                 </div>
-                
-                {/* Detailed breakdown listed below as requested */}
-                <div style={{ marginTop: '1.5rem', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '1rem' }}>
+
+                <div
+                  style={{
+                    marginTop: '1.5rem',
+                    borderTop: '1px solid rgba(255,255,255,0.1)',
+                    paddingTop: '1rem'
+                  }}
+                >
                   <div className="result-item">
                     <span>Monthly Payment</span>
-                    <span>{formatCurrency(solveFor === 'payment' ? solvedPayment : uPayment)}</span>
+                    <span>
+                      {formatCurrency(solveFor === 'payment' ? solvedPayment : uPayment)}
+                    </span>
                   </div>
                   <div className="result-item">
                     <span>Loan Amount</span>
-                    <span>{formatCurrency(solveFor === 'principal' ? solvedPrincipal : uPrincipal)}</span>
+                    <span>
+                      {formatCurrency(solveFor === 'principal' ? solvedPrincipal : uPrincipal)}
+                    </span>
                   </div>
                   <div className="result-item">
                     <span>Interest Rate</span>
-                    <span>{formatNumber(solveFor === 'rate' ? solvedRate : uRate, 3)}%</span>
+                    <span>
+                      {formatNumber(solveFor === 'rate' ? solvedRate : uRate, 3)}%
+                    </span>
                   </div>
                   <div className="result-item">
                     <span>Term (Months)</span>
-                    <span>{formatNumber(solveFor === 'term' ? solvedTerm : uTerm, 0)}</span>
+                    <span>
+                      {formatNumber(solveFor === 'term' ? solvedTerm : uTerm, 0)}
+                    </span>
                   </div>
                 </div>
               </>
             )}
           </div>
         </div>
+
+        {/* Save, Compare & Email Scenarios Toolbar (Standard & DSCR tabs) */}
+        {activeTab !== 'utility' && (
+          <div className="calc-scenarios-bar">
+            <div className="calc-scenarios-bar-header">
+              <div>
+                <div className="calc-scenarios-kicker">Save, Compare &amp; Share</div>
+                <p className="calc-scenarios-notice">
+                  Scenarios are saved in your browser&apos;s <strong>local storage</strong> on this
+                  device. You can share or back them up anytime by emailing your scenarios to
+                  yourself or directly to Team Insider.
+                </p>
+              </div>
+            </div>
+
+            <div className="calc-scenarios-controls">
+              <div className="calc-scenario-name-wrap">
+                <label className="calc-scenario-name-label" htmlFor="calc-scenario-name-input">
+                  Scenario Name (optional — defaults to Loan Amount · Rate · Down Payment)
+                </label>
+                <input
+                  id="calc-scenario-name-input"
+                  type="text"
+                  className="form-input"
+                  value={customScenarioName}
+                  onChange={(e) => setCustomScenarioName(e.target.value)}
+                  placeholder={defaultScenarioName}
+                />
+              </div>
+
+              <div className="calc-scenarios-buttons">
+                <button
+                  type="button"
+                  className="calc-action-btn calc-action-btn--save"
+                  onClick={handleSaveScenario}
+                >
+                  {saveFeedback ? '✓ Saved on Device!' : '💾 Save Scenario'}
+                </button>
+                <button
+                  type="button"
+                  className="calc-action-btn calc-action-btn--compare"
+                  onClick={() => setIsCompareOpen(true)}
+                >
+                  ⚖️ Compare Scenarios
+                  {savedScenarios.length > 0 && (
+                    <span className="calc-count-badge">{savedScenarios.length}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="calc-action-btn calc-action-btn--email"
+                  onClick={() => setIsEmailOpen(true)}
+                >
+                  ✉️ Email Scenarios
+                </button>
+              </div>
+            </div>
+
+            {savedScenarios.length > 0 && (
+              <div className="calc-saved-list">
+                <div className="calc-saved-list-label">
+                  Saved Scenarios on this Device (click to load):
+                </div>
+                <div className="calc-saved-pills">
+                  {savedScenarios.map((sc) => {
+                    const isActive = activeSavedId === sc.id;
+                    return (
+                      <div
+                        key={sc.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleLoadScenario(sc)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleLoadScenario(sc);
+                          }
+                        }}
+                        className={`calc-saved-pill ${isActive ? 'is-active' : ''}`}
+                      >
+                        <span>{sc.name}</span>
+                        <button
+                          type="button"
+                          className="calc-saved-pill-delete"
+                          onClick={(e) => handleDeleteSavedScenario(e, sc.id)}
+                          aria-label={`Delete saved scenario ${sc.name}`}
+                          title="Remove from this device"
+                        >
+                          &times;
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
+      <CalculatorCompareModal
+        isOpen={isCompareOpen}
+        onClose={() => setIsCompareOpen(false)}
+        availableScenarios={comparableScenarios}
+        onLoadScenario={handleLoadScenario}
+        onOpenEmail={() => setIsEmailOpen(true)}
+      />
+
+      <CalculatorEmailModal
+        isOpen={isEmailOpen}
+        onClose={() => setIsEmailOpen(false)}
+        scenarioOptions={comparableScenarios}
+        buildShareUrl={buildShareUrlForInputs}
+      />
     </section>
   );
 };
 
 export default Calculator;
-

@@ -43,6 +43,7 @@ const EMPTY_FORM = {
   name: '',
   email: '',
   phone: '',
+  referralAndNotes: '',
   category: '',
   preferredDays: [],
   preferredTimes: [],
@@ -406,6 +407,20 @@ const ScheduleCallForm = ({
                   We&apos;ll use this to follow up on your consultation request.
                 </span>
               )}
+            </div>
+
+            <div className="consult-field-group">
+              <label className="consult-label">
+                Who referred you, and anything you&apos;d like us to know?
+              </label>
+              <textarea
+                name="referralAndNotes"
+                rows={2}
+                className="consult-pill-textarea"
+                value={formData.referralAndNotes}
+                onChange={handleChange}
+                placeholder="e.g., Referred by my CPA / looking to buy in the next 3 months..."
+              />
             </div>
 
             <div className="consult-field-group">

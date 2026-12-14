@@ -32,9 +32,9 @@ function clean_text($val) {
 
 function row_html($label, $value) {
     $safeLabel = htmlspecialchars((string)$label, ENT_QUOTES, 'UTF-8');
-    $safeVal = htmlspecialchars($value !== '' ? (string)$value : '—', ENT_QUOTES, 'UTF-8');
+    $safeVal = nl2br(htmlspecialchars($value !== '' ? (string)$value : '—', ENT_QUOTES, 'UTF-8'));
     return "<tr>"
-        . "<td style=\"padding:8px 12px;border:1px solid #cbd5e1;font-weight:bold;background:#f8fafc;width:40%;\">{$safeLabel}</td>"
+        . "<td style=\"padding:8px 12px;border:1px solid #cbd5e1;font-weight:bold;background:#f8fafc;width:40%;vertical-align:top;\">{$safeLabel}</td>"
         . "<td style=\"padding:8px 12px;border:1px solid #cbd5e1;\">{$safeVal}</td>"
         . "</tr>";
 }

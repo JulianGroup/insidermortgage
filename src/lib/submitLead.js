@@ -60,6 +60,7 @@ function getPageContext(defaultSource) {
 }
 
 const OPTIONAL_DETAIL_LABELS = {
+  referralAndNotes: "Who Referred You / Anything You'd Like Us to Know",
   propertyAddress: 'Property Address',
   propertyValue: 'Estimated Property Value',
   loanBalance: 'Current Loan Balance',

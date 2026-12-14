@@ -2,163 +2,408 @@
 import React from 'react';
 import Link from 'next/link';
 
+const GEEK_OUT_CATEGORIES = [
+  {
+    id: 'calculators',
+    title: 'Calculators',
+    badge: 'INTERACTIVE TOOLS',
+    subtitle: 'Interactive mortgage, tax-savings, payoff, and investment calculators built to run real numbers side by side.',
+    items: [
+      {
+        title: 'Interactive Active Calculator',
+        href: '/geek-out/interactive-active-calculator',
+        description:
+          'Estimate monthly payments, compare Conventional, FHA, VA, Bank Statement, and DSCR scenarios with closing costs and lender credits, or solve for missing mortgage variables.'
+      },
+      {
+        title: 'Investment Analyzer (1–4 Unit Rental Properties)',
+        href: '/tools/rental-analyzer',
+        description:
+          'Evaluate rental properties using key financial metrics including cash flow, Cash-on-Cash Return, and 10-year projected equity. Compare properties side by side to find investments that fit your goals.'
+      },
+      {
+        title: 'California Prop 19 Tax Transfer Calculator',
+        href: '/CAprop-19-calculator',
+        description:
+          'Calculate your property tax savings under Prop 19 and compare replacement homes side by side. See how homeowners 55+ can transfer their low tax base.'
+      },
+      {
+        title: 'Blended Rate Calculator',
+        href: '/geek-out/weighted-average',
+        description:
+          'Calculate the blended interest rate across multiple forms of debt and compare total monthly payments.'
+      },
+      {
+        title: 'Payoff Time Calculator',
+        href: '/geek-out/payoff-calculator',
+        description:
+          'Model refinancing or extra principal payments to see how many months and years you can shave off your loan.'
+      },
+      {
+        title: 'First-Time Buyer Tax Savings Calculator',
+        href: '/geek-out/first-time-buyer-tax-savings',
+        description:
+          'Estimate potential federal and California income tax savings from mortgage interest and property tax deductions.'
+      }
+    ]
+  },
+  {
+    id: 'resources',
+    title: 'Resources',
+    badge: 'MARKET DATA & LIMITS',
+    subtitle: 'Live bond market trackers, historical rate data, and county loan limit reference tools.',
+    items: [
+      {
+        title: 'MBS Rate Watch',
+        href: '/geek-out/mbs-rate-watch',
+        description:
+          'Live Mortgage-Backed Securities (UMBS 30YR 6.0, 6.5, 7.0) and US 10-Year Treasury Note tracker that auto-updates every minute.'
+      },
+      {
+        title: 'U.S. Prime Rate History',
+        href: '/geek-out/prime-rate-history',
+        description:
+          'Current U.S. Prime Rate, FOMC interest rate vote updates, and every Prime Rate change over the last 10 years (newest to oldest).'
+      },
+      {
+        title: 'Yield Curve',
+        href: '/geek-out/yield-curve',
+        description:
+          'Interactive chart tracking the Treasury Yield Curve to understand its impact on mortgage rates.'
+      },
+      {
+        title: '2027 & 2026 County Loan Limits',
+        href: '/geek-out/loan-limits',
+        description:
+          'Look up the new 2027 (and 2026) maximum conforming and high-balance loan limits by state and county for 1–4 unit properties.'
+      }
+    ]
+  }
+];
+
 export default function GeekOut() {
-  const tools = [
-    {
-      title: "MBS Rate Watch",
-      description: "Live Mortgage-Backed Securities (UMBS 30YR 6.0, 6.5, 7.0) and US 10-Year Treasury Note tracker that auto-updates every minute.",
-      href: "/geek-out/mbs-rate-watch",
-      icon: (
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'40px', height:'40px'}}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-        </svg>
-      )
-    },
-    {
-      title: "U.S. Prime Rate History",
-      description: "Current U.S. Prime Rate, FOMC interest rate vote updates, and every Prime Rate change over the last 10 years (newest to oldest).",
-      href: "/geek-out/prime-rate-history",
-      icon: (
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'40px', height:'40px'}}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      )
-    },
-    {
-      title: "Yield Curve",
-      description: "Interactive chart tracking the Treasury Yield Curve to understand its impact on mortgage rates.",
-      href: "/geek-out/yield-curve",
-      icon: (
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'40px', height:'40px'}}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-        </svg>
-      )
-    },
-    {
-      title: "Blended Rate Calculator",
-      description: "Calculate the blended interest rate across multiple forms of debt and total monthly payments.",
-      href: "/geek-out/weighted-average",
-      icon: (
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'40px', height:'40px'}}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-        </svg>
-      )
-    },
-    {
-      title: "Payoff Time Calculator",
-      description: "Model refinancing or extra principal payments to see how many months you can shave off your loan.",
-      href: "/geek-out/payoff-calculator",
-      icon: (
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'40px', height:'40px'}}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      )
-    },
-    {
-      title: "Interactive Active Calculator",
-      description: "Estimate monthly payments, analyze investment property cash flow, or solve for missing mortgage variables.",
-      href: "/geek-out/interactive-active-calculator",
-      icon: (
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'40px', height:'40px'}}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-        </svg>
-      )
-    },
-    {
-      title: "2027 & 2026 County Loan Limits",
-      description: "Lookup the new 2027 (and 2026) maximum conforming and high-balance loan limits by state and county for 1-4 unit properties.",
-      href: "/geek-out/loan-limits",
-      icon: (
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'40px', height:'40px'}}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      )
-    },
-    {
-      title: (
-        <>
-          Investment Analyzer
-          <br />
-          1-4 Unit Rental Properties
-        </>
-      ),
-      description: "Evaluate rental properties using key financial metrics, including cash flow, Cash-on-Cash Returns, and 10-year projected equity. Compare properties side by side to find investments that fit your goals.",
-      href: "/tools/rental-analyzer",
-      icon: (
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'40px', height:'40px'}}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-        </svg>
-      )
-    },
-    {
-      title: "California Prop 19 Tax Transfer Calculator",
-      description: "Calculate your property tax savings under Prop 19. See how seniors 55+ can transfer their low tax base when buying a replacement home.",
-      href: "/CAprop-19-calculator",
-      icon: (
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'40px', height:'40px'}}>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-        </svg>
-      )
-    }
-  ];
+  const totalItems = GEEK_OUT_CATEGORIES.reduce((sum, cat) => sum + cat.items.length, 0);
 
   return (
-    <main style={{ minHeight: '80vh', backgroundColor: 'var(--bg-color)' }}>
-      <section style={{ padding: '6rem 1rem 3rem', textAlign: 'center', backgroundColor: 'var(--primary)', color: 'white' }}>
-        <div className="container">
-          <h1 style={{ fontSize: '3rem', marginBottom: '1rem', color: 'white' }}>Geek Out</h1>
-          <p style={{ fontSize: '1.2rem', opacity: 0.9, maxWidth: '600px', margin: '0 auto' }}>
-            Deep dive into our analytical tools and financial calculators built specifically for data-driven real estate investors and homeowners.
-          </p>
-        </div>
-      </section>
+    <main className="go-toc-page">
+      <link
+        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Montserrat:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
 
-      <section className="section">
-        <div className="container">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2.5rem' }}>
-            {tools.map((tool, idx) => (
-              <Link key={idx} href={tool.href} style={{ textDecoration: 'none', color: 'inherit' }}>
-                <div 
-                  style={{ 
-                    padding: '2.5rem', 
-                    backgroundColor: 'white', 
-                    borderRadius: 'var(--radius-lg)', 
-                    boxShadow: 'var(--shadow-md)', 
-                    transition: 'all 0.3s ease', 
-                    height: '100%', 
-                    display: 'flex', 
-                    flexDirection: 'column',
-                    border: '1px solid rgba(0,0,0,0.05)'
-                  }}
-                  onMouseEnter={(e) => { 
-                    e.currentTarget.style.transform = 'translateY(-8px)'; 
-                    e.currentTarget.style.boxShadow = 'var(--shadow-xl)'; 
-                    e.currentTarget.style.borderColor = 'var(--accent)';
-                  }}
-                  onMouseLeave={(e) => { 
-                    e.currentTarget.style.transform = 'translateY(0)'; 
-                    e.currentTarget.style.boxShadow = 'var(--shadow-md)'; 
-                    e.currentTarget.style.borderColor = 'rgba(0,0,0,0.05)';
-                  }}
-                >
-                  <div style={{ color: 'var(--accent)', marginBottom: '1.5rem', padding: '1rem', backgroundColor: 'rgba(239, 181, 30, 0.1)', display: 'inline-flex', borderRadius: 'var(--radius-md)', alignSelf: 'flex-start' }}>
-                    {tool.icon}
-                  </div>
-                  <h3 style={{ marginBottom: '1rem', color: 'var(--primary)', fontSize: '1.5rem' }}>{tool.title}</h3>
-                  <p style={{ color: 'var(--text-secondary)', lineHeight: 1.7, fontSize: '1.1rem' }}>{tool.description}</p>
-                  
-                  <div style={{ marginTop: 'auto', paddingTop: '2rem', display: 'flex', alignItems: 'center', color: 'var(--accent)', fontWeight: 'bold', fontSize: '1.1rem' }}>
-                    Launch Tool
-                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{width:'20px', height:'20px', marginLeft:'0.5rem'}}>
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                    </svg>
-                  </div>
-                </div>
-              </Link>
+      {/* Header Banner (Matches TOC layout) */}
+      <section className="go-toc-hero">
+        <div className="go-toc-container">
+          <div className="go-toc-eyebrow-row">
+            <span className="go-toc-eyebrow">ANALYTICAL TOOLS &amp; DATA</span>
+            <span className="go-toc-total-pill">{totalItems} Tools &amp; Resources</span>
+          </div>
+          <h1>Geek Out</h1>
+          <p>
+            Deep dive into our interactive calculators and market data resources built specifically
+            for data-driven homebuyers, homeowners, and real estate investors.
+          </p>
+
+          {/* Quick Jump Links */}
+          <div className="go-toc-jump-nav">
+            {GEEK_OUT_CATEGORIES.map((cat) => (
+              <a key={cat.id} href={`#${cat.id}`} className="go-toc-jump-pill">
+                <span>{cat.title}</span>
+                <span className="go-toc-jump-count">{cat.items.length}</span>
+              </a>
             ))}
           </div>
         </div>
       </section>
+
+      {/* Categorized List Format */}
+      <section className="go-toc-body">
+        <div className="go-toc-container">
+          {GEEK_OUT_CATEGORIES.map((cat) => (
+            <div key={cat.id} id={cat.id} className="go-toc-category-section">
+              <div className="go-toc-category-header">
+                <div className="go-toc-category-title-row">
+                  <h2>{cat.title}</h2>
+                  <span className="go-toc-category-badge">{cat.badge}</span>
+                </div>
+                <p>{cat.subtitle}</p>
+              </div>
+
+              <ul className="go-toc-list">
+                {cat.items.map((item) => (
+                  <li key={item.href} className="go-toc-list-item">
+                    <Link href={item.href} className="go-toc-list-link">
+                      <div className="go-toc-item-main">
+                        <div className="go-toc-item-title-line">
+                          <span className="go-toc-item-title">{item.title}</span>
+                        </div>
+                        <p className="go-toc-item-desc">{item.description}</p>
+                      </div>
+
+                      <div className="go-toc-item-meta">
+                        <span className="go-toc-item-arrow">Open &rarr;</span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+        .go-toc-page {
+          font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+          background-color: #F8FAFC;
+          color: #0F172A;
+          min-height: 100vh;
+          padding-bottom: 5rem;
+        }
+
+        .go-toc-container {
+          max-width: 1060px;
+          margin: 0 auto;
+          padding: 0 4%;
+        }
+
+        .go-toc-hero {
+          background: linear-gradient(135deg, #061A33 0%, #0D2D56 100%);
+          color: #FFFFFF;
+          padding: 3.25rem 0 2.5rem 0;
+          border-bottom: 4px solid #F2C230;
+        }
+
+        .go-toc-eyebrow-row {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          margin-bottom: 0.85rem;
+          flex-wrap: wrap;
+        }
+
+        .go-toc-eyebrow {
+          display: inline-block;
+          font-family: 'Montserrat', sans-serif;
+          font-size: 0.74rem;
+          font-weight: 800;
+          letter-spacing: 1.5px;
+          color: #F2C230;
+          background: rgba(242, 194, 48, 0.14);
+          border: 1px solid rgba(242, 194, 48, 0.35);
+          padding: 0.3rem 0.8rem;
+          border-radius: 999px;
+        }
+
+        .go-toc-total-pill {
+          font-family: 'Montserrat', sans-serif;
+          font-size: 0.76rem;
+          font-weight: 700;
+          color: #E2E8F0;
+          background: rgba(255, 255, 255, 0.1);
+          padding: 0.3rem 0.75rem;
+          border-radius: 999px;
+        }
+
+        .go-toc-hero h1 {
+          font-family: 'Fraunces', Georgia, serif;
+          font-size: clamp(1.85rem, 3.4vw, 2.75rem);
+          margin: 0 0 0.6rem 0;
+          color: #FFFFFF;
+        }
+
+        .go-toc-hero p {
+          font-size: 1.02rem;
+          line-height: 1.6;
+          color: rgba(241, 245, 249, 0.85);
+          max-width: 700px;
+          margin: 0 0 1.65rem 0;
+        }
+
+        .go-toc-jump-nav {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.55rem;
+        }
+
+        .go-toc-jump-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.45rem;
+          padding: 0.45rem 0.9rem;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          color: #F8FAFC;
+          font-size: 0.82rem;
+          font-weight: 600;
+          text-decoration: none;
+          transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .go-toc-jump-pill:hover {
+          background: rgba(242, 194, 48, 0.2);
+          border-color: #F2C230;
+          color: #FFFFFF;
+        }
+
+        .go-toc-jump-count {
+          background: #F2C230;
+          color: #061A33;
+          font-family: 'Montserrat', sans-serif;
+          font-weight: 800;
+          font-size: 0.7rem;
+          padding: 0.08rem 0.42rem;
+          border-radius: 999px;
+        }
+
+        .go-toc-body {
+          padding-top: 3rem;
+        }
+
+        .go-toc-category-section {
+          margin-bottom: 3.25rem;
+          scroll-margin-top: 1.5rem;
+        }
+
+        .go-toc-category-header {
+          margin-bottom: 0.85rem;
+          padding-bottom: 0.65rem;
+          border-bottom: 2px solid #061A33;
+        }
+
+        .go-toc-category-title-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+          flex-wrap: wrap;
+        }
+
+        .go-toc-category-header h2 {
+          font-family: 'Fraunces', Georgia, serif;
+          font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+          color: #061A33;
+          margin: 0;
+        }
+
+        .go-toc-category-badge {
+          font-family: 'Montserrat', sans-serif;
+          font-size: 0.72rem;
+          font-weight: 800;
+          letter-spacing: 1px;
+          color: #061A33;
+          background: #F2C230;
+          padding: 0.22rem 0.65rem;
+          border-radius: 999px;
+        }
+
+        .go-toc-category-header p {
+          margin: 0.25rem 0 0 0;
+          font-size: 0.92rem;
+          color: #475569;
+        }
+
+        .go-toc-list {
+          list-style: none;
+          margin: 0;
+          padding: 0;
+          background: #FFFFFF;
+          border: 1px solid #E2E8F0;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+
+        .go-toc-list-item + .go-toc-list-item {
+          border-top: 1px solid #E2E8F0;
+        }
+
+        .go-toc-list-link {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1.5rem;
+          padding: 1rem 1.35rem;
+          text-decoration: none;
+          color: inherit;
+          transition: background-color 0.15s ease;
+        }
+
+        .go-toc-list-link:hover {
+          background-color: #F8FAFC;
+        }
+
+        .go-toc-item-main {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .go-toc-item-title-line {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
+          flex-wrap: wrap;
+          margin-bottom: 0.25rem;
+        }
+
+        .go-toc-item-title {
+          font-family: 'Montserrat', sans-serif;
+          font-size: 1rem;
+          font-weight: 700;
+          color: #061A33;
+          transition: color 0.15s ease;
+        }
+
+        .go-toc-list-link:hover .go-toc-item-title {
+          color: #B47D00;
+          text-decoration: underline;
+        }
+
+        .go-toc-item-desc {
+          margin: 0;
+          font-size: 0.9rem;
+          line-height: 1.45;
+          color: #475569;
+        }
+
+        .go-toc-item-meta {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+          flex-shrink: 0;
+        }
+
+        .go-toc-item-arrow {
+          font-family: 'Montserrat', sans-serif;
+          font-size: 0.82rem;
+          font-weight: 700;
+          color: #061A33;
+          white-space: nowrap;
+          transition: transform 0.15s ease, color 0.15s ease;
+        }
+
+        .go-toc-list-link:hover .go-toc-item-arrow {
+          color: #B47D00;
+          transform: translateX(3px);
+        }
+
+        @media (max-width: 720px) {
+          .go-toc-list-link {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.65rem;
+          }
+
+          .go-toc-item-meta {
+            width: 100%;
+            justify-content: flex-end;
+          }
+        }
+      `
+        }}
+      />
     </main>
   );
 }

@@ -70,8 +70,9 @@ const ScheduleCallForm = ({
   const [status, setStatus] = useState(null); // 'submitting', 'success', 'error'
 
   const isNavy = theme === 'navy';
+  const isAsap = formData.preferredDays.length === 1 && formData.preferredDays[0] === 'ASAP';
   const isAnyDay = formData.preferredDays.length === 0;
-  const isAnyTime = formData.preferredTimes.length === 0;
+  const isAnyTime = !isAsap && formData.preferredTimes.length === 0;
 
   const nameRef = useRef(null);
   const emailRef = useRef(null);
@@ -79,24 +80,42 @@ const ScheduleCallForm = ({
   const categoryRef = useRef(null);
 
   const handleSelectAnyDay = () => {
-    setFormData((prev) => ({ ...prev, preferredDays: [] }));
+    setFormData((prev) => ({
+      ...prev,
+      preferredDays: [],
+      preferredTimes: prev.preferredTimes.filter((t) => t !== 'ASAP')
+    }));
+  };
+
+  const handleSelectAsap = () => {
+    setFormData((prev) => ({
+      ...prev,
+      preferredDays: ['ASAP'],
+      preferredTimes: ['ASAP']
+    }));
+    setShowContactSection(true);
+    setTimeout(() => {
+      nameRef.current?.focus();
+    }, 100);
   };
 
   const handleDayToggle = (fullDay) => {
     setFormData((prev) => {
-      const exists = prev.preferredDays.includes(fullDay);
+      const cleanedDays = prev.preferredDays.filter((d) => d !== 'ASAP');
+      const cleanedTimes = prev.preferredTimes.filter((t) => t !== 'ASAP');
+      const exists = cleanedDays.includes(fullDay);
       const nextDays = exists
-        ? prev.preferredDays.filter((d) => d !== fullDay)
-        : [...prev.preferredDays, fullDay];
+        ? cleanedDays.filter((d) => d !== fullDay)
+        : [...cleanedDays, fullDay];
       nextDays.sort(
         (a, b) =>
           PREFERRED_DAY_OPTIONS.findIndex((d) => d.full === a) -
           PREFERRED_DAY_OPTIONS.findIndex((d) => d.full === b)
       );
       if (nextDays.length === PREFERRED_DAY_OPTIONS.length) {
-        return { ...prev, preferredDays: [] };
+        return { ...prev, preferredDays: [], preferredTimes: cleanedTimes };
       }
-      return { ...prev, preferredDays: nextDays };
+      return { ...prev, preferredDays: nextDays, preferredTimes: cleanedTimes };
     });
   };
 
@@ -197,9 +216,16 @@ const ScheduleCallForm = ({
     try {
       const payload = {
         ...formData,
-        preferredDays: formData.preferredDays.length > 0 ? formData.preferredDays : ['Any Day'],
-        preferredTime:
-          formData.preferredTimes.length > 0 ? formData.preferredTimes.join(', ') : "I'm flexible"
+        preferredDays: isAsap
+          ? ['ASAP']
+          : formData.preferredDays.length > 0
+          ? formData.preferredDays
+          : ['Any Day'],
+        preferredTime: isAsap
+          ? 'ASAP'
+          : formData.preferredTimes.length > 0
+          ? formData.preferredTimes.join(', ')
+          : "I'm flexible"
       };
       await submitConsultationLead(payload, source);
 
@@ -249,8 +275,16 @@ const ScheduleCallForm = ({
             >
               {isAnyDay ? '✓ ' : ''}Any Day
             </button>
+            <button
+              type="button"
+              onClick={handleSelectAsap}
+              aria-pressed={isAsap}
+              className={`consult-choice-pill ${isAsap ? 'is-selected' : ''}`}
+            >
+              {isAsap ? '✓ ' : ''}ASAP
+            </button>
             {PREFERRED_DAY_OPTIONS.map((day) => {
-              const selected = !isAnyDay && formData.preferredDays.includes(day.full);
+              const selected = !isAnyDay && !isAsap && formData.preferredDays.includes(day.full);
               return (
                 <button
                   key={day.full}
@@ -268,49 +302,53 @@ const ScheduleCallForm = ({
           </div>
         </div>
 
-        <div className="consult-pill-divider" aria-hidden="true" />
+        {!isAsap && (
+          <>
+            <div className="consult-pill-divider" aria-hidden="true" />
 
-        <div className="consult-pill-group">
-          <div className="consult-pill-group-header">
-            <span className="consult-radio-group-title">Preferred time (Pacific Time)</span>
-            <span className="consult-pill-hint">&middot; Select one or more</span>
-          </div>
-          <div className="consult-pills-wrap" role="group" aria-label="Preferred times">
-            <button
-              type="button"
-              onClick={handleSelectAnyTime}
-              aria-pressed={isAnyTime}
-              className={`consult-choice-pill ${isAnyTime ? 'is-selected' : ''}`}
-            >
-              {isAnyTime ? '✓ ' : ''}I&apos;m flexible
-            </button>
-            {TIME_OPTIONS.map((time) => {
-              const selected = !isAnyTime && formData.preferredTimes.includes(time);
-              return (
+            <div className="consult-pill-group">
+              <div className="consult-pill-group-header">
+                <span className="consult-radio-group-title">Preferred time (Pacific Time)</span>
+                <span className="consult-pill-hint">&middot; Select one or more</span>
+              </div>
+              <div className="consult-pills-wrap" role="group" aria-label="Preferred times">
                 <button
-                  key={time}
                   type="button"
-                  onClick={() => handleTimeToggle(time)}
-                  aria-pressed={selected}
-                  className={`consult-choice-pill ${selected ? 'is-selected' : ''}`}
+                  onClick={handleSelectAnyTime}
+                  aria-pressed={isAnyTime}
+                  className={`consult-choice-pill ${isAnyTime ? 'is-selected' : ''}`}
                 >
-                  {selected ? '✓ ' : ''}
-                  {time}
+                  {isAnyTime ? '✓ ' : ''}I&apos;m flexible
                 </button>
-              );
-            })}
-          </div>
-        </div>
+                {TIME_OPTIONS.map((time) => {
+                  const selected = !isAnyTime && formData.preferredTimes.includes(time);
+                  return (
+                    <button
+                      key={time}
+                      type="button"
+                      onClick={() => handleTimeToggle(time)}
+                      aria-pressed={selected}
+                      className={`consult-choice-pill ${selected ? 'is-selected' : ''}`}
+                    >
+                      {selected ? '✓ ' : ''}
+                      {time}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-        <div className={isNavy ? 'consult-cta-wrap' : ''}>
-          <button
-            type="button"
-            className={isNavy ? 'consult-gold-pill-btn' : 'consult-dark-pill-btn'}
-            onClick={handleOpenContactDetails}
-          >
-            Schedule Call
-          </button>
-        </div>
+            <div className={isNavy ? 'consult-cta-wrap' : ''}>
+              <button
+                type="button"
+                className={isNavy ? 'consult-gold-pill-btn' : 'consult-dark-pill-btn'}
+                onClick={handleOpenContactDetails}
+              >
+                Schedule Call
+              </button>
+            </div>
+          </>
+        )}
 
         {/* STEP 2: CONTACT DETAILS (OPENS WHEN SCHEDULE TIME IS PRESSED) */}
         {showContactSection && (
@@ -417,7 +455,7 @@ const ScheduleCallForm = ({
               className={`${isNavy ? 'consult-gold-pill-btn' : 'consult-dark-pill-btn'} consult-final-submit`}
               disabled={status === 'submitting'}
             >
-              {status === 'submitting' ? 'Sending...' : 'Request a Call'}
+              {status === 'submitting' ? 'Sending...' : isAsap ? 'Request an ASAP Call' : 'Request a Call'}
             </button>
           </div>
         )}

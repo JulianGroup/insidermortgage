@@ -863,14 +863,6 @@ const SpecialtyPage = ({ data }) => {
               <p style={{ color: 'var(--text-secondary)', fontSize: '1.1rem', lineHeight: 1.65, maxWidth: '620px', margin: '0 auto' }}>
                 {data.formSubtitle}
               </p>
-              {data.showPartnerHeaderInForm && (
-                <p style={{ marginTop: '0.85rem', fontSize: '0.98rem', color: 'var(--primary)', fontWeight: 600 }}>
-                  Prefer to call or text us right now? Reach us directly at{' '}
-                  <a href="tel:8588485653" style={{ color: 'var(--secondary, #0468E9)', textDecoration: 'underline' }}>
-                    (858) 848-5653
-                  </a>
-                </p>
-              )}
             </div>
 
             <ScheduleCallForm source={data.formSource || data.title || data.leadCategory} />

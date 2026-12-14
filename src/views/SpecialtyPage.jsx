@@ -881,14 +881,24 @@ const SpecialtyPage = ({ data }) => {
                       fontSize: '1.08rem',
                       lineHeight: 1.65,
                       maxWidth: '660px',
-                      margin: idx < data.formSubtitle.length - 1 ? '0 auto 0.85rem' : '0 auto'
+                      margin: idx < data.formSubtitle.length - 1 ? '0 auto 0.85rem' : '0 auto',
+                      ...(data.justifyFormSubtitle ? { textAlign: 'justify' } : {})
                     }}
                   >
                     {paragraph}
                   </p>
                 ))
               ) : (
-                <p style={{ color: 'var(--text-secondary)', fontSize: '1.1rem', lineHeight: 1.65, maxWidth: '620px', margin: '0 auto' }}>
+                <p
+                  style={{
+                    color: 'var(--text-secondary)',
+                    fontSize: '1.1rem',
+                    lineHeight: 1.65,
+                    maxWidth: '620px',
+                    margin: '0 auto',
+                    ...(data.justifyFormSubtitle ? { textAlign: 'justify' } : {})
+                  }}
+                >
                   {data.formSubtitle}
                 </p>
               )}

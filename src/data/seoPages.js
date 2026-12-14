@@ -280,8 +280,9 @@ export const seoPages = [
       ]
     },
     gridCards: [],
-    formTitle: 'Build your gameplan with David & Rakesh:',
+    formTitle: 'Build Your Gameplan',
     formSubtitle: 'Whether you are ready to make offers now or just starting to plan for the months ahead, schedule a one-on-one call with Team Insider. We will walk through your budget, down payment options and rate strategies to map out your gameplan.',
+    justifyFormSubtitle: true,
     insightsTitle: 'First-Time Home Buyer Insights & Breakdowns',
     showPartnerHeaderInForm: true,
     leadCategory: 'First-Time Buyer Lead',

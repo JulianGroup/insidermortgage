@@ -878,6 +878,8 @@ export default function RentalAnalyzerContainer({
             <InputControlPanel
               inputs={inputs}
               onChange={handlePatchInputs}
+              onSaveScenario={handleSaveScenario}
+              saveFeedback={saveFeedback}
             />
 
             <WhatIfModules
@@ -969,7 +971,7 @@ export default function RentalAnalyzerContainer({
                       gap: '5px',
                     }}
                   >
-                    ✉️ Email Scenario
+                    ✉️ Email Scenarios
                   </button>
                   <span style={{ fontSize: '0.74rem', color: '#475569', lineHeight: 1.4 }}>
                     Email your current or saved scenarios to yourself or others.

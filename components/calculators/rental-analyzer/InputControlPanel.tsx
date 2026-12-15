@@ -9,6 +9,8 @@ interface InputControlPanelProps {
   onChange: (patch: Partial<UnderwriteInputs>) => void;
   isLockedPublic?: boolean;
   onRequestUnlock?: () => void;
+  onSaveScenario?: () => void;
+  saveFeedback?: boolean;
 }
 
 const currencyFmt = new Intl.NumberFormat('en-US', {
@@ -22,6 +24,8 @@ export default function InputControlPanel({
   onChange,
   isLockedPublic = false,
   onRequestUnlock,
+  onSaveScenario,
+  saveFeedback = false,
 }: InputControlPanelProps) {
   const downPaymentDollar = Math.round(inputs.purchasePrice * inputs.downPaymentPct);
   const loanAmountDollar = Math.round(inputs.purchasePrice - downPaymentDollar);
@@ -165,8 +169,8 @@ export default function InputControlPanel({
           </div>
           <input
             type="range"
-            min={15}
-            max={50}
+            min={0}
+            max={100}
             step={1}
             value={Math.round(inputs.downPaymentPct * 100)}
             onChange={(e) => onChange({ downPaymentPct: Number(e.target.value) / 100 })}
@@ -181,9 +185,9 @@ export default function InputControlPanel({
               marginTop: '0.2rem',
             }}
           >
-            <span>15%</span>
+            <span>0%</span>
             <span>25% Standard Investor</span>
-            <span>50%</span>
+            <span>100% (All Cash)</span>
           </div>
         </div>
 
@@ -668,6 +672,47 @@ export default function InputControlPanel({
           appreciation). Purchase Closing Costs are treated as upfront cash invested only and do not
           increase property value.
         </div>
+
+        {onSaveScenario && (
+          <div
+            className="no-print"
+            style={{
+              marginTop: '1rem',
+              paddingTop: '0.9rem',
+              borderTop: '1px solid #E2E8F0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.65rem',
+            }}
+          >
+            <span style={{ fontSize: '0.78rem', color: '#475569' }}>
+              Finished entering your numbers? Save this property to compare side by side.
+            </span>
+            <button
+              type="button"
+              onClick={onSaveScenario}
+              title="Save this property scenario on your device"
+              style={{
+                padding: '0.52rem 1.05rem',
+                borderRadius: '8px',
+                border: saveFeedback ? '1px solid #15803D' : '1px solid #060A2D',
+                backgroundColor: saveFeedback ? '#15803D' : '#060A2D',
+                color: saveFeedback ? '#FFFFFF' : '#EFB51E',
+                fontSize: '0.84rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {saveFeedback ? '✓ Saved on Device!' : '💾 Save Scenario'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

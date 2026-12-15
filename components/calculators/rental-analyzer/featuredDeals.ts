@@ -25,91 +25,100 @@ export interface FeaturedDeal {
   };
 }
 
+const DAVID_AND_RAKESH_AGENT: FeaturedAgent = {
+  name: 'David & Rakesh',
+  brokerage: 'Insider Mortgage · NMLS #254108 / #240594',
+  shortBrokerage: 'Insider Mortgage',
+  curatorRole: 'team',
+  phone: '(858) 848-5653',
+  email: 'dsrj@insidermtg.com',
+};
+
 /**
  * Curated Investor Deals displayed in the top bar of /tools/rental-analyzer.
  *
- * To add a new partner-agent curated deal:
- * 1. Have the partner agent build the scenario in the analyzer and send you the
- *    Share Link (?s=...) plus their contact info, deal note, and optional MLS link.
- * 2. Add an entry below with `id`, `buttonLabel`, `agent` (name, brokerage, phone, email),
- *    optional `dealHighlight` and `listingUrl`, and `inputs`.
+ * To add or replace a curated deal:
+ * 1. Build the scenario in the analyzer and copy the Share Link (?s=...).
+ * 2. Update the entry below with `id`, `buttonLabel`, `agent`, optional
+ *    `dealHighlight` and `listingUrl`, and `inputs`.
  */
 export const FEATURED_DEALS: FeaturedDeal[] = [
   {
-    id: 'crawford',
-    buttonLabel: '6234 Crawford (1-Unit) · Rakesh Jain',
-    areaLabel: 'San Diego, CA 92120',
-    agent: {
-      name: 'Rakesh Jain',
-      brokerage: 'Insider Mortgage · CA DRE #01336748 / NMLS #240594',
-      shortBrokerage: 'Insider Mortgage',
-      curatorRole: 'team',
-      phone: '(858) 848-5653',
-      email: 'Rjain@insidermtg.com',
-    },
+    id: 'campanile-sdsu',
+    buttonLabel: '4911 Campanile Dr (SDSU) · David & Rakesh',
+    areaLabel: 'San Diego, CA 92115 (SDSU)',
+    agent: DAVID_AND_RAKESH_AGENT,
     dealHighlight:
-      'Strong San Diego single-family rental in a high-demand neighborhood with solid long-term appreciation and rent growth potential.',
+      'SDSU student rental duplex (3br/2ba + 1br/1ba) generating $6,250/mo gross rent with strong college-area tenant demand.',
+    listingUrl:
+      'https://www.zillow.com/homedetails/4911-Campanile-Dr-San-Diego-CA-92115/16995114_zpid/',
     inputs: {
-      propertyAddress: '6234 Crawford St, San Diego, CA 92120',
-      unitCount: 1,
-      units: [{ id: 'unit-1', label: 'Single Family Home', monthlyRent: 4600 }],
-      purchasePrice: 989000,
-      makeReadyCost: 10000,
-      monthlyMaintenance: 150,
-    },
-  },
-  {
-    id: 'tam-o-shanter',
-    buttonLabel: '535 Tam O Shanter (Duplex) · David Sider',
-    areaLabel: 'San Marcos, CA 92069',
-    agent: {
-      name: 'David Sider',
-      brokerage: 'Insider Mortgage · NMLS #254108',
-      shortBrokerage: 'Insider Mortgage',
-      curatorRole: 'team',
-      phone: '(858) 848-5653',
-      email: 'DSider@InsiderMtg.com',
-    },
-    dealHighlight:
-      'San Marcos duplex with dual rental income streams, value-add make-ready upside, and strong North County tenant demand.',
-    inputs: {
-      propertyAddress: '535 Tam O Shanter Dr, San Marcos, CA 92069',
+      propertyAddress: '4911 Campanile Dr San Diego CA 92115 (SDSU)',
       unitCount: 2,
       units: [
-        { id: 'unit-1', label: 'Unit 1 (Primary)', monthlyRent: 2600 },
-        { id: 'unit-2', label: 'Unit 2 (Attached)', monthlyRent: 2200 },
+        { id: 'unit-1', label: '3br / 2ba', monthlyRent: 4500 },
+        { id: 'unit-2', label: '1br / 1ba', monthlyRent: 1750 },
       ],
-      purchasePrice: 880000,
-      makeReadyCost: 50000,
-      monthlyMaintenance: 200,
+      purchasePrice: 1250000,
+      listingUrl:
+        'https://www.zillow.com/homedetails/4911-Campanile-Dr-San-Diego-CA-92115/16995114_zpid/',
+      downPaymentPct: 0.5,
+      closingCosts: 5000,
+      makeReadyCost: 0,
+      monthlyMaintenance: 0,
+      insuranceGrowthRate: 0.03,
     },
   },
   {
-    id: 'fourplex',
-    buttonLabel: 'Normal Heights 4-Plex · Insider Mortgage',
-    areaLabel: 'San Diego, CA 92116',
-    agent: {
-      name: 'David Sider & Rakesh Jain',
-      brokerage: 'Insider Mortgage · NMLS #254108 / #240594',
-      shortBrokerage: 'Insider Mortgage',
-      curatorRole: 'team',
-      phone: '(858) 848-5653',
-      email: 'Rjain@insidermtg.com',
-    },
+    id: 'greenfield-sober-living',
+    buttonLabel: '1649 Greenfield Dr (Sober Living) · David & Rakesh',
+    areaLabel: 'El Cajon, CA (Sober Living)',
+    agent: DAVID_AND_RAKESH_AGENT,
     dealHighlight:
-      'Classic 4-unit residential income property eligible for conventional 1–4 unit financing or DSCR underwriting.',
+      'High-cash-flow El Cajon value-add sober living conversion (3br/2ba + 1br addition) with $150K rehab budget and $7,500/mo projected rent.',
     inputs: {
-      propertyAddress: 'Normal Heights Fourplex, San Diego, CA 92116',
+      propertyAddress: '1649 Greenfield Dr El Cajon (Sober Living)',
+      unitCount: 1,
+      units: [{ id: 'unit-1', label: '3br / 2 ba + 1br add', monthlyRent: 7500 }],
+      purchasePrice: 550000,
+      interestRate: 0.08125,
+      makeReadyCost: 150000,
+      makeReadyMonths: 3,
+      propMgmtRate: 0,
+      monthlyMaintenance: 500,
+    },
+  },
+  {
+    id: 'texas-portfolio-6',
+    buttonLabel: 'Texas Portfolio 6 · David & Rakesh',
+    areaLabel: 'Texas Multi-Property Portfolio',
+    agent: DAVID_AND_RAKESH_AGENT,
+    dealHighlight:
+      'High-yield Texas residential rental portfolio generating $10,400/mo gross rent with 8% property management and Texas property tax rates modeled.',
+    inputs: {
+      propertyAddress: 'Texas Portfolio 6',
       unitCount: 4,
       units: [
-        { id: 'unit-1', label: 'Unit 1 (2 Bed / 2 Bath)', monthlyRent: 2650 },
-        { id: 'unit-2', label: 'Unit 2 (2 Bed / 1 Bath)', monthlyRent: 2400 },
-        { id: 'unit-3', label: 'Unit 3 (2 Bed / 1 Bath)', monthlyRent: 2400 },
-        { id: 'unit-4', label: 'Unit 4 (1 Bed / 1 Bath)', monthlyRent: 2050 },
+        { id: 'unit-1', label: 'Kenedy 4/2 & 1/1 and Wanda 3/1', monthlyRent: 3200 },
+        {
+          id: 'unit-2',
+          label: 'W Nettie 3/2 & 1/1 & 1/1 and Santa Anitia 4/2',
+          monthlyRent: 4250,
+        },
+        { id: 'unit-3', label: 'E Warren 3/2', monthlyRent: 1600 },
+        { id: 'unit-4', label: 'E Alice', monthlyRent: 1350 },
       ],
-      purchasePrice: 1450000,
-      makeReadyCost: 25000,
-      monthlyMaintenance: 400,
+      purchasePrice: 900000,
+      interestRate: 0.07,
+      closingCosts: 2000,
+      makeReadyCost: 5000,
+      propMgmtRate: 0.08,
+      propertyTaxRate: 0.0301,
+      insuranceRate: 0.002,
+      monthlyMaintenance: 100,
+      propertyTaxGrowthRate: 0.005,
+      insuranceGrowthRate: 0.02,
+      annualAppreciation: 0.02,
     },
   },
 ];

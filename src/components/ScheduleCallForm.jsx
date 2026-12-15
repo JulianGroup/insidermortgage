@@ -39,18 +39,34 @@ const TIME_OPTIONS = [
   '4 PM–6 PM'
 ];
 
+const LOAN_GOAL_OPTIONS = [
+  'Purchase a Home',
+  'Lower Rate Refi',
+  'Cash-Out Refi',
+  'HELOC / Fixed 2nd'
+];
+
+const ABOUT_YOU_OPTIONS = [
+  'First-Time Buyer',
+  'Self-Employed',
+  'Investor',
+  'Retiree'
+];
+
 const EMPTY_FORM = {
   name: '',
   email: '',
   phone: '',
   referralAndNotes: '',
-  category: '',
+  bringsYouHere: [],
+  otherSelected: false,
+  otherReason: '',
   preferredDays: [],
   preferredTimes: [],
   smsConsent: false
 };
 
-const EMPTY_ERRORS = { name: '', email: '', phone: '', category: '' };
+const EMPTY_ERRORS = { name: '', email: '', phone: '' };
 
 /**
  * Shared "Schedule a Call" consultation form used on every page of the site.
@@ -78,7 +94,26 @@ const ScheduleCallForm = ({
   const nameRef = useRef(null);
   const emailRef = useRef(null);
   const phoneRef = useRef(null);
-  const categoryRef = useRef(null);
+
+  const handleToggleReason = (reason) => {
+    setFormData((prev) => {
+      const exists = prev.bringsYouHere.includes(reason);
+      return {
+        ...prev,
+        bringsYouHere: exists
+          ? prev.bringsYouHere.filter((r) => r !== reason)
+          : [...prev.bringsYouHere, reason]
+      };
+    });
+  };
+
+  const handleToggleOther = () => {
+    setFormData((prev) => ({
+      ...prev,
+      otherSelected: !prev.otherSelected,
+      otherReason: prev.otherSelected ? '' : prev.otherReason
+    }));
+  };
 
   const handleSelectAnyDay = () => {
     setFormData((prev) => ({
@@ -173,10 +208,6 @@ const ScheduleCallForm = ({
       errors.phone = 'Please enter a valid 10-digit US phone number, e.g., (555) 123-4567.';
     }
 
-    if (!formData.category) {
-      errors.category = 'Please select a profile option.';
-    }
-
     setFieldErrors(errors);
 
     if (errors.name) {
@@ -189,10 +220,6 @@ const ScheduleCallForm = ({
     }
     if (errors.phone) {
       phoneRef.current?.focus();
-      return false;
-    }
-    if (errors.category) {
-      categoryRef.current?.focus();
       return false;
     }
 
@@ -215,8 +242,16 @@ const ScheduleCallForm = ({
     setStatus('submitting');
 
     try {
+      const selectedReasons = [...formData.bringsYouHere];
+      if (formData.otherSelected) {
+        const trimmedOther = formData.otherReason.trim();
+        selectedReasons.push(trimmedOther ? `Other: ${trimmedOther}` : 'Other');
+      }
+      const combinedCategory = selectedReasons.join(', ');
+
       const payload = {
         ...formData,
+        category: combinedCategory,
         preferredDays: isAsap
           ? ['ASAP']
           : formData.preferredDays.length > 0
@@ -409,6 +444,78 @@ const ScheduleCallForm = ({
               )}
             </div>
 
+            <div className="consult-brings-section">
+              <div className="consult-pill-group-header" style={{ marginBottom: '0.5rem' }}>
+                <span className="consult-label" style={{ margin: 0 }}>
+                  What brings you here?
+                </span>
+                <span className="consult-pill-hint">&middot; Select one or more</span>
+              </div>
+
+              <div className="consult-brings-subgroups">
+                <div>
+                  <div className="consult-sub-micro-label">Loan Goal</div>
+                  <div className="consult-pills-wrap" role="group" aria-label="Loan Goal">
+                    {LOAN_GOAL_OPTIONS.map((opt) => {
+                      const selected = formData.bringsYouHere.includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => handleToggleReason(opt)}
+                          aria-pressed={selected}
+                          className={`consult-choice-pill ${selected ? 'is-selected' : ''}`}
+                        >
+                          {selected ? '✓ ' : ''}
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="consult-sub-micro-label">About You</div>
+                  <div className="consult-pills-wrap" role="group" aria-label="About You">
+                    {ABOUT_YOU_OPTIONS.map((opt) => {
+                      const selected = formData.bringsYouHere.includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => handleToggleReason(opt)}
+                          aria-pressed={selected}
+                          className={`consult-choice-pill ${selected ? 'is-selected' : ''}`}
+                        >
+                          {selected ? '✓ ' : ''}
+                          {opt}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={handleToggleOther}
+                      aria-pressed={formData.otherSelected}
+                      className={`consult-choice-pill ${formData.otherSelected ? 'is-selected' : ''}`}
+                    >
+                      {formData.otherSelected ? '✓ ' : ''}Other
+                    </button>
+                  </div>
+                </div>
+
+                {formData.otherSelected && (
+                  <input
+                    type="text"
+                    name="otherReason"
+                    className="consult-pill-input"
+                    value={formData.otherReason}
+                    onChange={handleChange}
+                    placeholder="Tell us what brings you here..."
+                  />
+                )}
+              </div>
+            </div>
+
             <div className="consult-field-group">
               <label className="consult-label">
                 Who referred you, and anything you&apos;d like us to know?
@@ -421,30 +528,6 @@ const ScheduleCallForm = ({
                 onChange={handleChange}
                 placeholder="e.g., Referred by my CPA / looking to buy in the next 3 months..."
               />
-            </div>
-
-            <div className="consult-field-group">
-              <label className="consult-label">I am best described as a...</label>
-              <select
-                ref={categoryRef}
-                name="category"
-                className={`consult-pill-select ${fieldErrors.category ? 'consult-input-error' : ''}`}
-                required
-                value={formData.category}
-                onChange={handleChange}
-              >
-                <option value="" disabled>
-                  Select a profile...
-                </option>
-                <option value="Self-Employed">Self-Employed Borrower</option>
-                <option value="Retiree">Retiree</option>
-                <option value="Real Estate Investor">Real Estate Investor (Rental Property)</option>
-                <option value="First-Time Home Buyer">First-Time Home Buyer</option>
-                <option value="Other">Other / Standard Refinance</option>
-              </select>
-              {fieldErrors.category && (
-                <span className="consult-error-text">{fieldErrors.category}</span>
-              )}
             </div>
 
             <div className="consult-sms-consent">

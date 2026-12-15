@@ -154,18 +154,58 @@ export default function InputControlPanel({
           </div>
         </div>
 
-        {/* Down Payment % Slider */}
+        {/* Down Payment % Slider + Exact Dollar Input */}
         <div style={{ marginBottom: '1.1rem' }}>
-          <div className="ra-slider-header">
+          <div
+            className="ra-slider-header"
+            style={{ alignItems: 'center', rowGap: '0.35rem' }}
+          >
             <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
-              Down Payment (%)
+              Down Payment
             </label>
-            <span
+            <div
               className="ra-slider-header-value"
-              style={{ fontSize: '0.88rem', fontWeight: 700, color: '#060A2D' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}
             >
-              {Math.round(inputs.downPaymentPct * 100)}% ({currencyFmt.format(downPaymentDollar)})
-            </span>
+              <NumericFormat
+                thousandSeparator=","
+                decimalScale={0}
+                allowNegative={false}
+                prefix="$"
+                className="ra-input"
+                aria-label="Exact Down Payment in Dollars"
+                style={{
+                  width: '126px',
+                  padding: '0.3rem 0.55rem',
+                  textAlign: 'right',
+                  fontWeight: 700,
+                }}
+                value={downPaymentDollar}
+                onValueChange={(values, sourceInfo) => {
+                  if (sourceInfo.source !== 'event') return;
+                  const rawDollar = Math.max(0, Math.round(values.floatValue || 0));
+                  const clamped =
+                    inputs.purchasePrice > 0
+                      ? Math.min(inputs.purchasePrice, rawDollar)
+                      : rawDollar;
+                  const nextPct =
+                    inputs.purchasePrice > 0 ? clamped / inputs.purchasePrice : 0;
+                  onChange({ downPaymentPct: nextPct });
+                }}
+                placeholder="$0"
+              />
+              <span
+                style={{
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  color: '#060A2D',
+                  minWidth: '42px',
+                  textAlign: 'right',
+                }}
+              >
+                ({Number((inputs.downPaymentPct * 100).toFixed(1))}%)
+              </span>
+            </div>
           </div>
           <input
             type="range"

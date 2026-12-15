@@ -25,6 +25,7 @@ import {
 } from './stateDetector';
 import { FEATURED_DEALS, FeaturedDeal } from './featuredDeals';
 import FeaturedInvestorPicks from './FeaturedInvestorPicks';
+import { normalizeListingUrl } from './listingUrl';
 import './rental-analyzer.css';
 
 export interface RentalAnalyzerContainerProps {
@@ -202,8 +203,10 @@ export default function RentalAnalyzerContainer({
       const encoded = params.get('s');
 
       if (encoded) {
-        // Support both compact base64url and legacy encodeURIComponent base64
-        const b64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+        // Support both compact base64url and legacy encodeURIComponent base64;
+        // strip any whitespace/spaces injected by email line-wrapping (e.g. %20)
+        const cleaned = encoded.replace(/\s+/g, '');
+        const b64 = cleaned.replace(/-/g, '+').replace(/_/g, '/');
         const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
         const rawStr = window.atob(padded);
         const decodedJson = rawStr.startsWith('%7B')
@@ -464,7 +467,12 @@ export default function RentalAnalyzerContainer({
           key !== 'purchasePrice' &&
           targetInputs[key] !== INITIAL_DUPLEX_INPUTS[key]
         ) {
-          compact[key] = targetInputs[key];
+          if (key === 'listingUrl') {
+            const cleanUrl = normalizeListingUrl(targetInputs.listingUrl);
+            if (cleanUrl) compact[key] = cleanUrl;
+          } else {
+            compact[key] = targetInputs[key];
+          }
         }
       });
       const utf8Bytes = unescape(encodeURIComponent(JSON.stringify(compact)));

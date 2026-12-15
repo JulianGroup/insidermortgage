@@ -315,7 +315,8 @@ const Calculator = () => {
       const params = new URLSearchParams(window.location.search);
       const sParam = params.get('s');
       if (sParam) {
-        const b64 = sParam.replace(/-/g, '+').replace(/_/g, '/');
+        const cleaned = sParam.replace(/\s+/g, '');
+        const b64 = cleaned.replace(/-/g, '+').replace(/_/g, '/');
         const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
         const decoded = JSON.parse(decodeURIComponent(escape(window.atob(padded))));
         if (decoded && typeof decoded === 'object') {

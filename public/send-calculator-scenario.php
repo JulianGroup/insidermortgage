@@ -205,9 +205,13 @@ foreach ($rawScenarios as $idx => $sc) {
     $openBtnHtml = '';
     if ($shareUrl !== '' && preg_match('/^https?:\/\//i', $shareUrl)) {
         $openBtnHtml = "
-          <div style=\"margin-top:14px;\">
-            <a href=\"" . esc($shareUrl) . "\" style=\"display:inline-block;padding:9px 16px;background:#0468E9;color:#FFFFFF;text-decoration:none;border-radius:8px;font-size:13px;font-weight:700;\">Open Scenario in Calculator &rarr;</a>
-          </div>";
+          <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:14px;border-collapse:separate;\">
+            <tr>
+              <td align=\"center\" bgcolor=\"#060A2D\" style=\"background-color:#060A2D;border-radius:8px;padding:10px 18px;\">
+                <a href=\"" . esc($shareUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:700;font-family:Arial,Helvetica,sans-serif;display:inline-block;\"><span style=\"color:#FFFFFF;text-decoration:none;\">Open Scenario in Calculator &rarr;</span></a>
+              </td>
+            </tr>
+          </table>";
     }
 
     $cardsHtml .= "
@@ -285,11 +289,13 @@ $sent = send_smtp_direct($finalRecipients, $toHeader, $subject, $htmlBody, $repl
 $transport = $sent ? 'smtp' : '';
 
 if (!$sent) {
+    $encodedBody = chunk_split(base64_encode($htmlBody));
     $headers = "MIME-Version: 1.0\r\n";
     $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
+    $headers .= "Content-Transfer-Encoding: base64\r\n";
     $headers .= "From: Insider Mortgage <{$fromAddress}>\r\n";
     $headers .= "Reply-To: {$replyTo}\r\n";
-    $sent = @mail($toHeader, $subject, $htmlBody, $headers, "-f{$fromAddress}");
+    $sent = @mail($toHeader, $subject, $encodedBody, $headers, "-f{$fromAddress}");
     if ($sent) {
         $transport = 'mail';
     }
@@ -397,8 +403,9 @@ function send_smtp_direct($recipientList, $toHeader, $subject, $htmlBody, $reply
     }
     $msg .= "Subject: {$subject}\r\n";
     $msg .= "MIME-Version: 1.0\r\n";
-    $msg .= "Content-Type: text/html; charset=UTF-8\r\n\r\n";
-    $msg .= $htmlBody . "\r\n.\r\n";
+    $msg .= "Content-Type: text/html; charset=UTF-8\r\n";
+    $msg .= "Content-Transfer-Encoding: base64\r\n\r\n";
+    $msg .= chunk_split(base64_encode($htmlBody)) . "\r\n.\r\n";
 
     $send($msg);
     $res = $read();

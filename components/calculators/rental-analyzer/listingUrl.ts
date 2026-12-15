@@ -25,6 +25,35 @@ export function normalizeListingUrl(raw?: string | null): string | null {
     if (!parsed.hostname || !parsed.hostname.includes('.')) {
       return null;
     }
+
+    // Strip bulky email-digest & ad tracking query params so shared URLs stay compact
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    if (
+      (host === 'zillow.com' || host.endsWith('.zillow.com')) &&
+      parsed.pathname.includes('/homedetails/')
+    ) {
+      parsed.search = '';
+      parsed.hash = '';
+    } else {
+      const trackingParams = [
+        'rtoken',
+        'sse',
+        'srp',
+        'fbclid',
+        'gclid',
+        'mc_cid',
+        'mc_eid',
+        'igsh',
+        'igshid'
+      ];
+      for (const key of Array.from(parsed.searchParams.keys())) {
+        const lower = key.toLowerCase();
+        if (lower.startsWith('utm_') || trackingParams.includes(lower)) {
+          parsed.searchParams.delete(key);
+        }
+      }
+    }
+
     return parsed.toString();
   } catch {
     return null;

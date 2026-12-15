@@ -148,7 +148,12 @@ function buildScenarioShareUrl(item: ComparableScenarioItem): string {
         key !== 'purchasePrice' &&
         inputs[key] !== BASELINE_DEFAULTS[key]
       ) {
-        compact[key] = inputs[key];
+        if (key === 'listingUrl') {
+          const cleanUrl = normalizeListingUrl(inputs.listingUrl);
+          if (cleanUrl) compact[key] = cleanUrl;
+        } else {
+          compact[key] = inputs[key];
+        }
       }
     });
     const utf8Bytes = unescape(encodeURIComponent(JSON.stringify(compact)));

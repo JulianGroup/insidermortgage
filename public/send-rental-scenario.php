@@ -321,11 +321,15 @@ foreach ($rawScenarios as $idx => $sc) {
         . "</table>"
         . $extrasHtml
         . $agentHtml
-        . "<div style=\"text-align:center;margin-top:14px;\">"
-        . "<a href=\"" . esc($shareUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:inline-block;background-color:#060A2D;color:#EFB51E;text-decoration:none;font-weight:bold;font-size:13px;padding:10px 22px;border-radius:999px;border:2px solid #EFB51E;\">"
-        . "Open Scenario in Calculator →"
+        . "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"center\" style=\"margin:14px auto 0 auto;border-collapse:separate;\">"
+        . "<tr>"
+        . "<td align=\"center\" bgcolor=\"#060A2D\" style=\"background-color:#060A2D;border-radius:8px;border:2px solid #060A2D;padding:11px 22px;\">"
+        . "<a href=\"" . esc($shareUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:13px;text-decoration:none;display:inline-block;\">"
+        . "<span style=\"color:#FFFFFF;text-decoration:none;\">Open Scenario in Calculator &rarr;</span>"
         . "</a>"
-        . "</div>"
+        . "</td>"
+        . "</tr>"
+        . "</table>"
         . "</td></tr>"
         . "</table>";
 }
@@ -385,11 +389,13 @@ $transport = $sent ? 'smtp' : '';
 
 // 2. Fallback to native PHP mail() if SMTP password is unavailable
 if (!$sent) {
+    $encodedBody = chunk_split(base64_encode($htmlBody));
     $headers = "MIME-Version: 1.0\r\n";
     $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
+    $headers .= "Content-Transfer-Encoding: base64\r\n";
     $headers .= "From: Insider Mortgage <{$fromAddress}>\r\n";
     $headers .= "Reply-To: {$replyTo}\r\n";
-    $sent = @mail($toHeader, $subject, $htmlBody, $headers, "-f{$fromAddress}");
+    $sent = @mail($toHeader, $subject, $encodedBody, $headers, "-f{$fromAddress}");
     if ($sent) {
         $transport = 'mail';
     }
@@ -497,8 +503,9 @@ function send_smtp_direct($recipientList, $toHeader, $subject, $htmlBody, $reply
     }
     $msg .= "Subject: {$subject}\r\n";
     $msg .= "MIME-Version: 1.0\r\n";
-    $msg .= "Content-Type: text/html; charset=UTF-8\r\n\r\n";
-    $msg .= $htmlBody . "\r\n.\r\n";
+    $msg .= "Content-Type: text/html; charset=UTF-8\r\n";
+    $msg .= "Content-Transfer-Encoding: base64\r\n\r\n";
+    $msg .= chunk_split(base64_encode($htmlBody)) . "\r\n.\r\n";
 
     $send($msg);
     $res = $read();

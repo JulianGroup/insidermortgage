@@ -84,7 +84,18 @@ export default function DynamicUnitSchedule({
           </h2>
         </div>
 
-        <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+        <div
+          className="no-print"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+            width: '100%',
+            marginTop: '0.35rem',
+          }}
+        >
           {onSaveScenario && (
             <button
               type="button"
@@ -113,6 +124,7 @@ export default function DynamicUnitSchedule({
               type="button"
               onClick={onClearProperty}
               style={{
+                marginLeft: 'auto',
                 fontSize: '0.75rem',
                 fontWeight: 700,
                 padding: '0.3rem 0.72rem',
@@ -146,7 +158,7 @@ export default function DynamicUnitSchedule({
             color: '#14532D',
           }}
         >
-          🔒 <strong>Saved.</strong> Your saved scenarios stay privately in your browser on this device. To share or back up your scenario, use the <strong>Email Scenario</strong> option.
+          🔒 <strong>Saved.</strong> Your saved scenarios stay privately in your browser on this device. To share or back up your scenario, use the <strong>Email Scenarios</strong> option.
         </div>
       )}
 

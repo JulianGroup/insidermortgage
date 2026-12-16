@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import './SelfEmployed.css';
 import CurrencyInput from '../components/CurrencyInput';
 import RelatedInsights from '../components/blog/RelatedInsights';
+import WeightedAverageCompareModal from '../components/WeightedAverageCompareModal';
 
 const STORAGE_KEY_ROWS = 'insider_mortgage_wa_rows_v1';
 const STORAGE_KEY_HELOC = 'insider_mortgage_wa_rate_v2';
@@ -34,6 +35,7 @@ export default function WeightedAverage() {
   const [lastSavedName, setLastSavedName] = useState('');
   const scenarioNameInputRef = useRef(null);
   const [copyFeedback, setCopyFeedback] = useState(false);
+  const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [userEmail, setUserEmail] = useState('');
   const [otherEmails, setOtherEmails] = useState('');
@@ -323,8 +325,62 @@ export default function WeightedAverage() {
       setHelocRate(String(sc.helocRate));
     }
     setScenarioName(sc.name || '');
-    setActiveScenarioId(sc.id);
+    setActiveScenarioId(sc.id || null);
   };
+
+  const availableCompareScenarios = useMemo(() => {
+    const normalizeForCompare = (rList, lt, rate) =>
+      JSON.stringify({
+        lt: VALID_LOAN_TYPES.includes(lt) ? lt : 'heloc',
+        r: String(rate ?? ''),
+        rows: (rList || []).map((x) => ({
+          d: x.description || '',
+          b: String(x.balance || ''),
+          p: String(x.payment || ''),
+          rt: String(x.rate || ''),
+          po: !!x.payoff,
+        })),
+      });
+
+    const currentSig = normalizeForCompare(rows, loanType, helocRate);
+    const hasExactSavedMatch = savedScenarios.some(
+      (sc) => normalizeForCompare(sc.rows, sc.loanType, sc.helocRate) === currentSig
+    );
+
+    const list = [];
+    if (!hasExactSavedMatch) {
+      list.push({
+        id: 'current',
+        name: scenarioName.trim() || 'Current Scenario',
+        sourceLabel: 'Active Calculator',
+        data: {
+          id: activeScenarioId,
+          name: scenarioName.trim() || 'Current Scenario',
+          rows,
+          loanType,
+          helocRate,
+        },
+      });
+    }
+
+    savedScenarios.forEach((sc) => {
+      let savedLabel = 'Saved on Device';
+      if (sc.savedAt) {
+        const d = new Date(sc.savedAt);
+        if (!isNaN(d.getTime())) {
+          savedLabel = `Saved ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+        }
+      }
+      list.push({
+        id: `saved:${sc.id}`,
+        name: sc.name || 'Saved Scenario',
+        sourceLabel: savedLabel,
+        data: sc,
+      });
+    });
+
+    return list;
+  }, [rows, loanType, helocRate, scenarioName, activeScenarioId, savedScenarios]);
 
   const handleDeleteSavedScenario = (id, e) => {
     e.stopPropagation();
@@ -498,6 +554,40 @@ export default function WeightedAverage() {
                     }}
                   >
                     {saveFeedback ? '✓ Saved!' : '💾 Save Scenario'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsCompareModalOpen(true)}
+                    title="Compare up to 4 saved and current scenarios side by side"
+                    style={{
+                      padding: '0.45rem 0.9rem',
+                      fontSize: '0.84rem',
+                      fontWeight: 700,
+                      color: '#FFFFFF',
+                      backgroundColor: '#0468E9',
+                      border: '1px solid #0468E9',
+                      borderRadius: '6px',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                    }}
+                  >
+                    <span>⚖️ Compare Scenarios</span>
+                    {savedScenarios.length > 0 && (
+                      <span
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 800,
+                          backgroundColor: 'rgba(255,255,255,0.22)',
+                          color: '#FFFFFF',
+                          padding: '0.05rem 0.4rem',
+                          borderRadius: '999px',
+                        }}
+                      >
+                        {savedScenarios.length}
+                      </span>
+                    )}
                   </button>
                   <button
                     type="button"
@@ -1325,6 +1415,13 @@ export default function WeightedAverage() {
           </div>
         </div>
       )}
+
+      <WeightedAverageCompareModal
+        isOpen={isCompareModalOpen}
+        onClose={() => setIsCompareModalOpen(false)}
+        availableScenarios={availableCompareScenarios}
+        onLoadScenario={handleLoadSavedScenario}
+      />
 
       <style dangerouslySetInnerHTML={{ __html: `
         @media (max-width: 900px) {

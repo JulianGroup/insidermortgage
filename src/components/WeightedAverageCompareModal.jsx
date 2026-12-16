@@ -110,6 +110,30 @@ const fmtRate = (val) => {
   return `${Number(val).toFixed(3)}%`;
 };
 
+const STORAGE_KEY_USER_EMAIL = 'insider_mortgage_wa_user_email_v1';
+
+const buildScenarioShareUrl = (sc) => {
+  const baseUrl = 'https://insidermortgage.com/geek-out/weighted-average/';
+  if (typeof window === 'undefined') return baseUrl;
+  try {
+    const payload = {
+      name: (sc.name || '').trim(),
+      loanType: sc.loanType || 'heloc',
+      helocRate: sc.helocRate,
+      rows: sc.rows || []
+    };
+    const utf8Bytes = unescape(encodeURIComponent(JSON.stringify(payload)));
+    const b64url = window
+      .btoa(utf8Bytes)
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    return `${baseUrl}?s=${b64url}`;
+  } catch {
+    return baseUrl;
+  }
+};
+
 const WeightedAverageCompareModal = ({
   isOpen,
   onClose,
@@ -117,6 +141,15 @@ const WeightedAverageCompareModal = ({
   onLoadScenario
 }) => {
   const [selectedIds, setSelectedIds] = useState([]);
+  const [isEmailView, setIsEmailView] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
+  const [otherEmails, setOtherEmails] = useState('');
+  const [preparedFor, setPreparedFor] = useState('');
+  const [shareWithTeam, setShareWithTeam] = useState(false);
+  const [emailNote, setEmailNote] = useState('');
+  const [emailHoneypot, setEmailHoneypot] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailStatus, setEmailStatus] = useState(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -124,16 +157,26 @@ const WeightedAverageCompareModal = ({
       .slice(0, Math.min(4, availableScenarios.length))
       .map((s) => s.id);
     setSelectedIds(initial);
+    setIsEmailView(false);
+    setEmailStatus(null);
+    if (typeof window !== 'undefined') {
+      try {
+        const savedEmail = window.localStorage.getItem(STORAGE_KEY_USER_EMAIL);
+        if (savedEmail) setUserEmail(savedEmail);
+      } catch {
+        // ignore storage errors
+      }
+    }
   }, [isOpen, availableScenarios]);
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !emailSending) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, emailSending]);
 
   if (!isOpen) return null;
 
@@ -148,6 +191,95 @@ const WeightedAverageCompareModal = ({
   const compared = availableScenarios
     .filter((s) => selectedIds.includes(s.id))
     .map((s) => ({ ...s, metrics: computeWeightedAverageMetrics(s.data) }));
+
+  const handleSendComparisonEmail = async (e) => {
+    e.preventDefault();
+    if (compared.length < 1) {
+      setEmailStatus({ type: 'error', message: 'Please select at least one scenario to email.' });
+      return;
+    }
+
+    const trimmedUser = userEmail.trim();
+    if (!trimmedUser || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedUser)) {
+      setEmailStatus({ type: 'error', message: 'Please enter a valid email address.' });
+      return;
+    }
+
+    const parsedOthers = otherEmails
+      .split(/[,;\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const addr of parsedOthers) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) {
+        setEmailStatus({ type: 'error', message: `Invalid email address: ${addr}` });
+        return;
+      }
+    }
+
+    const totalCount = 1 + parsedOthers.length + (shareWithTeam ? 1 : 0);
+    if (totalCount > 5) {
+      setEmailStatus({ type: 'error', message: 'You can send to up to 5 recipients at a time.' });
+      return;
+    }
+
+    try {
+      window.localStorage.setItem(STORAGE_KEY_USER_EMAIL, trimmedUser);
+    } catch {
+      // ignore storage errors
+    }
+
+    const selectedPayload = compared.map((sc) => ({
+      name: sc.name,
+      loanType: sc.data?.loanType || 'heloc',
+      helocRate: sc.data?.helocRate,
+      rows: sc.data?.rows || [],
+      shareUrl: buildScenarioShareUrl({
+        name: sc.name,
+        loanType: sc.data?.loanType || 'heloc',
+        helocRate: sc.data?.helocRate,
+        rows: sc.data?.rows || []
+      })
+    }));
+
+    setEmailSending(true);
+    setEmailStatus(null);
+    try {
+      const res = await fetch('/send-scenario.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'compare',
+          senderEmail: trimmedUser,
+          otherEmails: parsedOthers,
+          preparedFor: preparedFor.trim(),
+          shareWithTeam,
+          note: emailNote.trim(),
+          scenarios: selectedPayload,
+          website: emailHoneypot
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.status !== 'success') {
+        throw new Error(data.message || 'Unable to send email right now.');
+      }
+      const rcptList = [
+        trimmedUser,
+        ...parsedOthers,
+        ...(shareWithTeam ? ['dsrj@insidermtg.com'] : [])
+      ];
+      setEmailStatus({
+        type: 'success',
+        message: `✓ Comparison email (${compared.length} selected scenarios) sent to ${rcptList.join(', ')}.`
+      });
+    } catch (err) {
+      setEmailStatus({
+        type: 'error',
+        message: err?.message || 'Unable to send email right now. Please try again.'
+      });
+    } finally {
+      setEmailSending(false);
+    }
+  };
 
   const lowestNewPayment =
     compared.length >= 2 ? Math.min(...compared.map((s) => s.metrics.newTotalPayment)) : null;
@@ -281,7 +413,292 @@ const WeightedAverageCompareModal = ({
         </div>
 
         <div style={{ padding: '1.25rem 1.4rem', overflowY: 'auto' }}>
-          {availableScenarios.length < 2 ? (
+          {isEmailView ? (
+            <form onSubmit={handleSendComparisonEmail} style={{ maxWidth: '580px', margin: '0 auto' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: '1rem',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap'
+                }}
+              >
+                <div>
+                  <h4 style={{ margin: 0, color: '#060a2d', fontSize: '1.05rem' }}>
+                    Email Selected Scenarios ({compared.length})
+                  </h4>
+                  <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: '#475569' }}>
+                    Only the {compared.length} selected scenarios below will be included in the email.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={emailSending}
+                  onClick={() => {
+                    setIsEmailView(false);
+                    setEmailStatus(null);
+                  }}
+                  style={{
+                    backgroundColor: '#f1f5f9',
+                    color: '#060a2d',
+                    border: '1px solid #cbd5e1',
+                    padding: '0.4rem 0.8rem',
+                    borderRadius: '6px',
+                    fontWeight: 700,
+                    fontSize: '0.8rem',
+                    cursor: emailSending ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  &larr; Back to Comparison
+                </button>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '0.45rem',
+                  padding: '0.7rem 0.85rem',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '8px',
+                  marginBottom: '1rem'
+                }}
+              >
+                {compared.map((sc) => (
+                  <span
+                    key={sc.id}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.25rem 0.65rem',
+                      borderRadius: '999px',
+                      backgroundColor: '#060a2d',
+                      color: '#ffffff',
+                      fontSize: '0.78rem',
+                      fontWeight: 700
+                    }}
+                  >
+                    <span style={{ color: '#efb51e' }}>✓</span>
+                    <span>{sc.name}</span>
+                  </span>
+                ))}
+              </div>
+
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                value={emailHoneypot}
+                onChange={(e) => setEmailHoneypot(e.target.value)}
+                style={{ display: 'none' }}
+              />
+
+              <div style={{ display: 'grid', gap: '0.85rem' }}>
+                <div>
+                  <label
+                    style={{
+                      display: 'block',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      color: '#060a2d',
+                      marginBottom: '0.3rem'
+                    }}
+                  >
+                    Your Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={userEmail}
+                    onChange={(e) => setUserEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    style={{
+                      width: '100%',
+                      padding: '0.6rem 0.75rem',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '8px',
+                      fontSize: '0.9rem',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div>
+                    <label
+                      style={{
+                        display: 'block',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        color: '#060a2d',
+                        marginBottom: '0.3rem'
+                      }}
+                    >
+                      Prepared For (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={preparedFor}
+                      onChange={(e) => setPreparedFor(e.target.value)}
+                      placeholder="e.g., Jane & John Smith"
+                      style={{
+                        width: '100%',
+                        padding: '0.6rem 0.75rem',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '8px',
+                        fontSize: '0.88rem',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      style={{
+                        display: 'block',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        color: '#060a2d',
+                        marginBottom: '0.3rem'
+                      }}
+                    >
+                      Also Send To (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={otherEmails}
+                      onChange={(e) => setOtherEmails(e.target.value)}
+                      placeholder="spouse@example.com, cpa@example.com"
+                      style={{
+                        width: '100%',
+                        padding: '0.6rem 0.75rem',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '8px',
+                        fontSize: '0.88rem',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: '#1e293b',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={shareWithTeam}
+                    onChange={(e) => setShareWithTeam(e.target.checked)}
+                    style={{ width: '16px', height: '16px', accentColor: '#060a2d' }}
+                  />
+                  <span>Also share a copy with David &amp; Rakesh (Team Insider)</span>
+                </label>
+
+                <div>
+                  <label
+                    style={{
+                      display: 'block',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      color: '#060a2d',
+                      marginBottom: '0.3rem'
+                    }}
+                  >
+                    Personal Note (optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={emailNote}
+                    onChange={(e) => setEmailNote(e.target.value)}
+                    placeholder="Add any context or questions about these scenarios..."
+                    style={{
+                      width: '100%',
+                      padding: '0.6rem 0.75rem',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '8px',
+                      fontSize: '0.88rem',
+                      resize: 'vertical',
+                      boxSizing: 'border-box',
+                      fontFamily: 'inherit'
+                    }}
+                  />
+                </div>
+
+                {emailStatus && (
+                  <div
+                    style={{
+                      padding: '0.7rem 0.9rem',
+                      borderRadius: '8px',
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      backgroundColor: emailStatus.type === 'success' ? '#ecfdf5' : '#fef2f2',
+                      color: emailStatus.type === 'success' ? '#065f46' : '#b91c1c',
+                      border:
+                        emailStatus.type === 'success'
+                          ? '1px solid #a7f3d0'
+                          : '1px solid #fecaca'
+                    }}
+                  >
+                    {emailStatus.message}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.25rem' }}>
+                  {emailStatus?.type === 'success' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEmailView(false);
+                        setEmailStatus(null);
+                      }}
+                      style={{
+                        padding: '0.55rem 1.2rem',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: '#060a2d',
+                        color: '#efb51e',
+                        fontSize: '0.88rem',
+                        fontWeight: 800,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Done
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={emailSending}
+                      style={{
+                        padding: '0.58rem 1.25rem',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: emailSending ? '#64748b' : '#060a2d',
+                        color: '#efb51e',
+                        fontSize: '0.88rem',
+                        fontWeight: 800,
+                        cursor: emailSending ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      {emailSending
+                        ? 'Sending...'
+                        : `✉️ Send ${compared.length} Selected Scenarios`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </form>
+          ) : availableScenarios.length < 2 ? (
             <div
               style={{
                 textAlign: 'center',
@@ -734,22 +1151,45 @@ const WeightedAverageCompareModal = ({
           <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
             Scenarios are saved privately in your browser&apos;s local storage on this device.
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              backgroundColor: '#f1f5f9',
-              color: '#0f172a',
-              border: '1px solid #cbd5e1',
-              padding: '0.55rem 1rem',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.86rem',
-              cursor: 'pointer'
-            }}
-          >
-            Close
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            {!isEmailView && compared.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEmailStatus(null);
+                  setIsEmailView(true);
+                }}
+                style={{
+                  backgroundColor: '#060a2d',
+                  color: '#efb51e',
+                  border: '1px solid #060a2d',
+                  padding: '0.55rem 1.05rem',
+                  borderRadius: '8px',
+                  fontWeight: 800,
+                  fontSize: '0.86rem',
+                  cursor: 'pointer'
+                }}
+              >
+                ✉️ Email Selected ({compared.length})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                backgroundColor: '#f1f5f9',
+                color: '#0f172a',
+                border: '1px solid #cbd5e1',
+                padding: '0.55rem 1rem',
+                borderRadius: '8px',
+                fontWeight: 600,
+                fontSize: '0.86rem',
+                cursor: 'pointer'
+              }}
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

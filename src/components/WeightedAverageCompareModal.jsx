@@ -15,21 +15,31 @@ function computeWeightedAverageMetrics(sc) {
   let activeCount = 0;
   let unchangedPayment = 0;
   let unchangedWeightedRateSum = 0;
+  const paidOffDebts = [];
+  const keptDebts = [];
 
-  rows.forEach((row) => {
+  rows.forEach((row, idx) => {
     const balance = parseFloat(row.balance) || 0;
     const payment = parseFloat(row.payment) || 0;
     const rate = parseFloat(row.rate) || 0;
+    const isActive = balance > 0 || payment > 0;
+    const label = (row.description || '').trim() || `Debt ${idx + 1}`;
 
-    if (balance > 0 || payment > 0) activeCount += 1;
+    if (isActive) activeCount += 1;
     totalBalance += balance;
     totalPayment += payment;
     weightedRateSum += rate * balance;
 
     if (row.payoff) {
-      if (balance > 0 || payment > 0) payoffCount += 1;
+      if (isActive) {
+        payoffCount += 1;
+        paidOffDebts.push({ label, balance, payment, rate });
+      }
       helocBalance += balance;
     } else {
+      if (isActive) {
+        keptDebts.push({ label, balance, payment, rate });
+      }
       unchangedPayment += payment;
       unchangedWeightedRateSum += rate * balance;
     }
@@ -75,6 +85,8 @@ function computeWeightedAverageMetrics(sc) {
     helocBalance,
     payoffCount,
     activeCount,
+    paidOffDebts,
+    keptDebts,
     parsedNewRate,
     helocPayment,
     unchangedPayment,
@@ -570,6 +582,122 @@ const WeightedAverageCompareModal = ({
                             </td>
                           );
                         })}
+                      </tr>
+                      <tr>
+                        <td
+                          style={{
+                            ...tdLabelStyle,
+                            verticalAlign: 'top',
+                            borderTop: '2px solid #cbd5e1',
+                            color: '#166534'
+                          }}
+                        >
+                          Debts Being Paid Off
+                        </td>
+                        {compared.map((sc) => (
+                          <td
+                            key={sc.id}
+                            style={{
+                              ...tdValStyle,
+                              textAlign: 'left',
+                              verticalAlign: 'top',
+                              borderTop: '2px solid #cbd5e1',
+                              backgroundColor: '#f0fdf4'
+                            }}
+                          >
+                            {sc.metrics.paidOffDebts.length > 0 ? (
+                              <ul
+                                style={{
+                                  listStyle: 'none',
+                                  margin: 0,
+                                  padding: 0,
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '0.35rem'
+                                }}
+                              >
+                                {sc.metrics.paidOffDebts.map((debt, idx) => (
+                                  <li
+                                    key={idx}
+                                    style={{
+                                      fontSize: '0.8rem',
+                                      lineHeight: 1.35,
+                                      color: '#14532d'
+                                    }}
+                                  >
+                                    <span style={{ fontWeight: 700 }}>✓ {debt.label}</span>
+                                    <div style={{ fontSize: '0.74rem', color: '#166534', paddingLeft: '0.9rem' }}>
+                                      {fmtCurrency(debt.balance)}
+                                      {debt.rate > 0 ? ` @ ${Number(debt.rate).toFixed(3).replace(/\.?0+$/, '')}%` : ''}
+                                      {debt.payment > 0 ? ` (${fmtCurrency(debt.payment)}/mo)` : ''}
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span style={{ fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic' }}>
+                                None
+                              </span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td
+                          style={{
+                            ...tdLabelStyle,
+                            verticalAlign: 'top',
+                            color: '#475569'
+                          }}
+                        >
+                          Debts Not Paid Off (Kept)
+                        </td>
+                        {compared.map((sc) => (
+                          <td
+                            key={sc.id}
+                            style={{
+                              ...tdValStyle,
+                              textAlign: 'left',
+                              verticalAlign: 'top',
+                              backgroundColor: '#ffffff'
+                            }}
+                          >
+                            {sc.metrics.keptDebts.length > 0 ? (
+                              <ul
+                                style={{
+                                  listStyle: 'none',
+                                  margin: 0,
+                                  padding: 0,
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '0.35rem'
+                                }}
+                              >
+                                {sc.metrics.keptDebts.map((debt, idx) => (
+                                  <li
+                                    key={idx}
+                                    style={{
+                                      fontSize: '0.8rem',
+                                      lineHeight: 1.35,
+                                      color: '#334155'
+                                    }}
+                                  >
+                                    <span style={{ fontWeight: 700 }}>• {debt.label}</span>
+                                    <div style={{ fontSize: '0.74rem', color: '#64748b', paddingLeft: '0.75rem' }}>
+                                      {fmtCurrency(debt.balance)}
+                                      {debt.rate > 0 ? ` @ ${Number(debt.rate).toFixed(3).replace(/\.?0+$/, '')}%` : ''}
+                                      {debt.payment > 0 ? ` (${fmtCurrency(debt.payment)}/mo)` : ''}
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span style={{ fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic' }}>
+                                None (All paid off)
+                              </span>
+                            )}
+                          </td>
+                        ))}
                       </tr>
                     </tbody>
                   </table>

@@ -126,9 +126,18 @@ $shareUrl = (strpos($rawShareUrl, 'https://insidermortgage.com/') === 0) ? $rawS
 $scheduleUrl = 'https://insidermortgage.com/#contact';
 
 $rows = is_array($data['rows'] ?? null) ? array_slice($data['rows'], 0, 10) : [];
-$loanType = (($data['loanType'] ?? 'heloc') === 'fixed') ? 'fixed' : 'heloc';
-$loanTypeLabel = ($loanType === 'fixed') ? 'Fixed 2nd (30-Yr Amort P&amp;I)' : 'HELOC 2nd (Interest-Only)';
-$loanBadgeText = ($loanType === 'fixed') ? 'Fixed 2nd' : 'HELOC Payoff';
+$rawLoanType = $data['loanType'] ?? 'heloc';
+$loanType = in_array($rawLoanType, ['heloc', 'fixed', 'fixed-1st'], true) ? $rawLoanType : 'heloc';
+if ($loanType === 'fixed') {
+    $loanTypeLabel = 'Fixed 2nd (30-Yr Amort P&amp;I)';
+    $loanBadgeText = 'Fixed 2nd';
+} elseif ($loanType === 'fixed-1st') {
+    $loanTypeLabel = 'Fixed 1st (30-Yr Amort P&amp;I)';
+    $loanBadgeText = 'Fixed 1st';
+} else {
+    $loanTypeLabel = 'HELOC 2nd (Interest-Only)';
+    $loanBadgeText = 'HELOC Payoff';
+}
 $helocRate = (float)($data['helocRate'] ?? 0);
 $totals = is_array($data['totals'] ?? null) ? $data['totals'] : [];
 

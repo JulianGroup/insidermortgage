@@ -18,10 +18,12 @@ const SAMPLE_ROWS = [
 
 const DEFAULT_HELOC_RATE = '7.375';
 const DEFAULT_FIXED_RATE = '7.75';
+const DEFAULT_FIXED_1ST_RATE = '6.5';
+const VALID_LOAN_TYPES = ['heloc', 'fixed', 'fixed-1st'];
 
 export default function WeightedAverage() {
   const [rows, setRows] = useState(SAMPLE_ROWS);
-  const [loanType, setLoanType] = useState('heloc'); // 'heloc' | 'fixed'
+  const [loanType, setLoanType] = useState('heloc'); // 'heloc' | 'fixed' | 'fixed-1st'
   const [helocRate, setHelocRate] = useState(DEFAULT_HELOC_RATE);
   const [isHydrated, setIsHydrated] = useState(false);
   const [scenarioName, setScenarioName] = useState('');
@@ -69,7 +71,7 @@ export default function WeightedAverage() {
           const parsedUrl = JSON.parse(decodedJson);
           if (parsedUrl && Array.isArray(parsedUrl.rows) && parsedUrl.rows.length > 0) {
             setRows(parsedUrl.rows);
-            if (parsedUrl.loanType === 'fixed' || parsedUrl.loanType === 'heloc') {
+            if (VALID_LOAN_TYPES.includes(parsedUrl.loanType)) {
               setLoanType(parsedUrl.loanType);
             }
             if (parsedUrl.helocRate !== undefined) {
@@ -94,7 +96,7 @@ export default function WeightedAverage() {
           }
         }
         const savedLoanType = window.localStorage.getItem(STORAGE_KEY_LOAN_TYPE);
-        if (savedLoanType === 'fixed' || savedLoanType === 'heloc') {
+        if (VALID_LOAN_TYPES.includes(savedLoanType)) {
           setLoanType(savedLoanType);
         }
         const savedHeloc = window.localStorage.getItem(STORAGE_KEY_HELOC);
@@ -147,7 +149,13 @@ export default function WeightedAverage() {
 
   const handleLoanTypeChange = (nextType) => {
     setLoanType(nextType);
-    setHelocRate(nextType === 'fixed' ? DEFAULT_FIXED_RATE : DEFAULT_HELOC_RATE);
+    if (nextType === 'fixed') {
+      setHelocRate(DEFAULT_FIXED_RATE);
+    } else if (nextType === 'fixed-1st') {
+      setHelocRate(DEFAULT_FIXED_1ST_RATE);
+    } else {
+      setHelocRate(DEFAULT_HELOC_RATE);
+    }
   };
 
   const updateRow = (id, field, value) => {
@@ -190,12 +198,12 @@ export default function WeightedAverage() {
     const weightedAverageRate = totalBalance > 0 ? (weightedRateSum / totalBalance) : 0;
     const payoffWeightedAverageRate = helocBalance > 0 ? (payoffWeightedRateSum / helocBalance) : 0;
 
-    // Consolidation Loan Calculations (HELOC = Interest Only; Fixed 2nd = 30-Yr Amort P&I)
+    // Consolidation Loan Calculations (HELOC = Interest Only; Fixed 2nd / Fixed 1st = 30-Yr Amort P&I)
     const parsedNewRate = parseFloat(helocRate) || 0;
     const monthlyRate = (parsedNewRate / 100) / 12;
     let helocPayment = 0;
     if (helocBalance > 0) {
-      if (loanType === 'fixed') {
+      if (loanType === 'fixed' || loanType === 'fixed-1st') {
         const n = 360; // 30-year amortization
         helocPayment =
           monthlyRate > 0
@@ -306,7 +314,7 @@ export default function WeightedAverage() {
     if (Array.isArray(sc.rows) && sc.rows.length > 0) {
       setRows(sc.rows);
     }
-    if (sc.loanType === 'fixed' || sc.loanType === 'heloc') {
+    if (VALID_LOAN_TYPES.includes(sc.loanType)) {
       setLoanType(sc.loanType);
     } else {
       setLoanType('heloc');
@@ -918,6 +926,7 @@ export default function WeightedAverage() {
                     >
                       <option value="heloc">HELOC 2nd</option>
                       <option value="fixed">Fixed 2nd</option>
+                      <option value="fixed-1st">Fixed 1st</option>
                     </select>
                   </div>
 
@@ -931,7 +940,7 @@ export default function WeightedAverage() {
                       <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600 }}>New Payment /mo ($)</span>
                       <span style={{ fontSize: '1.4rem', fontWeight: 'bold', color: 'var(--primary)' }}>{formatCurrency(totals.helocPayment)}</span>
                       <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#64748B' }}>
-                        {loanType === 'fixed' ? '30-Yr Amort P&I' : 'Interest Only'}
+                        {loanType === 'heloc' ? 'Interest Only' : '30-Yr Amort P&I'}
                       </span>
                     </div>
 
@@ -968,6 +977,8 @@ export default function WeightedAverage() {
                 <div style={{ fontSize: '0.78rem', color: '#DC2626', fontWeight: 500, paddingLeft: '0.25rem', lineHeight: 1.4 }}>
                   {loanType === 'fixed'
                     ? '* Actual Fixed Rate Second rate and payment will be based on your specific variables (FICO, cLTV, Loan Amount). Default rate and payment shown is based on a 60% cLTV and FICO >740 with P&I Payments.'
+                    : loanType === 'fixed-1st'
+                    ? '* Actual Fixed Rate First Mortgage rate and payment will be based on your specific variables (FICO, LTV, Loan Amount, Occupancy). Default rate and payment shown is for illustration purposes with 30-Yr Amortized P&I Payments.'
                     : '* Actual HELOC rate and payment will be based on your specific variables (FICO, cLTV, Loan Amount). Default rate and payment shown is based on an 80% cLTV and FICO >740 with Interest Only payments during draw period on a loan amount > $250,000.'}
                 </div>
               </div>

@@ -591,7 +591,7 @@ export const seoPages = [
         ]
       }
     ],
-    formTitle: 'Confirm your Investment Objectives and Financing Strategy.',
+    formTitle: 'Confirm your Investment Objectives and Financing Strategy',
     formTitleTwoLine: true,
     formSubtitle: [
       'You’ll never be handed off to a junior loan officer or call center. Schedule a one-on-one conversation with David Sider or Rakesh Jain and tell us what you hope to accomplish through real estate investing.',

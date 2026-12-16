@@ -16,8 +16,8 @@ const Footer = () => {
         </div>
         <div style={{ display: 'flex', gap: '20px', margin: '10px 0', flexWrap: 'wrap', justifyContent: 'center' }}>
           <Link href="/resource-library" style={{ color: 'white', textDecoration: 'underline' }}>Resource Library</Link>
-          <Link href="/partners" style={{ color: 'white', textDecoration: 'underline' }}>Partners</Link>
-          <Link href="/big-picture" style={{ color: 'white', textDecoration: 'underline' }}>IMC's Big Picture</Link>
+          <Link href="/partners" style={{ color: 'white', textDecoration: 'underline' }}>Referral Partner</Link>
+          <Link href="/big-picture" style={{ color: 'white', textDecoration: 'underline' }}>Our Big Picture</Link>
           <Link href="/privacy-policy" style={{ color: 'white', textDecoration: 'underline' }}>Privacy Policy</Link>
         </div>
         <p>Expert Mortgage Brokerage Services. Equal Housing Lender.</p>

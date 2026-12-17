@@ -657,7 +657,7 @@ export default function RentalAnalyzerContainer({
             </div>
           )}
 
-          <div style={{ maxWidth: '820px', marginBottom: '1.35rem' }}>
+          <div style={{ maxWidth: '840px' }}>
             <div
               style={{
                 display: 'inline-block',
@@ -700,94 +700,25 @@ export default function RentalAnalyzerContainer({
               or a combination of both, this tool helps you make more informed investment
               decisions.
             </p>
-          </div>
-
-          {/* Saved Properties on this Device */}
-          {savedScenarios.length > 0 && (
-            <div className="no-print">
-              <div
-                style={{
-                  marginTop: '0.25rem',
-                  padding: '0.75rem 1rem',
-                  borderRadius: '10px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.18)',
-                  border: '1px solid rgba(239, 181, 30, 0.45)',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    color: '#EFB51E',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    marginBottom: '0.45rem',
-                  }}
-                >
-                  Saved Properties on this Device:
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '0.45rem',
-                  }}
-                >
-                  {savedScenarios.map((sc) => {
-                    const isActive = activePreset === `saved:${sc.id}`;
-                    return (
-                      <div
-                        key={sc.id}
-                        onClick={() => handleLoadSavedScenario(sc)}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleLoadSavedScenario(sc);
-                          }
-                        }}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          padding: '0.35rem 0.65rem',
-                          borderRadius: '999px',
-                          border: isActive
-                            ? '1px solid #EFB51E'
-                            : '1px solid rgba(255,255,255,0.35)',
-                          backgroundColor: isActive
-                            ? '#EFB51E'
-                            : 'rgba(255,255,255,0.14)',
-                          color: isActive ? '#060A2D' : '#FFFFFF',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <span>{sc.name}</span>
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          title={`Delete saved scenario "${sc.name}"`}
-                          onClick={(e) => handleDeleteSavedScenario(sc.id, e)}
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 900,
-                            opacity: 0.75,
-                            padding: '0 2px',
-                          }}
-                        >
-                          ✕
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+            <div
+              className="no-print"
+              style={{
+                marginTop: '0.95rem',
+                padding: '0.7rem 0.95rem',
+                borderRadius: '10px',
+                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                border: '1px solid rgba(239, 181, 30, 0.45)',
+                fontSize: '0.88rem',
+                color: '#F8FAFC',
+                lineHeight: 1.5,
+              }}
+            >
+              <strong style={{ color: '#EFB51E' }}>How to Use This Analyzer:</strong> Click a
+              Curated Pick below or enter your own property details in the four boxes to run a
+              full cash flow, DSCR, and 10-year return analysis — then save, compare, email, or
+              export to PDF anytime.
             </div>
-          )}
+          </div>
         </div>
       </section>
 
@@ -802,8 +733,210 @@ export default function RentalAnalyzerContainer({
       </div>
 
       {/* Main Workspace */}
-      <div className="ra-container" style={{ marginTop: '1.5rem' }}>
-        {/* Top Two-Column Grid: Left (Inputs) + Right (Snapshot, 5/10-Yr Cards, What-If) */}
+      <div className="ra-container" style={{ marginTop: '1.25rem' }}>
+        {/* Unified Saved Properties & Compare / Share / Export Bar */}
+        <div className="ra-workspace-bar no-print">
+          <div>
+            <div
+              style={{
+                fontSize: '0.73rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                color: '#0468E9',
+                marginBottom: '0.5rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>Saved Properties on This Device</span>
+              {savedScenarios.length > 0 && (
+                <span
+                  style={{
+                    backgroundColor: '#EFF6FF',
+                    color: '#060A2D',
+                    border: '1px solid #BFDBFE',
+                    borderRadius: '999px',
+                    padding: '0.08rem 0.5rem',
+                    fontSize: '0.68rem',
+                  }}
+                >
+                  {savedScenarios.length} Saved
+                </span>
+              )}
+            </div>
+
+            {savedScenarios.length > 0 ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.42rem',
+                }}
+              >
+                {savedScenarios.map((sc) => {
+                  const isActive = activePreset === `saved:${sc.id}`;
+                  return (
+                    <div
+                      key={sc.id}
+                      onClick={() => handleLoadSavedScenario(sc)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleLoadSavedScenario(sc);
+                        }
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.38rem',
+                        padding: '0.32rem 0.65rem',
+                        borderRadius: '999px',
+                        border: isActive ? '1px solid #060A2D' : '1px solid #CBD5E1',
+                        backgroundColor: isActive ? '#060A2D' : '#F8FAFC',
+                        color: isActive ? '#FFFFFF' : '#1E293B',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>{sc.name}</span>
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        title={`Delete saved scenario "${sc.name}"`}
+                        onClick={(e) => handleDeleteSavedScenario(sc.id, e)}
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 900,
+                          color: isActive ? '#EFB51E' : '#64748B',
+                          padding: '0 2px',
+                        }}
+                      >
+                        ✕
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748B', lineHeight: 1.45 }}>
+                No saved properties yet — click <strong>💾 Save Scenario</strong> in Box 1 to
+                bookmark properties here for quick loading or side-by-side comparison.
+              </p>
+            )}
+          </div>
+
+          <div className="ra-workspace-actions-col">
+            <div
+              style={{
+                fontSize: '0.73rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                color: '#0468E9',
+                marginBottom: '0.5rem',
+              }}
+            >
+              Compare, Share &amp; Export
+            </div>
+            <div className="ra-workspace-actions-grid">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsCompareOpen(true)}
+                  title="Compare 2 to 4 properties side by side"
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem 0.7rem',
+                    borderRadius: '8px',
+                    border: '1px solid #0468E9',
+                    backgroundColor: '#0468E9',
+                    color: '#FFFFFF',
+                    fontSize: '0.78rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '5px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  ⚖️ Compare Properties
+                </button>
+                <span style={{ fontSize: '0.73rem', color: '#475569', lineHeight: 1.4 }}>
+                  Generate a multi-property comparison report on saved scenarios.
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsEmailModalOpen(true)}
+                  title="Email this scenario or your saved scenarios"
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem 0.7rem',
+                    borderRadius: '8px',
+                    border: '1.5px solid #060A2D',
+                    backgroundColor: '#FFFFFF',
+                    color: '#060A2D',
+                    fontSize: '0.78rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '5px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  ✉️ Email Scenarios
+                </button>
+                <span style={{ fontSize: '0.73rem', color: '#475569', lineHeight: 1.4 }}>
+                  Email your current or saved scenarios to yourself or others.
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <button
+                  type="button"
+                  onClick={handlePrintReport}
+                  title="Download a 2-page PDF report of this scenario"
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem 0.7rem',
+                    borderRadius: '8px',
+                    border: '1px solid #060A2D',
+                    backgroundColor: '#060A2D',
+                    color: '#EFB51E',
+                    fontSize: '0.78rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '5px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  🖨 Download PDF Report
+                </button>
+                <span style={{ fontSize: '0.73rem', color: '#475569', lineHeight: 1.4 }}>
+                  Print or save a clean 2-page PDF summary of this property.
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Top Two-Column Grid: Left (Inputs) + Right (Snapshot, 5/10-Yr Cards, AI Analysis) */}
         <div className="ra-main-grid">
           {/* Left Column: Unit Schedule & Acquisition/OpEx/Exit Sliders */}
           <div
@@ -811,55 +944,6 @@ export default function RentalAnalyzerContainer({
             className="ra-scroll-anchor"
             style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
           >
-            <div
-              className="no-print"
-              style={{
-                backgroundColor: '#EFF6FF',
-                border: '1.5px solid #93C5FD',
-                borderLeft: '5px solid #060A2D',
-                borderRadius: '14px',
-                padding: '1.15rem 1.3rem',
-                color: '#0F172A',
-                boxShadow: '0 4px 12px rgba(6, 10, 45, 0.05)',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: '0.8rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  color: '#0468E9',
-                  marginBottom: '0.3rem',
-                }}
-              >
-                How to Use This Analyzer
-              </div>
-              <h2
-                style={{
-                  margin: '0 0 0.4rem',
-                  fontSize: '1.22rem',
-                  fontWeight: 800,
-                  color: '#060A2D',
-                  lineHeight: 1.25,
-                }}
-              >
-                Analyze Your Own Property Deal
-              </h2>
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: '0.98rem',
-                  color: '#1E293B',
-                  lineHeight: 1.55,
-                }}
-              >
-                Enter your investment property&apos;s details in the four boxes below to run a full
-                cash flow, DSCR, and 10-year return analysis. You can save your scenario and share
-                your deal with others anytime.
-              </p>
-            </div>
-
             <DynamicUnitSchedule
               propertyAddress={inputs.propertyAddress}
               onAddressChange={(propertyAddress) => {
@@ -899,126 +983,8 @@ export default function RentalAnalyzerContainer({
             />
           </div>
 
-          {/* Right Column: Scenario Actions, Summary KPI Cards, Initial Monthly PITIA, AI Analysis */}
+          {/* Right Column: Summary KPI Cards, Initial Monthly PITIA, AI Analysis */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div
-              className="no-print"
-              style={{
-                backgroundColor: '#EFF6FF',
-                border: '1px solid #BFDBFE',
-                borderLeft: '4px solid #060A2D',
-                borderRadius: '12px',
-                padding: '0.9rem 1.1rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.55rem',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: '0.73rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: '#0468E9',
-                }}
-              >
-                Compare, Share &amp; Export
-              </div>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-                  gap: '0.7rem',
-                  alignItems: 'start',
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => setIsCompareOpen(true)}
-                    title="Compare 2 to 4 properties side by side"
-                    style={{
-                      width: '100%',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #0468E9',
-                      backgroundColor: '#0468E9',
-                      color: '#FFFFFF',
-                      fontSize: '0.8rem',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '5px',
-                    }}
-                  >
-                    ⚖️ Compare Properties
-                  </button>
-                  <span style={{ fontSize: '0.74rem', color: '#475569', lineHeight: 1.4 }}>
-                    Generate a multi-property comparison report on saved scenarios.
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => setIsEmailModalOpen(true)}
-                    title="Email this scenario or your saved scenarios"
-                    style={{
-                      width: '100%',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #060A2D',
-                      backgroundColor: '#FFFFFF',
-                      color: '#060A2D',
-                      fontSize: '0.8rem',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '5px',
-                    }}
-                  >
-                    ✉️ Email Scenarios
-                  </button>
-                  <span style={{ fontSize: '0.74rem', color: '#475569', lineHeight: 1.4 }}>
-                    Email your current or saved scenarios to yourself or others.
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                  <button
-                    type="button"
-                    onClick={handlePrintReport}
-                    title="Download a 2-page PDF report of this scenario"
-                    style={{
-                      width: '100%',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #060A2D',
-                      backgroundColor: '#060A2D',
-                      color: '#EFB51E',
-                      fontSize: '0.8rem',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '5px',
-                    }}
-                  >
-                    🖨 Download PDF Report
-                  </button>
-                  <span style={{ fontSize: '0.74rem', color: '#475569', lineHeight: 1.4 }}>
-                    Print or save a clean 2-page PDF summary of this property.
-                  </span>
-                </div>
-              </div>
-            </div>
-
             <div
               ref={resultsSectionRef}
               className={`ra-scroll-anchor ra-results-target${

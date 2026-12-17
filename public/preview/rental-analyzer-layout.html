@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Preview: Rental Analyzer Layout (Option 1 vs Option 3) | Insider Mortgage</title>
+  <title>Preview: Rental Analyzer Layout — Option 1 | Insider Mortgage</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body {
@@ -75,16 +75,11 @@
       transition: all 0.14s ease;
       font-family: inherit;
     }
-    .seg-control button:hover {
-      color: #060A2D;
-    }
+    .seg-control button:hover { color: #060A2D; }
     .seg-control button.is-active {
       background: #060A2D;
       color: #FFFFFF;
       box-shadow: 0 2px 6px rgba(6, 10, 45, 0.2);
-    }
-    .seg-control button.is-active .gold-dot {
-      color: #EFB51E;
     }
 
     /* Preview Frames Stage */
@@ -295,46 +290,72 @@
       font-size: 10.5px; color: #475569; font-weight: 600;
     }
 
-    /* ===================================================================
-       OPTION 1: Unified Saved Properties & Actions Bar
-       =================================================================== */
-    .opt1-wrap { margin: 16px 0 14px; position: relative; }
-    .opt-callout {
-      display: inline-block;
-      margin-bottom: 6px;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 2px 9px;
-      border-radius: 999px;
-      color: #FFFFFF;
-    }
-    .opt-callout.blue { background: #0468E9; }
-    .opt-callout.purple { background: #7C3AED; }
-
-    .opt1-bar {
-      background: #FFFFFF;
+    /* Restored: How to Use This Analyzer Banner */
+    .how-to-banner {
+      margin: 16px 0 12px;
+      background: #EFF6FF;
       border: 1.5px solid #93C5FD;
-      border-left: 5px solid #0468E9;
+      border-left: 5px solid #060A2D;
       border-radius: 13px;
-      padding: 12px 15px;
-      box-shadow: 0 5px 16px rgba(6,10,45,0.06);
+      padding: 13px 18px;
+      box-shadow: 0 3px 10px rgba(6, 10, 45, 0.04);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
       flex-wrap: wrap;
     }
-    .ra-mock.is-mobile .opt1-bar { padding: 11px 12px; gap: 10px; }
-    .opt1-saved { flex: 1 1 520px; min-width: 0; }
+    .ra-mock.is-mobile .how-to-banner { padding: 12px 13px; margin: 12px 0 10px; }
+    .how-to-eyebrow {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #0468E9;
+      margin-bottom: 3px;
+    }
+    .how-to-title {
+      margin: 0 0 3px;
+      font-size: 16.5px;
+      font-weight: 800;
+      color: #060A2D;
+      line-height: 1.2;
+    }
+    .ra-mock.is-mobile .how-to-title { font-size: 15px; }
+    .how-to-desc {
+      margin: 0;
+      font-size: 13px;
+      color: #1E293B;
+      line-height: 1.48;
+    }
+    .ra-mock.is-mobile .how-to-desc { font-size: 12px; }
+
+    /* OPTION 1: Unified Saved Properties & Actions Bar (with instruction text) */
+    .opt1-bar {
+      margin: 0 0 16px;
+      background: #FFFFFF;
+      border: 1.5px solid #BFDBFE;
+      border-left: 5px solid #0468E9;
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 5px 16px rgba(6,10,45,0.06);
+      display: grid;
+      grid-template-columns: minmax(0, 5.2fr) minmax(0, 6.8fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .ra-mock.is-mobile .opt1-bar {
+      grid-template-columns: 1fr;
+      padding: 12px 13px;
+      gap: 12px;
+    }
     .opt1-lbl {
       font-size: 10.5px; font-weight: 800; text-transform: uppercase;
-      letter-spacing: 0.05em; color: #060A2D; margin-bottom: 7px;
+      letter-spacing: 0.05em; color: #0468E9; margin-bottom: 8px;
       display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
     }
     .count-chip {
-      background: #EFF6FF; color: #0468E9; border: 1px solid #BFDBFE;
+      background: #EFF6FF; color: #060A2D; border: 1px solid #BFDBFE;
       border-radius: 999px; padding: 1px 7px; font-size: 10px;
     }
     .saved-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -350,111 +371,48 @@
     .saved-pill.is-active {
       background: #060A2D; color: #FFFFFF; border-color: #060A2D;
     }
-    .saved-pill .pill-x {
-      font-size: 10.5px; opacity: 0.7; padding: 0 2px;
-    }
+    .saved-pill .pill-x { font-size: 10.5px; opacity: 0.7; padding: 0 2px; }
     .saved-pill.is-active .pill-x { color: #EFB51E; opacity: 1; }
 
-    .opt1-actions {
-      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
-      padding-left: 14px; border-left: 1px solid #E2E8F0;
+    .opt1-actions-col {
+      padding-left: 18px;
+      border-left: 1px solid #E2E8F0;
     }
-    .ra-mock.is-mobile .opt1-actions {
-      width: 100%; padding-left: 0; padding-top: 9px;
-      border-left: none; border-top: 1px solid #E2E8F0;
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    .ra-mock.is-mobile .opt1-actions-col {
+      padding-left: 0;
+      padding-top: 12px;
+      border-left: none;
+      border-top: 1px solid #E2E8F0;
     }
-
-    /* ===================================================================
-       OPTION 3: Slim Single-Row Toolbar + Dropdown
-       =================================================================== */
-    .opt3-wrap { margin: 16px 0 14px; position: relative; }
-    .opt3-bar {
-      background: #FFFFFF;
-      border: 1.5px solid #C4B5FD;
-      border-left: 5px solid #7C3AED;
-      border-radius: 12px;
-      padding: 9px 14px;
-      box-shadow: 0 4px 14px rgba(6,10,45,0.05);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
-      flex-wrap: wrap;
+      align-items: start;
     }
-    .ra-mock.is-mobile .opt3-bar { padding: 10px 12px; gap: 8px; }
-    .opt3-left {
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: relative;
+    .ra-mock.is-mobile .actions-grid {
+      grid-template-columns: 1fr;
+      gap: 9px;
     }
-    .ra-mock.is-mobile .opt3-left { width: 100%; justify-content: space-between; }
-    .dd-trigger {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 7px 12px; border-radius: 8px;
-      background: #060A2D; color: #FFFFFF; border: 1px solid #060A2D;
-      font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit;
+    .action-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
     }
-    .dd-badge {
-      background: #EFB51E; color: #060A2D;
-      font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
-    }
-    .blank-btn {
-      padding: 7px 10px; border-radius: 8px;
-      background: #F1F5F9; border: 1px solid #CBD5E1; color: #334155;
-      font-size: 11.5px; font-weight: 700; cursor: pointer; font-family: inherit;
-    }
-    .viewing-text { font-size: 11.5px; color: #64748B; font-weight: 600; }
-    .viewing-text strong { color: #060A2D; }
-    .ra-mock.is-mobile .viewing-text { display: none; }
-
-    .dd-menu {
-      position: absolute;
-      top: 42px;
-      left: 0;
-      width: 325px;
-      max-width: calc(100vw - 60px);
-      background: #FFFFFF;
-      border: 1.5px solid #CBD5E1;
-      border-radius: 12px;
-      box-shadow: 0 16px 34px rgba(6,10,45,0.2);
-      padding: 7px;
-      z-index: 40;
-    }
-    .ra-mock.is-mobile .dd-menu { width: 100%; }
-    .dd-menu.is-closed { display: none; }
-    .dd-hdr {
-      font-size: 10px; font-weight: 800; color: #64748B;
-      text-transform: uppercase; letter-spacing: 0.05em;
-      padding: 4px 8px 6px; border-bottom: 1px solid #F1F5F9; margin-bottom: 4px;
-      display: flex; justify-content: space-between;
-    }
-    .dd-item {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 6px 9px; border-radius: 8px; margin-bottom: 2px;
-      cursor: pointer; border: 1px solid transparent;
-    }
-    .dd-item:hover { background: #F8FAFC; }
-    .dd-item.is-active { background: #EFF6FF; border-color: #BFDBFE; }
-    .dd-name { font-size: 12px; font-weight: 800; color: #060A2D; }
-    .dd-meta { font-size: 10.5px; color: #64748B; margin-top: 1px; }
-    .dd-del { font-size: 11px; color: #94A3B8; font-weight: 800; padding: 3px 6px; border-radius: 4px; }
-    .dd-del:hover { background: #FEE2E2; color: #B91C1C; }
-
-    .opt3-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-    .ra-mock.is-mobile .opt3-actions {
-      width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-      padding-top: 8px; border-top: 1px solid #E2E8F0;
-    }
-
-    /* Action Buttons */
     .act-btn {
-      padding: 7px 11px; border-radius: 8px; font-size: 11.5px; font-weight: 800;
-      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      width: 100%;
+      padding: 8px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
       white-space: nowrap; cursor: pointer; font-family: inherit;
     }
-    .ra-mock.is-mobile .act-btn { padding: 7px 6px; font-size: 10.5px; }
     .act-blue { background: #0468E9; color: #FFFFFF; border: 1px solid #0468E9; }
     .act-outline { background: #FFFFFF; color: #060A2D; border: 1.5px solid #060A2D; }
     .act-navy { background: #060A2D; color: #EFB51E; border: 1px solid #060A2D; }
+    .act-help {
+      font-size: 11px;
+      color: #475569;
+      line-height: 1.38;
+    }
 
     /* Workspace 2-Col Grid */
     .ra-grid {
@@ -570,22 +528,14 @@
     <!-- Top Interactive Switcher -->
     <div class="preview-toolbar">
       <div>
-        <h1>Preview: Rental Property Investment Analyzer Layout</h1>
-        <p>Unlisted mockup · 4 Curated Deals &amp; 7 Saved Properties · Click deals, saved pills, or the dropdown to test both options</p>
+        <h1>Preview: Rental Property Investment Analyzer — Option 1 (Updated)</h1>
+        <p>Includes "How to Use This Analyzer" banner + Compare / Email / PDF helper text · 4 Curated Deals &amp; 7 Saved Properties</p>
       </div>
       <div class="toolbar-controls">
-        <div class="seg-control" role="group" aria-label="Layout Option">
-          <button type="button" id="btn-opt1" class="is-active" onclick="setOption('opt1')">
-            <span class="gold-dot">★</span> Option 1: Unified Bar
-          </button>
-          <button type="button" id="btn-opt3" onclick="setOption('opt3')">
-            Option 3: Slim Toolbar + Dropdown
-          </button>
-        </div>
         <div class="seg-control" role="group" aria-label="Viewport Mode">
           <button type="button" id="btn-both" class="is-active" onclick="setViewport('both')">Desktop + Mobile</button>
           <button type="button" id="btn-desktop" onclick="setViewport('desktop')">Desktop Only</button>
-          <button type="button" id="btn-mobile" onclick="setViewport('mobile')">Mobile Only</button>
+          <button type="button" id="btn-mobile" onclick="setViewport('mobile')">Mobile Only (390px)</button>
         </div>
       </div>
     </div>
@@ -595,7 +545,7 @@
       <div id="block-desktop" class="frame-block">
         <div class="frame-label">
           <span>Desktop View (1280px)</span>
-          <span class="frame-badge" id="desktop-opt-badge">Option 1 — Unified Bar</span>
+          <span class="frame-badge">Option 1 — Unified Bar + Helper Copy</span>
         </div>
         <div class="desktop-frame">
           <div class="browser-chrome">
@@ -610,7 +560,7 @@
       <div id="block-mobile" class="frame-block">
         <div class="frame-label mobile-lbl">
           <span>Mobile View (390px)</span>
-          <span class="frame-badge" id="mobile-opt-badge">Option 1 — Unified Bar</span>
+          <span class="frame-badge">Option 1 — Mobile</span>
         </div>
         <div class="mobile-bezel">
           <div class="mobile-notch"></div>
@@ -631,22 +581,19 @@
     ];
 
     const INITIAL_SAVED = [
-      { id: 'tam', name: '535 Tam O Shanter Dr', meta: '$880k · 2 Units · $5,300/mo' },
-      { id: 'campanile', name: '4911 Campanile Dr', meta: '$1.25M · 2 Units · $6,250/mo' },
-      { id: 'vista', name: '2229 Vista Way', meta: '$1.185M · 3 Units · $6,900/mo' },
-      { id: 'eighth', name: '1420 E 8th St', meta: '$1.34M · 4 Units · $8,400/mo' },
-      { id: 'ewing', name: '5165 Ewing St', meta: '$1.12M · 2 Units · $5,950/mo' },
-      { id: 'granada', name: '3814 Granada Ave', meta: '$1.45M · 3 Units · $7,800/mo' },
-      { id: 'sapphire', name: '742 Sapphire St', meta: '$1.29M · 2 Units · $6,400/mo' },
+      { id: 'tam', name: '535 Tam O Shanter Dr' },
+      { id: 'campanile', name: '4911 Campanile Dr' },
+      { id: 'vista', name: '2229 Vista Way' },
+      { id: 'eighth', name: '1420 E 8th St' },
+      { id: 'ewing', name: '5165 Ewing St' },
+      { id: 'granada', name: '3814 Granada Ave' },
+      { id: 'sapphire', name: '742 Sapphire St' },
     ];
 
     const state = {
-      option: 'opt1',
       viewport: 'both',
       activeId: 'tam',
       saved: [...INITIAL_SAVED],
-      ddOpenDesktop: true,
-      ddOpenMobile: false,
     };
 
     function getActiveDeal() {
@@ -661,16 +608,6 @@
       };
     }
 
-    function setOption(opt) {
-      state.option = opt;
-      document.getElementById('btn-opt1').classList.toggle('is-active', opt === 'opt1');
-      document.getElementById('btn-opt3').classList.toggle('is-active', opt === 'opt3');
-      const label = opt === 'opt1' ? 'Option 1 — Unified Bar' : 'Option 3 — Slim Toolbar + Dropdown';
-      document.getElementById('desktop-opt-badge').textContent = label;
-      document.getElementById('mobile-opt-badge').textContent = label;
-      renderAll();
-    }
-
     function setViewport(vp) {
       state.viewport = vp;
       document.getElementById('btn-both').classList.toggle('is-active', vp === 'both');
@@ -682,7 +619,6 @@
 
     function selectProperty(id) {
       state.activeId = id;
-      state.ddOpenMobile = false;
       renderAll();
     }
 
@@ -697,16 +633,9 @@
       renderAll();
     }
 
-    function toggleDropdown(which) {
-      if (which === 'desktop') state.ddOpenDesktop = !state.ddOpenDesktop;
-      else state.ddOpenMobile = !state.ddOpenMobile;
-      renderAll();
-    }
-
     function buildMarkup(which) {
       const deal = getActiveDeal();
       const isMobile = which === 'mobile';
-      const ddOpen = isMobile ? state.ddOpenMobile : state.ddOpenDesktop;
 
       const curatedHtml = CURATED.map((c) => {
         const active = c.id === state.activeId;
@@ -730,88 +659,23 @@
           </button>`;
       }).join('');
 
-      let workspaceBarHtml = '';
-      if (state.option === 'opt1') {
-        const pillsHtml = state.saved.length > 0
-          ? state.saved.map((s) => {
-              const active = s.id === state.activeId;
-              return `
-                <button type="button" class="saved-pill ${active ? 'is-active' : ''}" onclick="selectProperty('${s.id}')">
-                  <span>${s.name}</span>
-                  <span class="pill-x" onclick="removeSaved('${s.id}', event)" title="Delete">✕</span>
-                </button>`;
-            }).join('')
-          : `<span style="font-size:12px;color:#64748B;">No saved properties. <a href="javascript:void(0)" onclick="resetSaved()" style="color:#0468E9;font-weight:700;">Restore 7 sample properties</a></span>`;
-
-        workspaceBarHtml = `
-          <div class="opt1-wrap">
-            <span class="opt-callout blue">Option 1 · Unified Saved Properties &amp; Actions Bar</span>
-            <div class="opt1-bar">
-              <div class="opt1-saved">
-                <div class="opt1-lbl">
-                  <span>Saved Properties on This Device</span>
-                  <span class="count-chip">${state.saved.length} Saved</span>
-                </div>
-                <div class="saved-pills">${pillsHtml}</div>
-              </div>
-              <div class="opt1-actions">
-                <button type="button" class="act-btn act-blue">⚖️ ${isMobile ? 'Compare' : 'Compare Properties'}</button>
-                <button type="button" class="act-btn act-outline">✉️ ${isMobile ? 'Email' : 'Email Scenarios'}</button>
-                <button type="button" class="act-btn act-navy">🖨 ${isMobile ? 'PDF' : 'Download PDF'}</button>
-              </div>
-            </div>
-          </div>`;
-      } else {
-        const ddItemsHtml = state.saved.length > 0
-          ? state.saved.map((s) => {
-              const active = s.id === state.activeId;
-              return `
-                <div class="dd-item ${active ? 'is-active' : ''}" onclick="selectProperty('${s.id}')">
-                  <div>
-                    <div class="dd-name">${active ? '✓ ' : ''}${s.name}</div>
-                    <div class="dd-meta">${s.meta}</div>
-                  </div>
-                  <span class="dd-del" onclick="removeSaved('${s.id}', event)" title="Delete">✕</span>
-                </div>`;
-            }).join('')
-          : `<div style="padding:10px;font-size:12px;color:#64748B;">No saved properties. <a href="javascript:void(0)" onclick="resetSaved()" style="color:#0468E9;font-weight:700;">Restore 7</a></div>`;
-
-        workspaceBarHtml = `
-          <div class="opt3-wrap">
-            <span class="opt-callout purple">Option 3 · Slim Single-Row Toolbar (Click Dropdown to Toggle)</span>
-            <div class="opt3-bar">
-              <div class="opt3-left">
-                <button type="button" class="dd-trigger" onclick="toggleDropdown('${which}')">
-                  <span>💾 My Saved Properties</span>
-                  <span class="dd-badge">${state.saved.length}</span>
-                  <span style="font-size:10px;opacity:0.85;">${ddOpen ? '▴' : '▾'}</span>
-                </button>
-                <button type="button" class="blank-btn">+ Blank Deal</button>
-                <span class="viewing-text">Viewing: <strong>${deal.name}</strong></span>
-
-                <div class="dd-menu ${ddOpen ? '' : 'is-closed'}">
-                  <div class="dd-hdr">
-                    <span>Saved on This Device (${state.saved.length})</span>
-                    <span style="color:#0468E9;">Click to Load</span>
-                  </div>
-                  ${ddItemsHtml}
-                </div>
-              </div>
-              <div class="opt3-actions">
-                <button type="button" class="act-btn act-blue">⚖️ ${isMobile ? 'Compare' : 'Compare Properties'}</button>
-                <button type="button" class="act-btn act-outline">✉️ ${isMobile ? 'Email' : 'Email Scenarios'}</button>
-                <button type="button" class="act-btn act-navy">🖨 ${isMobile ? 'PDF' : 'Download PDF'}</button>
-              </div>
-            </div>
-          </div>`;
-      }
+      const pillsHtml = state.saved.length > 0
+        ? state.saved.map((s) => {
+            const active = s.id === state.activeId;
+            return `
+              <button type="button" class="saved-pill ${active ? 'is-active' : ''}" onclick="selectProperty('${s.id}')">
+                <span>${s.name}</span>
+                <span class="pill-x" onclick="removeSaved('${s.id}', event)" title="Delete">✕</span>
+              </button>`;
+          }).join('')
+        : `<span style="font-size:12px;color:#64748B;">No saved properties yet. <a href="javascript:void(0)" onclick="resetSaved()" style="color:#0468E9;font-weight:700;">Restore 7 sample properties</a></span>`;
 
       return `
         <section class="ra-hero">
           <div class="ra-inner">
             <div class="ra-eyebrow">Insider Mortgage Underwriting Engine</div>
             <h2>Rental Property Investment Analyzer</h2>
-            <p>Quickly assess a property's income potential, cash flow, financing costs, and 10-year investment performance — whether your priority is appreciation, Cash-on-Cash Return, or both.</p>
+            <p>Team Insider developed this Investment Property Analyzer to help you quickly assess a property's income potential, cash flow, financing costs, and long-term investment performance. Whether your priority is appreciation, Cash-on-Cash Return, or a combination of both, this tool helps you make more informed investment decisions.</p>
           </div>
         </section>
 
@@ -829,8 +693,47 @@
         </section>
 
         <div class="ra-inner">
-          ${workspaceBarHtml}
+          <!-- Restored: How to Use This Analyzer -->
+          <div class="how-to-banner">
+            <div>
+              <div class="how-to-eyebrow">How to Use This Analyzer</div>
+              <h3 class="how-to-title">Analyze Your Own Property Deal</h3>
+              <p class="how-to-desc">
+                Enter your investment property's details in the four boxes below to run a full cash flow, DSCR, and 10-year return analysis. You can save your scenario and share your deal with others anytime.
+              </p>
+            </div>
+          </div>
 
+          <!-- Option 1: Unified Saved Properties & Compare / Share / Export Bar -->
+          <div class="opt1-bar">
+            <div>
+              <div class="opt1-lbl">
+                <span>Saved Properties on This Device</span>
+                <span class="count-chip">${state.saved.length} Saved</span>
+              </div>
+              <div class="saved-pills">${pillsHtml}</div>
+            </div>
+
+            <div class="opt1-actions-col">
+              <div class="opt1-lbl">Compare, Share &amp; Export</div>
+              <div class="actions-grid">
+                <div class="action-item">
+                  <button type="button" class="act-btn act-blue">⚖️ Compare Properties</button>
+                  <span class="act-help">Generate a multi-property comparison report on saved scenarios.</span>
+                </div>
+                <div class="action-item">
+                  <button type="button" class="act-btn act-outline">✉️ Email Scenarios</button>
+                  <span class="act-help">Email your current or saved scenarios to yourself or others.</span>
+                </div>
+                <div class="action-item">
+                  <button type="button" class="act-btn act-navy">🖨 Download PDF Report</button>
+                  <span class="act-help">Print or save a clean 2-page PDF summary of this property.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Two-Column Workspace: Box 1 & KPIs Aligned at Top -->
           <div class="ra-grid">
             <!-- Box 1 -->
             <div class="ra-card">
@@ -840,8 +743,8 @@
                   <span class="t">Property Details &amp; Unit Rents</span>
                 </div>
                 <div style="display:flex;gap:6px;">
-                  <span class="pill-green">💾 Save</span>
-                  <span class="pill-red">✕ Reset</span>
+                  <span class="pill-green">💾 Save Scenario</span>
+                  <span class="pill-red">✕ Reset Inputs</span>
                 </div>
               </div>
 

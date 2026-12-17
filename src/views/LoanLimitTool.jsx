@@ -178,9 +178,9 @@ export default function LoanLimitTool() {
           
           {/* National Conforming Limits Banner */}
           <div style={{ backgroundColor: 'var(--bg-color)', border: '1px solid var(--accent)', padding: '1.5rem', borderRadius: 'var(--radius-md)', marginBottom: '3rem', textAlign: 'center' }}>
-            <h3 style={{ color: 'var(--primary)', marginBottom: '1rem', fontSize: '1.3rem' }}>
+            <h2 style={{ color: 'var(--primary)', marginBottom: '1rem', fontSize: '1.3rem' }}>
               National Conforming Loan Limits ({selectedYear})
-            </h3>
+            </h2>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '2rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>
               <span>1-Unit: {formatCurrency(currentConfig.nationalLimits.unit1)}</span>
               <span>2-Unit: {formatCurrency(currentConfig.nationalLimits.unit2)}</span>

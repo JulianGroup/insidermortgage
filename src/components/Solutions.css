@@ -16,6 +16,7 @@
   margin-bottom: 2.25rem;
 }
 
+.solutions-header h1,
 .solutions-header h2 {
   font-family: var(--font-heading);
   font-size: clamp(1.9rem, 3vw, 2.4rem);

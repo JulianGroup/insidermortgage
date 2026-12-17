@@ -674,7 +674,7 @@ const Calculator = () => {
     <section className="section calculator-section" id="calculator">
       <div className="container">
         <div className="solutions-header">
-          <h2>Interactive Active Calculator</h2>
+          <h1>Interactive Active Calculator</h1>
           <p>
             Compare Conventional, FHA, VA, Bank Statement, and DSCR scenarios — including mortgage
             insurance, closing costs, and lender credits — or use the Utility Calculator to solve
@@ -1230,9 +1230,16 @@ const Calculator = () => {
             {activeTab !== 'utility' ? (
               <>
                 <div className="calc-results-program-pill">{program}</div>
-                <h3 style={{ color: 'white', marginBottom: '1.25rem', paddingRight: '100px' }}>
+                <h2
+                  style={{
+                    color: 'white',
+                    fontSize: 'clamp(1.5rem, 3vw, 2rem)',
+                    marginBottom: '1.25rem',
+                    paddingRight: '100px',
+                  }}
+                >
                   {activeTab === 'standard' ? 'Payment Breakdown' : 'Cash Flow Analysis'}
-                </h3>
+                </h2>
                 {upfrontFeeFinanced && upfrontFeeAmount > 0 ? (
                   <>
                     <div className="result-item">
@@ -1335,9 +1342,16 @@ const Calculator = () => {
               </>
             ) : (
               <>
-                <h3 style={{ color: 'white', marginBottom: '1.5rem', paddingRight: '100px' }}>
+                <h2
+                  style={{
+                    color: 'white',
+                    fontSize: 'clamp(1.5rem, 3vw, 2rem)',
+                    marginBottom: '1.5rem',
+                    paddingRight: '100px',
+                  }}
+                >
                   Utility Solution
-                </h3>
+                </h2>
                 <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
                   Select the variable you want to solve for in the dropdown.
                 </p>

@@ -286,6 +286,21 @@ export default function ResourceLibrary() {
       {/* Articles Grid */}
       <section className="section" style={{ paddingTop: '2.25rem', paddingBottom: '5rem' }}>
         <div className="container" style={{ maxWidth: '1140px' }}>
+          <h2
+            style={{
+              position: 'absolute',
+              width: '1px',
+              height: '1px',
+              padding: 0,
+              margin: '-1px',
+              overflow: 'hidden',
+              clip: 'rect(0, 0, 0, 0)',
+              whiteSpace: 'nowrap',
+              border: 0,
+            }}
+          >
+            Mortgage Strategy Articles &amp; Guides
+          </h2>
           <div
             style={{
               display: 'flex',

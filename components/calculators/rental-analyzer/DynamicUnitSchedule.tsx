@@ -10,6 +10,8 @@ interface DynamicUnitScheduleProps {
   onAddressChange: (address: string) => void;
   listingUrl?: string;
   onListingUrlChange?: (url: string) => void;
+  propertyNotes?: string;
+  onPropertyNotesChange?: (notes: string) => void;
   unitCount: 1 | 2 | 3 | 4;
   onUnitCountChange: (count: 1 | 2 | 3 | 4) => void;
   units: UnitInput[];
@@ -20,11 +22,11 @@ interface DynamicUnitScheduleProps {
   saveFeedback?: boolean;
 }
 
-const UNIT_OPTIONS: Array<{ count: 1 | 2 | 3 | 4; title: string; subtitle: string }> = [
-  { count: 1, title: '1 Unit', subtitle: 'Single-Family' },
-  { count: 2, title: '2 Units', subtitle: 'Duplex' },
-  { count: 3, title: '3 Units', subtitle: 'Triplex' },
-  { count: 4, title: '4 Units', subtitle: 'Fourplex' },
+const UNIT_OPTIONS: Array<{ count: 1 | 2 | 3 | 4; title: string }> = [
+  { count: 1, title: '1 Unit' },
+  { count: 2, title: '2 Units' },
+  { count: 3, title: '3 Units' },
+  { count: 4, title: '4 Units' },
 ];
 
 const currencyFmt = new Intl.NumberFormat('en-US', {
@@ -38,6 +40,8 @@ export default function DynamicUnitSchedule({
   onAddressChange,
   listingUrl = '',
   onListingUrlChange,
+  propertyNotes = '',
+  onPropertyNotesChange,
   unitCount,
   onUnitCountChange,
   units,
@@ -49,6 +53,25 @@ export default function DynamicUnitSchedule({
 }: DynamicUnitScheduleProps) {
   const safeListingUrl = normalizeListingUrl(listingUrl);
   const listingSourceLabel = getListingSourceLabel(listingUrl);
+  const [isEditingListingUrl, setIsEditingListingUrl] = React.useState(false);
+  const [listingUrlError, setListingUrlError] = React.useState(false);
+  const listingInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  React.useEffect(() => {
+    if (isEditingListingUrl) {
+      listingInputRef.current?.focus();
+    }
+  }, [isEditingListingUrl]);
+
+  const handleCloseListingEditor = () => {
+    if (listingUrl.trim() !== '' && !safeListingUrl) {
+      setListingUrlError(true);
+      listingInputRef.current?.focus();
+      return;
+    }
+    setListingUrlError(false);
+    setIsEditingListingUrl(false);
+  };
   return (
     <div className="ra-card">
       <div
@@ -122,7 +145,11 @@ export default function DynamicUnitSchedule({
           {onClearProperty && (
             <button
               type="button"
-              onClick={onClearProperty}
+              onClick={() => {
+                setIsEditingListingUrl(false);
+                setListingUrlError(false);
+                onClearProperty();
+              }}
               style={{
                 marginLeft: 'auto',
                 fontSize: '0.75rem',
@@ -163,7 +190,7 @@ export default function DynamicUnitSchedule({
       )}
 
       {/* Property Address */}
-      <div style={{ marginBottom: '0.9rem' }}>
+      <div style={{ marginBottom: '0.75rem' }}>
         <label
           htmlFor="ra-property-address"
           style={{
@@ -171,7 +198,7 @@ export default function DynamicUnitSchedule({
             fontSize: '0.84rem',
             fontWeight: 600,
             color: '#334155',
-            marginBottom: '0.35rem',
+            marginBottom: '0.3rem',
           }}
         >
           Subject Property Address
@@ -186,79 +213,230 @@ export default function DynamicUnitSchedule({
         />
       </div>
 
-      {/* Listing Link (Optional) */}
+      {/* Listing Link (Optional — Collapsible) */}
       {onListingUrlChange && (
-        <div style={{ marginBottom: '1.15rem' }}>
+        <div style={{ marginBottom: '0.75rem' }}>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '0.5rem',
-              marginBottom: '0.35rem',
               flexWrap: 'wrap',
             }}
           >
             <label
-              htmlFor="ra-listing-url"
+              htmlFor={isEditingListingUrl ? 'ra-listing-url' : undefined}
               style={{
                 fontSize: '0.84rem',
                 fontWeight: 600,
                 color: '#334155',
               }}
             >
-              Property Listing Link{' '}
-              <span style={{ fontWeight: 400, color: '#64748B' }}>(Optional)</span>
+              Property Listing Link
+              {!safeListingUrl && !isEditingListingUrl && (
+                <>
+                  {' '}
+                  <span style={{ fontWeight: 400, color: '#64748B' }}>(Optional)</span>
+                </>
+              )}
             </label>
-            {safeListingUrl && (
-              <a
-                href={safeListingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="no-print"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  fontSize: '0.76rem',
-                  fontWeight: 700,
-                  color: '#0468E9',
-                  backgroundColor: '#EFF6FF',
-                  border: '1px solid #BFDBFE',
-                  borderRadius: '999px',
-                  padding: '0.16rem 0.6rem',
-                  textDecoration: 'none',
-                }}
-              >
-                {listingSourceLabel === 'Listing'
-                  ? 'Open Listing ↗'
-                  : `View on ${listingSourceLabel} ↗`}
-              </a>
-            )}
+
+            <div
+              className="no-print"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}
+            >
+              {isEditingListingUrl ? (
+                <>
+                  {listingUrl.trim().length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onListingUrlChange('');
+                        setListingUrlError(false);
+                        setIsEditingListingUrl(false);
+                      }}
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        color: '#B91C1C',
+                        backgroundColor: '#FEF2F2',
+                        border: '1px solid #FECACA',
+                        borderRadius: '999px',
+                        padding: '0.16rem 0.58rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Remove
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCloseListingEditor}
+                    style={{
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      color: '#FFFFFF',
+                      backgroundColor: '#060A2D',
+                      border: '1px solid #060A2D',
+                      borderRadius: '999px',
+                      padding: '0.16rem 0.65rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Done
+                  </button>
+                </>
+              ) : safeListingUrl ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setListingUrlError(false);
+                      setIsEditingListingUrl(true);
+                    }}
+                    style={{
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      color: '#334155',
+                      backgroundColor: '#F1F5F9',
+                      border: '1px solid #CBD5E1',
+                      borderRadius: '999px',
+                      padding: '0.16rem 0.58rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <a
+                    href={safeListingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      color: '#0468E9',
+                      backgroundColor: '#EFF6FF',
+                      border: '1px solid #BFDBFE',
+                      borderRadius: '999px',
+                      padding: '0.16rem 0.6rem',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    {listingSourceLabel === 'Listing'
+                      ? 'View Listing ↗'
+                      : `View on ${listingSourceLabel} ↗`}
+                  </a>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setListingUrlError(false);
+                    setIsEditingListingUrl(true);
+                  }}
+                  style={{
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    color: '#0468E9',
+                    backgroundColor: '#EFF6FF',
+                    border: '1px solid #BFDBFE',
+                    borderRadius: '999px',
+                    padding: '0.16rem 0.62rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Add Link
+                </button>
+              )}
+            </div>
           </div>
-          <input
-            id="ra-listing-url"
-            type="url"
+
+          {(isEditingListingUrl || (listingUrl.trim() !== '' && !safeListingUrl)) && (
+            <div style={{ marginTop: '0.35rem' }}>
+              <input
+                ref={listingInputRef}
+                id="ra-listing-url"
+                type="url"
+                className="ra-input"
+                value={listingUrl}
+                onChange={(e) => {
+                  setListingUrlError(false);
+                  onListingUrlChange(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleCloseListingEditor();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    if (listingUrl.trim() === '' || safeListingUrl) {
+                      setListingUrlError(false);
+                      setIsEditingListingUrl(false);
+                    }
+                  }
+                }}
+                placeholder="Paste Zillow, Redfin, LoopNet, Realtor.com, or agent listing URL"
+              />
+              {listingUrlError && (
+                <div style={{ fontSize: '0.74rem', color: '#B91C1C', marginTop: '0.25rem' }}>
+                  Please enter a valid web link (e.g. zillow.com/...) or click Remove.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Property Notes (Optional) */}
+      {onPropertyNotesChange && (
+        <div style={{ marginBottom: '0.8rem' }}>
+          <label
+            htmlFor="ra-property-notes"
+            style={{
+              display: 'block',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              color: '#334155',
+              marginBottom: '0.3rem',
+            }}
+          >
+            Property Notes{' '}
+            <span style={{ fontWeight: 400, color: '#64748B' }}>(Optional)</span>
+          </label>
+          <textarea
+            id="ra-property-notes"
+            rows={2}
             className="ra-input"
-            value={listingUrl}
-            onChange={(e) => onListingUrlChange(e.target.value)}
-            placeholder="Paste Zillow, Redfin, LoopNet, Realtor.com, or agent listing URL"
+            style={{
+              resize: 'vertical',
+              minHeight: '54px',
+              padding: '0.5rem 0.75rem',
+              fontSize: '0.86rem',
+              lineHeight: 1.4,
+            }}
+            value={propertyNotes}
+            onChange={(e) => onPropertyNotesChange(e.target.value)}
+            placeholder="e.g. Roof 2022, seller credit $10k, ADU potential, needs paint..."
           />
         </div>
       )}
 
-      {/* Segmented 1-4 Unit Toggle */}
-      <div style={{ marginBottom: '1.25rem' }}>
+      {/* Inline Property Type + Segmented 1-4 Unit Toggle */}
+      <div className="ra-property-type-row">
         <label
           style={{
-            display: 'block',
             fontSize: '0.84rem',
             fontWeight: 600,
             color: '#334155',
-            marginBottom: '0.45rem',
+            whiteSpace: 'nowrap',
+            margin: 0,
           }}
         >
-          Property Type (1–4 Residential Units)
+          Property Type
         </label>
         <div className="ra-segment-group" role="radiogroup" aria-label="Property Unit Count">
           {UNIT_OPTIONS.map((opt) => {
@@ -272,8 +450,7 @@ export default function DynamicUnitSchedule({
                 className={`ra-segment-btn ${active ? 'active' : ''}`}
                 onClick={() => onUnitCountChange(opt.count)}
               >
-                <span>{opt.title}</span>
-                <span className="ra-segment-sub">{opt.subtitle}</span>
+                {opt.title}
               </button>
             );
           })}

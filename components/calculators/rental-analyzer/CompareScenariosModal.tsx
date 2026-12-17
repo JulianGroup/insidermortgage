@@ -151,6 +151,9 @@ function buildScenarioShareUrl(item: ComparableScenarioItem): string {
         if (key === 'listingUrl') {
           const cleanUrl = normalizeListingUrl(inputs.listingUrl);
           if (cleanUrl) compact[key] = cleanUrl;
+        } else if (key === 'propertyNotes') {
+          const cleanNotes = (inputs.propertyNotes ?? '').trim();
+          if (cleanNotes) compact[key] = cleanNotes;
         } else {
           compact[key] = inputs[key];
         }
@@ -257,6 +260,9 @@ export default function CompareScenariosModal({
         `   • 5-Yr IRR: ${c.summary.fiveYear.irrPct.toFixed(
           2
         )}% | 10-Yr IRR: ${c.summary.tenYear.irrPct.toFixed(2)}%`,
+        ...(inputs.propertyNotes?.trim()
+          ? [`   • Property Notes: ${inputs.propertyNotes.trim().replace(/\s+/g, ' ')}`]
+          : []),
         `   • Direct Scenario Link: ${shareUrl} `,
         ''
       );
@@ -332,6 +338,14 @@ export default function CompareScenariosModal({
           return parts.join(' ');
         })
       ),
+      ...(selectedComputed.some((c) => c.item.inputs.propertyNotes?.trim())
+        ? [
+            renderPrintRow(
+              'Property Notes',
+              selectedComputed.map((c) => c.item.inputs.propertyNotes?.trim() || '—')
+            ),
+          ]
+        : []),
       renderPrintRow(
         'Purchase Price',
         selectedComputed.map((c) => fmt(c.item.inputs.purchasePrice))
@@ -1128,6 +1142,34 @@ export default function CompareScenariosModal({
                     return parts.join(' ');
                   })
                 )}
+                {selectedComputed.some((c) => c.item.inputs.propertyNotes?.trim()) &&
+                  renderMetricRow(
+                    'Property Notes',
+                    selectedComputed.map((c) => {
+                      const note = c.item.inputs.propertyNotes?.trim();
+                      return note ? (
+                        <span
+                          key={c.item.id}
+                          style={{
+                            display: 'inline-block',
+                            textAlign: 'left',
+                            fontWeight: 500,
+                            fontSize: '0.78rem',
+                            lineHeight: 1.35,
+                            color: '#334155',
+                            whiteSpace: 'pre-wrap',
+                            maxWidth: '220px',
+                          }}
+                        >
+                          {note}
+                        </span>
+                      ) : (
+                        <span key={c.item.id} style={{ color: '#94A3B8' }}>
+                          —
+                        </span>
+                      );
+                    })
+                  )}
                 {renderMetricRow(
                   'Purchase Price',
                   selectedComputed.map((c) => fmt(c.item.inputs.purchasePrice))

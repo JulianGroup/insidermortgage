@@ -225,6 +225,7 @@ export default function EmailRentalScenarioModal({
           aduNote,
           agentInfo,
           listingUrl: normalizeListingUrl(inp.listingUrl) ?? option.featuredDeal?.listingUrl ?? '',
+          propertyNotes: (inp.propertyNotes ?? '').trim(),
           shareUrl,
         };
       });

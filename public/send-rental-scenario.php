@@ -233,6 +233,10 @@ foreach ($rawScenarios as $idx => $sc) {
     $aduNote = clean_text($sc['aduNote'] ?? '');
     $agentInfo = clean_text($sc['agentInfo'] ?? '');
     $listingUrl = trim((string)($sc['listingUrl'] ?? ''));
+    $propertyNotes = trim((string)($sc['propertyNotes'] ?? ''));
+    if (strlen($propertyNotes) > 1000) {
+        $propertyNotes = substr($propertyNotes, 0, 1000) . '...';
+    }
 
     $rawUrl = trim((string)($sc['shareUrl'] ?? ''));
     $shareUrl = (strpos($rawUrl, 'https://insidermortgage.com/') === 0) ? $rawUrl : $fallbackUrl;
@@ -262,6 +266,13 @@ foreach ($rawScenarios as $idx => $sc) {
     } elseif ($hasValidListingUrl) {
         $agentHtml = "<div style=\"margin-top:8px;font-size:12px;color:#475569;\">"
             . "<strong>Property Listing:</strong> <a href=\"" . esc($listingUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0468E9;font-weight:bold;\">View Original Listing →</a>"
+            . "</div>";
+    }
+
+    $propertyNotesHtml = '';
+    if ($propertyNotes !== '') {
+        $propertyNotesHtml = "<div style=\"margin-top:8px;padding:8px 10px;background:#F8FAFC;border:1px solid #E2E8F0;border-left:3px solid #060A2D;border-radius:6px;font-size:12px;line-height:1.45;color:#334155;\">"
+            . "<strong style=\"color:#060A2D;\">Property Notes:</strong> " . nl2br(esc($propertyNotes))
             . "</div>";
     }
 
@@ -320,6 +331,7 @@ foreach ($rawScenarios as $idx => $sc) {
         . "</tr>"
         . "</table>"
         . $extrasHtml
+        . $propertyNotesHtml
         . $agentHtml
         . "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"center\" style=\"margin:14px auto 0 auto;border-collapse:separate;\">"
         . "<tr>"

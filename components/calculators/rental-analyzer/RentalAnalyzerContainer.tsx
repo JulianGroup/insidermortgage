@@ -58,6 +58,7 @@ const BLANK_UNITS_CACHE: UnitInput[] = [
 const INITIAL_DUPLEX_INPUTS: UnderwriteInputs = {
   propertyAddress: '535 Tam O Shanter Dr, San Marcos, CA 92069',
   listingUrl: '',
+  propertyNotes: '',
   unitCount: 2,
   units: DEFAULT_UNITS_CACHE.slice(0, 2),
   purchasePrice: 880000,
@@ -286,6 +287,7 @@ export default function RentalAnalyzerContainer({
       ...INITIAL_DUPLEX_INPUTS,
       propertyAddress: '',
       listingUrl: '',
+      propertyNotes: '',
       unitCount: 1,
       units: freshBlank.slice(0, 1),
       purchasePrice: 0,
@@ -302,6 +304,7 @@ export default function RentalAnalyzerContainer({
       ...INITIAL_DUPLEX_INPUTS,
       ...deal.inputs,
       listingUrl: deal.listingUrl ?? deal.inputs.listingUrl ?? '',
+      propertyNotes: deal.inputs.propertyNotes ?? '',
     };
     const nextUnits: UnitInput[] = DEFAULT_UNITS_CACHE.map((u, idx) =>
       merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : u
@@ -470,6 +473,9 @@ export default function RentalAnalyzerContainer({
           if (key === 'listingUrl') {
             const cleanUrl = normalizeListingUrl(targetInputs.listingUrl);
             if (cleanUrl) compact[key] = cleanUrl;
+          } else if (key === 'propertyNotes') {
+            const cleanNotes = (targetInputs.propertyNotes ?? '').trim();
+            if (cleanNotes) compact[key] = cleanNotes;
           } else {
             compact[key] = targetInputs[key];
           }
@@ -864,6 +870,11 @@ export default function RentalAnalyzerContainer({
               onListingUrlChange={(listingUrl) => {
                 setActivePreset('custom');
                 handlePatchInputs({ listingUrl });
+              }}
+              propertyNotes={inputs.propertyNotes ?? ''}
+              onPropertyNotesChange={(propertyNotes) => {
+                setActivePreset('custom');
+                handlePatchInputs({ propertyNotes });
               }}
               unitCount={inputs.unitCount}
               onUnitCountChange={handleUnitCountChange}

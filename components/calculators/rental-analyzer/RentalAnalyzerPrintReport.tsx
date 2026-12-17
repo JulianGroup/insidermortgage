@@ -161,6 +161,26 @@ export default function RentalAnalyzerPrintReport({
           </div>
         </header>
 
+        {inputs.propertyNotes?.trim() && (
+          <div
+            style={{
+              margin: '0 0 8px 0',
+              padding: '6px 10px',
+              backgroundColor: '#F8FAFC',
+              border: '1px solid #CBD5E1',
+              borderLeft: '3px solid #060A2D',
+              borderRadius: '6px',
+              fontSize: '8pt',
+              lineHeight: 1.35,
+              color: '#334155',
+              whiteSpace: 'pre-wrap',
+            }}
+          >
+            <strong style={{ color: '#060A2D' }}>Property Notes:</strong>{' '}
+            {inputs.propertyNotes.trim()}
+          </div>
+        )}
+
         {/* 3-Column Top Grid: Rent Schedule | Financing | Expenses */}
         <div className="ra-print-grid-3">
           {/* Col 1: Rent Schedule */}

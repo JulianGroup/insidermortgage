@@ -1,6 +1,7 @@
 import React from 'react';
 
-const TestimonialBox = ({ title = "What Our Clients Say", quote, author, image }) => {
+const TestimonialBox = ({ title = "What Our Clients Say", quote, author, image, headingTag = 'h3' }) => {
+  const Heading = headingTag;
   return (
     <div style={{
       backgroundColor: '#eef6fc',
@@ -12,9 +13,9 @@ const TestimonialBox = ({ title = "What Our Clients Say", quote, author, image }
       marginBottom: '2rem'
     }}>
       {title && (
-        <h3 style={{ fontSize: '1.8rem', fontStyle: 'italic', marginBottom: '1.5rem', color: '#444' }}>
+        <Heading style={{ fontSize: '1.8rem', fontStyle: 'italic', marginBottom: '1.5rem', color: '#444' }}>
           {title}
-        </h3>
+        </Heading>
       )}
       
       <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'flex-start' }}>

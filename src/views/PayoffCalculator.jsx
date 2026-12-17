@@ -66,7 +66,7 @@ export default function PayoffCalculator() {
               
               {/* Current Scenario */}
               <div style={{ padding: '1.5rem', backgroundColor: 'rgba(30, 58, 138, 0.03)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(0,0,0,0.05)' }}>
-                <h3 style={{ color: 'var(--primary)', marginBottom: '1.5rem', borderBottom: '2px solid var(--accent)', paddingBottom: '0.5rem' }}>Current Mortgage</h3>
+                <h2 style={{ color: 'var(--primary)', fontSize: 'clamp(1.5rem, 3vw, 2rem)', marginBottom: '1.5rem', borderBottom: '2px solid var(--accent)', paddingBottom: '0.5rem' }}>Current Mortgage</h2>
                 
                 <div style={{ marginBottom: '1rem' }}>
                   <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>Current Balance ($)</label>
@@ -87,7 +87,7 @@ export default function PayoffCalculator() {
 
               {/* New Scenario */}
               <div style={{ padding: '1.5rem', backgroundColor: 'rgba(239, 181, 30, 0.05)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(239, 181, 30, 0.2)' }}>
-                <h3 style={{ color: 'var(--primary)', marginBottom: '1.5rem', borderBottom: '2px solid var(--accent)', paddingBottom: '0.5rem' }}>New Trajectory</h3>
+                <h2 style={{ color: 'var(--primary)', fontSize: 'clamp(1.5rem, 3vw, 2rem)', marginBottom: '1.5rem', borderBottom: '2px solid var(--accent)', paddingBottom: '0.5rem' }}>New Trajectory</h2>
                 
                 <div style={{ marginBottom: '1rem' }}>
                   <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>New Interest Rate (%)</label>

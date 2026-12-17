@@ -573,7 +573,7 @@ export default function MbsRateWatch() {
           <div className="lb-explainer-bento">
             <div className="lb-explainer-card">
               <div className="lb-exp-icon lb-exp-green">bp</div>
-              <h3>How to Read UMBS Basis Points</h3>
+              <h2>How to Read UMBS Basis Points</h2>
               <p>
                 Mortgage rates and MBS bond prices move in{' '}
                 <strong>opposite directions</strong>. When UMBS prices rise (
@@ -587,7 +587,7 @@ export default function MbsRateWatch() {
 
             <div className="lb-explainer-card">
               <div className="lb-exp-icon lb-exp-gold">10Y</div>
-              <h3>Why the 10-Year Treasury Matters</h3>
+              <h2>Why the 10-Year Treasury Matters</h2>
               <p>
                 Although 30-year mortgages have a 30-year term, the average
                 mortgage is paid off or refinanced in 7–10 years. As a result,
@@ -599,7 +599,7 @@ export default function MbsRateWatch() {
 
             <div className="lb-explainer-card">
               <div className="lb-exp-icon lb-exp-navy">6.0–7.0</div>
-              <h3>Understanding the Coupon Stack</h3>
+              <h2>Understanding the Coupon Stack</h2>
               <p>
                 Secondary market desks bundle loans into security coupons in
                 0.50% increments (<strong>UMBS 6.0, 6.5, and 7.0</strong>). A
@@ -616,10 +616,10 @@ export default function MbsRateWatch() {
               <span className="lb-advisory-kicker">
                 LOCK VS. FLOAT STRATEGY • TEAM INSIDER
               </span>
-              <h3>
+              <h2>
                 Wondering whether to lock your rate today or float into upcoming
                 economic data?
-              </h3>
+              </h2>
               <p>
                 David and Rakesh monitor intraday UMBS repricing thresholds and
                 Treasury auctions directly to help you time your rate lock with
@@ -1404,7 +1404,7 @@ export default function MbsRateWatch() {
           color: #1D4ED8;
         }
 
-        .lb-explainer-card h3 {
+        .lb-explainer-card h2 {
           font-size: 1.08rem;
           font-weight: 800;
           color: #0F172A;
@@ -1448,7 +1448,7 @@ export default function MbsRateWatch() {
           margin-bottom: 0.4rem;
         }
 
-        .lb-advisory-text h3 {
+        .lb-advisory-text h2 {
           font-family: 'Fraunces', Georgia, serif;
           font-size: clamp(1.3rem, 2vw, 1.65rem);
           font-weight: 600;

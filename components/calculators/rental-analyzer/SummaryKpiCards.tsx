@@ -580,9 +580,9 @@ export default function SummaryKpiCards({
                 <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
                   Medium-Term Exit
                 </div>
-                <h4 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#060A2D' }}>
+                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#060A2D' }}>
                   5-Year Horizon Returns
-                </h4>
+                </h3>
               </div>
               <button
                 type="button"
@@ -721,9 +721,9 @@ export default function SummaryKpiCards({
                 <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#0468E9', textTransform: 'uppercase' }}>
                   Long-Term Wealth Horizon
                 </div>
-                <h4 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#060A2D' }}>
+                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#060A2D' }}>
                   10-Year Horizon Returns
-                </h4>
+                </h3>
               </div>
               <button
                 type="button"
@@ -888,9 +888,9 @@ export default function SummaryKpiCards({
               >
                 5-Year &amp; 10-Year IRR + Equity Projection Ready
               </div>
-              <h4 style={{ margin: '0 0 0.5rem', fontSize: '1.15rem', color: '#060A2D' }}>
+              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.15rem', color: '#060A2D' }}>
                 Unlock Full 10-Year Pro-Forma, IRR &amp; ADU/Refi Report
-              </h4>
+              </h3>
               <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: '#475569', lineHeight: 1.5 }}>
                 See your exact 5-year and 10-year Internal Rate of Return (IRR), net sale proceeds,
                 and interactive ADU &amp; Refinance scenarios.

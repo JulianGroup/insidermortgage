@@ -54,6 +54,7 @@ export default function Partners() {
       <section className="container" style={{ paddingTop: '4rem' }}>
         <TestimonialBox 
           title="What Our Partners Say"
+          headingTag="h2"
           quote="I am a real estate agent and have been referring my clients to David Sider and Insider Mortgage for the past 20 years. Creativity and professionalism is critical in this business and all my clients have been enthusiastic about using them. Team Insider spends lots of time with my clients educating and helping them fully understand the loan process and financial landscape. A great and trusted resource for sure. When my family and I needed mortgage loans, they gave us five star service!"
           author={<a href="https://www.compass.com/agents/jonathan-asch/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>Jonathan Asch</a>}
         />

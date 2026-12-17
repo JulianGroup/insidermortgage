@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Preview: Rental Analyzer Layout — Option 1 | Insider Mortgage</title>
+  <title>Preview: Rental Analyzer — "How to Use" Placement (Option 1 vs Option 3) | Insider Mortgage</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body {
@@ -81,6 +81,7 @@
       color: #FFFFFF;
       box-shadow: 0 2px 6px rgba(6, 10, 45, 0.2);
     }
+    .seg-control button.is-active .gold-dot { color: #EFB51E; }
 
     /* Preview Frames Stage */
     .stage {
@@ -215,10 +216,25 @@
       margin: 0;
       font-size: 13.5px;
       color: rgba(255,255,255,0.86);
-      max-width: 760px;
+      max-width: 780px;
       line-height: 1.5;
     }
     .ra-mock.is-mobile .ra-hero p { font-size: 12px; }
+
+    /* Placement #3: Inline How-It-Works Strip inside Hero */
+    .hero-howto-strip {
+      margin-top: 12px;
+      padding: 9px 13px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(239, 181, 30, 0.45);
+      font-size: 12.5px;
+      color: #F8FAFC;
+      line-height: 1.45;
+      max-width: 820px;
+    }
+    .hero-howto-strip strong { color: #EFB51E; }
+    .ra-mock.is-mobile .hero-howto-strip { font-size: 11.5px; padding: 8px 10px; }
 
     /* Curated Investor Picks */
     .ra-curated {
@@ -290,49 +306,9 @@
       font-size: 10.5px; color: #475569; font-weight: 600;
     }
 
-    /* Restored: How to Use This Analyzer Banner */
-    .how-to-banner {
-      margin: 16px 0 12px;
-      background: #EFF6FF;
-      border: 1.5px solid #93C5FD;
-      border-left: 5px solid #060A2D;
-      border-radius: 13px;
-      padding: 13px 18px;
-      box-shadow: 0 3px 10px rgba(6, 10, 45, 0.04);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-    .ra-mock.is-mobile .how-to-banner { padding: 12px 13px; margin: 12px 0 10px; }
-    .how-to-eyebrow {
-      font-size: 10.5px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #0468E9;
-      margin-bottom: 3px;
-    }
-    .how-to-title {
-      margin: 0 0 3px;
-      font-size: 16.5px;
-      font-weight: 800;
-      color: #060A2D;
-      line-height: 1.2;
-    }
-    .ra-mock.is-mobile .how-to-title { font-size: 15px; }
-    .how-to-desc {
-      margin: 0;
-      font-size: 13px;
-      color: #1E293B;
-      line-height: 1.48;
-    }
-    .ra-mock.is-mobile .how-to-desc { font-size: 12px; }
-
-    /* OPTION 1: Unified Saved Properties & Actions Bar (with instruction text) */
+    /* Unified Saved Properties & Compare / Share / Export Bar */
     .opt1-bar {
-      margin: 0 0 16px;
+      margin: 16px 0 16px;
       background: #FFFFFF;
       border: 1.5px solid #BFDBFE;
       border-left: 5px solid #0468E9;
@@ -346,6 +322,7 @@
     }
     .ra-mock.is-mobile .opt1-bar {
       grid-template-columns: 1fr;
+      margin: 12px 0 14px;
       padding: 12px 13px;
       gap: 12px;
     }
@@ -394,11 +371,7 @@
       grid-template-columns: 1fr;
       gap: 9px;
     }
-    .action-item {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
+    .action-item { display: flex; flex-direction: column; gap: 5px; }
     .act-btn {
       width: 100%;
       padding: 8px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 800;
@@ -408,11 +381,28 @@
     .act-blue { background: #0468E9; color: #FFFFFF; border: 1px solid #0468E9; }
     .act-outline { background: #FFFFFF; color: #060A2D; border: 1.5px solid #060A2D; }
     .act-navy { background: #060A2D; color: #EFB51E; border: 1px solid #060A2D; }
-    .act-help {
-      font-size: 11px;
-      color: #475569;
-      line-height: 1.38;
+    .act-help { font-size: 11px; color: #475569; line-height: 1.38; }
+
+    /* Placement #1: How to Use Card in Left Column above Box 1 */
+    .how-to-left-card {
+      background: #EFF6FF;
+      border: 1.5px solid #93C5FD;
+      border-left: 5px solid #060A2D;
+      border-radius: 13px;
+      padding: 13px 16px;
+      box-shadow: 0 3px 10px rgba(6, 10, 45, 0.04);
     }
+    .ra-mock.is-mobile .how-to-left-card { padding: 12px 13px; }
+    .how-to-eyebrow {
+      font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.06em; color: #0468E9; margin-bottom: 3px;
+    }
+    .how-to-title {
+      margin: 0 0 4px; font-size: 16.5px; font-weight: 800; color: #060A2D; line-height: 1.2;
+    }
+    .ra-mock.is-mobile .how-to-title { font-size: 15px; }
+    .how-to-desc { margin: 0; font-size: 12.8px; color: #1E293B; line-height: 1.48; }
+    .ra-mock.is-mobile .how-to-desc { font-size: 12px; }
 
     /* Workspace 2-Col Grid */
     .ra-grid {
@@ -424,6 +414,11 @@
     }
     .ra-mock.is-mobile .ra-grid {
       grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .left-col {
+      display: flex;
+      flex-direction: column;
       gap: 14px;
     }
 
@@ -528,10 +523,18 @@
     <!-- Top Interactive Switcher -->
     <div class="preview-toolbar">
       <div>
-        <h1>Preview: Rental Property Investment Analyzer — Option 1 (Updated)</h1>
-        <p>Includes "How to Use This Analyzer" banner + Compare / Email / PDF helper text · 4 Curated Deals &amp; 7 Saved Properties</p>
+        <h1>Preview: Where Should "How to Use This Analyzer" Live?</h1>
+        <p>Comparing Placement #1 (card above Box 1) vs Placement #3 (folded into the Hero) — both keep Curated Picks &amp; Saved Properties back-to-back</p>
       </div>
       <div class="toolbar-controls">
+        <div class="seg-control" role="group" aria-label="Placement Option">
+          <button type="button" id="btn-p1" class="is-active" onclick="setPlacement('p1')">
+            <span class="gold-dot">★</span> Placement #1: Card Above Box 1
+          </button>
+          <button type="button" id="btn-p3" onclick="setPlacement('p3')">
+            Placement #3: Folded Into Hero
+          </button>
+        </div>
         <div class="seg-control" role="group" aria-label="Viewport Mode">
           <button type="button" id="btn-both" class="is-active" onclick="setViewport('both')">Desktop + Mobile</button>
           <button type="button" id="btn-desktop" onclick="setViewport('desktop')">Desktop Only</button>
@@ -545,7 +548,7 @@
       <div id="block-desktop" class="frame-block">
         <div class="frame-label">
           <span>Desktop View (1280px)</span>
-          <span class="frame-badge">Option 1 — Unified Bar + Helper Copy</span>
+          <span class="frame-badge" id="desktop-opt-badge">Placement #1 — Card Above Box 1</span>
         </div>
         <div class="desktop-frame">
           <div class="browser-chrome">
@@ -560,7 +563,7 @@
       <div id="block-mobile" class="frame-block">
         <div class="frame-label mobile-lbl">
           <span>Mobile View (390px)</span>
-          <span class="frame-badge">Option 1 — Mobile</span>
+          <span class="frame-badge" id="mobile-opt-badge">Placement #1 — Card Above Box 1</span>
         </div>
         <div class="mobile-bezel">
           <div class="mobile-notch"></div>
@@ -591,6 +594,7 @@
     ];
 
     const state = {
+      placement: 'p1',
       viewport: 'both',
       activeId: 'tam',
       saved: [...INITIAL_SAVED],
@@ -606,6 +610,18 @@
         name: savedItem ? savedItem.name : 'Custom Property',
         area: 'San Diego, CA',
       };
+    }
+
+    function setPlacement(p) {
+      state.placement = p;
+      document.getElementById('btn-p1').classList.toggle('is-active', p === 'p1');
+      document.getElementById('btn-p3').classList.toggle('is-active', p === 'p3');
+      const label = p === 'p1'
+        ? 'Placement #1 — Card Above Box 1'
+        : 'Placement #3 — Folded Into Hero';
+      document.getElementById('desktop-opt-badge').textContent = label;
+      document.getElementById('mobile-opt-badge').textContent = label;
+      renderAll();
     }
 
     function setViewport(vp) {
@@ -636,6 +652,7 @@
     function buildMarkup(which) {
       const deal = getActiveDeal();
       const isMobile = which === 'mobile';
+      const isP1 = state.placement === 'p1';
 
       const curatedHtml = CURATED.map((c) => {
         const active = c.id === state.activeId;
@@ -670,12 +687,29 @@
           }).join('')
         : `<span style="font-size:12px;color:#64748B;">No saved properties yet. <a href="javascript:void(0)" onclick="resetSaved()" style="color:#0468E9;font-weight:700;">Restore 7 sample properties</a></span>`;
 
+      const heroHowToHtml = !isP1
+        ? `<div class="hero-howto-strip">
+             <strong>How to Use This Analyzer:</strong> Click a Curated Pick below or enter your own property details in the four boxes to run a full cash flow, DSCR, and 10-year return analysis — then save, compare, email, or export to PDF anytime.
+           </div>`
+        : '';
+
+      const leftHowToCardHtml = isP1
+        ? `<div class="how-to-left-card">
+             <div class="how-to-eyebrow">How to Use This Analyzer</div>
+             <h3 class="how-to-title">Analyze Your Own Property Deal</h3>
+             <p class="how-to-desc">
+               Enter your investment property's details in the four boxes below to run a full cash flow, DSCR, and 10-year return analysis. You can save your scenario and share your deal with others anytime.
+             </p>
+           </div>`
+        : '';
+
       return `
         <section class="ra-hero">
           <div class="ra-inner">
             <div class="ra-eyebrow">Insider Mortgage Underwriting Engine</div>
             <h2>Rental Property Investment Analyzer</h2>
             <p>Team Insider developed this Investment Property Analyzer to help you quickly assess a property's income potential, cash flow, financing costs, and long-term investment performance. Whether your priority is appreciation, Cash-on-Cash Return, or a combination of both, this tool helps you make more informed investment decisions.</p>
+            ${heroHowToHtml}
           </div>
         </section>
 
@@ -693,18 +727,7 @@
         </section>
 
         <div class="ra-inner">
-          <!-- Restored: How to Use This Analyzer -->
-          <div class="how-to-banner">
-            <div>
-              <div class="how-to-eyebrow">How to Use This Analyzer</div>
-              <h3 class="how-to-title">Analyze Your Own Property Deal</h3>
-              <p class="how-to-desc">
-                Enter your investment property's details in the four boxes below to run a full cash flow, DSCR, and 10-year return analysis. You can save your scenario and share your deal with others anytime.
-              </p>
-            </div>
-          </div>
-
-          <!-- Option 1: Unified Saved Properties & Compare / Share / Export Bar -->
+          <!-- Unified Saved Properties & Compare / Share / Export Bar (Back-to-Back with Curated Picks!) -->
           <div class="opt1-bar">
             <div>
               <div class="opt1-lbl">
@@ -733,65 +756,70 @@
             </div>
           </div>
 
-          <!-- Two-Column Workspace: Box 1 & KPIs Aligned at Top -->
+          <!-- Two-Column Workspace -->
           <div class="ra-grid">
-            <!-- Box 1 -->
-            <div class="ra-card">
-              <div class="box1-hdr">
-                <div class="box1-title">
-                  <span class="num-circle">1</span>
-                  <span class="t">Property Details &amp; Unit Rents</span>
-                </div>
-                <div style="display:flex;gap:6px;">
-                  <span class="pill-green">💾 Save Scenario</span>
-                  <span class="pill-red">✕ Reset Inputs</span>
-                </div>
-              </div>
+            <!-- Left Column -->
+            <div class="left-col">
+              ${leftHowToCardHtml}
 
-              <div class="field">
-                <span class="field-lbl">Subject Property Address</span>
-                <div class="fake-input">${deal.name}, ${deal.area}</div>
-              </div>
-
-              <div class="inline-row">
-                <span class="field-lbl" style="margin:0;">Property Listing Link</span>
-                <div style="display:flex;gap:5px;">
-                  <span class="mini-pill mini-gray">Edit</span>
-                  <span class="mini-pill mini-blue">View on Zillow ↗</span>
-                </div>
-              </div>
-
-              <div class="field">
-                <span class="field-lbl">Property Notes <span style="font-weight:400;color:#64748B;">(Optional)</span></span>
-                <div class="fake-input" style="font-size:11.5px;color:#334155;line-height:1.4;">${deal.note}</div>
-              </div>
-
-              <div class="inline-row">
-                <span class="field-lbl" style="margin:0;white-space:nowrap;">Property Type</span>
-                <div class="unit-seg">
-                  ${[1, 2, 3, 4].map((n) => `<div class="unit-btn ${deal.units === n ? 'is-active' : ''}">${n} ${n === 1 ? 'Unit' : 'Units'}</div>`).join('')}
-                </div>
-              </div>
-
-              <div class="rent-box">
-                <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#475569;text-transform:uppercase;">
-                  <span>Unit Rent Schedule (${deal.units} Units)</span>
-                  <span style="text-transform:none;font-weight:500;color:#64748B;">Preserved on switch</span>
-                </div>
-                <div class="rent-row">
-                  <div><strong style="color:#060A2D">Unit 1 (Primary)</strong><div style="color:#475569;margin-top:1px;">3 Bed / 2 Bath Main</div></div>
-                  <div style="text-align:right;"><strong style="color:#060A2D">Rent</strong><div style="font-weight:800;font-size:13px;margin-top:1px;">$3,200/mo</div></div>
-                </div>
-                <div class="rent-row">
-                  <div><strong style="color:#060A2D">Unit 2</strong><div style="color:#475569;margin-top:1px;">2 Bed / 1 Bath Rear</div></div>
-                  <div style="text-align:right;"><strong style="color:#060A2D">Rent</strong><div style="font-weight:800;font-size:13px;margin-top:1px;">$2,100/mo</div></div>
-                </div>
-                <div class="rent-total">
-                  <div>
-                    <div style="font-size:12px;font-weight:800;color:#060A2D;">Total Scheduled Gross Rent</div>
-                    <div style="font-size:10.5px;color:#64748B;">Annual GSR</div>
+              <!-- Box 1 -->
+              <div class="ra-card">
+                <div class="box1-hdr">
+                  <div class="box1-title">
+                    <span class="num-circle">1</span>
+                    <span class="t">Property Details &amp; Unit Rents</span>
                   </div>
-                  <div class="rent-badge">${deal.rent}</div>
+                  <div style="display:flex;gap:6px;">
+                    <span class="pill-green">💾 Save Scenario</span>
+                    <span class="pill-red">✕ Reset Inputs</span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <span class="field-lbl">Subject Property Address</span>
+                  <div class="fake-input">${deal.name}, ${deal.area}</div>
+                </div>
+
+                <div class="inline-row">
+                  <span class="field-lbl" style="margin:0;">Property Listing Link</span>
+                  <div style="display:flex;gap:5px;">
+                    <span class="mini-pill mini-gray">Edit</span>
+                    <span class="mini-pill mini-blue">View on Zillow ↗</span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <span class="field-lbl">Property Notes <span style="font-weight:400;color:#64748B;">(Optional)</span></span>
+                  <div class="fake-input" style="font-size:11.5px;color:#334155;line-height:1.4;">${deal.note}</div>
+                </div>
+
+                <div class="inline-row">
+                  <span class="field-lbl" style="margin:0;white-space:nowrap;">Property Type</span>
+                  <div class="unit-seg">
+                    ${[1, 2, 3, 4].map((n) => `<div class="unit-btn ${deal.units === n ? 'is-active' : ''}">${n} ${n === 1 ? 'Unit' : 'Units'}</div>`).join('')}
+                  </div>
+                </div>
+
+                <div class="rent-box">
+                  <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#475569;text-transform:uppercase;">
+                    <span>Unit Rent Schedule (${deal.units} Units)</span>
+                    <span style="text-transform:none;font-weight:500;color:#64748B;">Preserved on switch</span>
+                  </div>
+                  <div class="rent-row">
+                    <div><strong style="color:#060A2D">Unit 1 (Primary)</strong><div style="color:#475569;margin-top:1px;">3 Bed / 2 Bath Main</div></div>
+                    <div style="text-align:right;"><strong style="color:#060A2D">Rent</strong><div style="font-weight:800;font-size:13px;margin-top:1px;">$3,200/mo</div></div>
+                  </div>
+                  <div class="rent-row">
+                    <div><strong style="color:#060A2D">Unit 2</strong><div style="color:#475569;margin-top:1px;">2 Bed / 1 Bath Rear</div></div>
+                    <div style="text-align:right;"><strong style="color:#060A2D">Rent</strong><div style="font-weight:800;font-size:13px;margin-top:1px;">$2,100/mo</div></div>
+                  </div>
+                  <div class="rent-total">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#060A2D;">Total Scheduled Gross Rent</div>
+                      <div style="font-size:10.5px;color:#64748B;">Annual GSR</div>
+                    </div>
+                    <div class="rent-badge">${deal.rent}</div>
+                  </div>
                 </div>
               </div>
             </div>

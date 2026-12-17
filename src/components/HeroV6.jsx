@@ -68,7 +68,7 @@ const HeroV6 = () => {
     {
       label: 'Accessing Equity',
       key: 'Accessing Equity',
-      href: '/refinance',
+      href: '/refinance/',
       twoLine: false,
       icon: (
         <svg viewBox="0 0 38 32" width="32" height="27" fill="none" stroke="#0A2342" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

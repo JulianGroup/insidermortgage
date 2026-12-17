@@ -58,7 +58,7 @@ const HeroWithDog = () => {
               Purchase Pre-Approval
             </Link>
 
-            <Link href="/refinance" className="hero-dog-btn hero-dog-btn-secondary">
+            <Link href="/refinance/" className="hero-dog-btn hero-dog-btn-secondary">
               Refinance
             </Link>
 

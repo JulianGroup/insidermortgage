@@ -1,7 +1,7 @@
 {
-  "lastChecked": "2026-12-12",
+  "lastChecked": "2026-12-17",
   "currentPrimeRate": 7.25,
-  "currentEffectiveDate": "2026-12-11",
+  "currentEffectiveDate": "2026-12-10",
   "fedFundsTargetLower": 4,
   "fedFundsTargetUpper": 4.25,
   "lastFomcMeeting": {
@@ -29,7 +29,7 @@
   ],
   "changes": [
     {
-      "date": "2026-12-11",
+      "date": "2026-12-10",
       "rate": 7.25,
       "previousRate": 7,
       "change": 0.25
@@ -212,12 +212,6 @@
       "date": "2017-03-16",
       "rate": 4,
       "previousRate": 3.75,
-      "change": 0.25
-    },
-    {
-      "date": "2016-12-15",
-      "rate": 3.75,
-      "previousRate": 3.5,
       "change": 0.25
     }
   ]

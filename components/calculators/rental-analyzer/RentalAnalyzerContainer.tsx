@@ -704,19 +704,34 @@ export default function RentalAnalyzerContainer({
               className="no-print"
               style={{
                 marginTop: '0.95rem',
-                padding: '0.7rem 0.95rem',
+                padding: '0.8rem 1rem',
                 borderRadius: '10px',
                 backgroundColor: 'rgba(255, 255, 255, 0.1)',
                 border: '1px solid rgba(239, 181, 30, 0.45)',
                 fontSize: '0.88rem',
                 color: '#F8FAFC',
-                lineHeight: 1.5,
+                lineHeight: 1.55,
               }}
             >
-              <strong style={{ color: '#EFB51E' }}>How to Use This Analyzer:</strong> Click a
-              Curated Pick below or enter your own property details in the four boxes to run a
-              full cash flow, DSCR, and 10-year return analysis — then save, compare, email, or
-              export to PDF anytime.
+              <div
+                style={{
+                  fontWeight: 800,
+                  color: '#EFB51E',
+                  marginBottom: '0.3rem',
+                  fontSize: '0.9rem',
+                }}
+              >
+                How to Use This Analyzer:
+              </div>
+              <p style={{ margin: '0 0 0.45rem', color: '#F8FAFC', fontSize: '0.88rem', lineHeight: 1.55 }}>
+                Get started by entering a new property&rsquo;s details in the four sections below,
+                selecting a Team Insider Curated Property, or loading one of Your Saved Properties.
+              </p>
+              <p style={{ margin: 0, color: '#F8FAFC', fontSize: '0.88rem', lineHeight: 1.55 }}>
+                Customize the information and assumptions, save or update your property, and
+                generate a PDF report. You can also compare multiple properties side by side and
+                generate a Property Comparison Report to print, email, or share with others.
+              </p>
             </div>
           </div>
         </div>

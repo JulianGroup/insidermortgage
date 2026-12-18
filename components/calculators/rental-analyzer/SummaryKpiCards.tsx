@@ -4,7 +4,7 @@ import React from 'react';
 import { UnderwriteInputs, UnderwriteSummary } from '../../../lib/financial-engine';
 import { MathMetricKey } from './MathReceiptModal';
 import InitialMonthlyPitiaCard from './InitialMonthlyPitiaCard';
-import { FeaturedDeal } from './featuredDeals';
+import { FeaturedDeal, getCuratorRoleBadge } from './featuredDeals';
 import { normalizeListingUrl, getListingSourceLabel } from './listingUrl';
 
 interface SummaryKpiCardsProps {
@@ -148,7 +148,22 @@ export default function SummaryKpiCards({
                 color: '#EFB51E',
               }}
             >
-              <span>⭐ Curated Deal · Identified by {featuredDeal.agent.name}</span>
+              <span>⭐ Curated Deal · Curated by {featuredDeal.agent.name}</span>
+              {getCuratorRoleBadge(featuredDeal.agent) && (
+                <span
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    padding: '0.12rem 0.5rem',
+                    borderRadius: '999px',
+                    backgroundColor: 'rgba(239, 181, 30, 0.2)',
+                    border: '1px solid rgba(239, 181, 30, 0.45)',
+                    color: '#FDE68A',
+                  }}
+                >
+                  {getCuratorRoleBadge(featuredDeal.agent)}
+                </span>
+              )}
               {featuredDeal.agent.brokerage && (
                 <span style={{ color: '#CBD5E1', fontWeight: 500 }}>
                   ({featuredDeal.agent.brokerage})
@@ -162,6 +177,7 @@ export default function SummaryKpiCards({
               </div>
             )}
 
+            {(featuredDeal.agent.phone || featuredDeal.agent.email || featuredDeal.listingUrl) && (
             <div
               className="no-print"
               style={{
@@ -173,37 +189,41 @@ export default function SummaryKpiCards({
                 marginTop: '0.15rem',
               }}
             >
-              <a
-                href={`tel:${featuredDeal.agent.phone.replace(/[^+\d]/g, '')}`}
-                style={{
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                }}
-              >
-                <span>📞</span>
-                <span>{featuredDeal.agent.phone}</span>
-              </a>
+              {featuredDeal.agent.phone && (
+                <a
+                  href={`tel:${featuredDeal.agent.phone.replace(/[^+\d]/g, '')}`}
+                  style={{
+                    color: '#FFFFFF',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                  }}
+                >
+                  <span>📞</span>
+                  <span>{featuredDeal.agent.phone}</span>
+                </a>
+              )}
 
-              <a
-                href={`mailto:${featuredDeal.agent.email}?subject=${encodeURIComponent(
-                  `Inquiry: ${inputs.propertyAddress || featuredDeal.buttonLabel}`
-                )}`}
-                style={{
-                  color: '#93C5FD',
-                  fontWeight: 700,
-                  textDecoration: 'underline',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                }}
-              >
-                <span>✉️</span>
-                <span>{featuredDeal.agent.email}</span>
-              </a>
+              {featuredDeal.agent.email && (
+                <a
+                  href={`mailto:${featuredDeal.agent.email}?subject=${encodeURIComponent(
+                    `Inquiry: ${inputs.propertyAddress || featuredDeal.buttonLabel}`
+                  )}`}
+                  style={{
+                    color: '#93C5FD',
+                    fontWeight: 700,
+                    textDecoration: 'underline',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                  }}
+                >
+                  <span>✉️</span>
+                  <span>{featuredDeal.agent.email}</span>
+                </a>
+              )}
 
               {featuredDeal.listingUrl && (
                 <a
@@ -228,6 +248,7 @@ export default function SummaryKpiCards({
                 </a>
               )}
             </div>
+            )}
           </div>
         )}
 

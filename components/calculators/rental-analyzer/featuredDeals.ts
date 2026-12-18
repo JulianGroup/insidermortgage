@@ -1,14 +1,19 @@
 import { UnderwriteInputs, UnitInput } from '../../../lib/financial-engine';
 
+export type CuratorRole = 'team' | 'partner-agent' | 'property-manager' | 'other';
+
 export interface FeaturedAgent {
   name: string;
   brokerage?: string;
   shortBrokerage?: string;
-  curatorRole?: 'team' | 'partner-agent';
+  curatorRole?: CuratorRole;
+  curatorRoleLabel?: string;
   photoUrl?: string;
   phone: string;
   email: string;
 }
+
+export type CuratedDealStatus = 'active' | 'archived';
 
 export interface FeaturedDeal {
   id: string;
@@ -17,6 +22,10 @@ export interface FeaturedDeal {
   agent: FeaturedAgent;
   dealHighlight?: string;
   listingUrl?: string;
+  status?: CuratedDealStatus;
+  sortOrder?: number;
+  updatedAt?: string;
+  updatedBy?: string;
   inputs: Partial<UnderwriteInputs> & {
     propertyAddress: string;
     unitCount: 1 | 2 | 3 | 4;
@@ -25,14 +34,48 @@ export interface FeaturedDeal {
   };
 }
 
-const DAVID_AND_RAKESH_AGENT: FeaturedAgent = {
-  name: 'David & Rakesh',
-  brokerage: 'Insider Mortgage · NMLS #254108 / #240594',
-  shortBrokerage: 'Insider Mortgage',
-  curatorRole: 'team',
-  phone: '(858) 848-5653',
-  email: 'dsrj@insidermtg.com',
+export const CURATOR_PRESETS: Record<string, FeaturedAgent> = {
+  'david-and-rakesh': {
+    name: 'David & Rakesh',
+    brokerage: 'Insider Mortgage · NMLS #254108 / #240594',
+    shortBrokerage: 'Insider Mortgage',
+    curatorRole: 'team',
+    phone: '(858) 848-5653',
+    email: 'dsrj@insidermtg.com',
+  },
+  david: {
+    name: 'David Sider',
+    brokerage: 'Insider Mortgage · NMLS #254108',
+    shortBrokerage: 'Insider Mortgage',
+    curatorRole: 'team',
+    phone: '(858) 967-5777',
+    email: 'dsider@insidermtg.com',
+  },
+  rakesh: {
+    name: 'Rakesh Jain',
+    brokerage: 'Insider Mortgage · NMLS #240594 / CA DRE #01336748',
+    shortBrokerage: 'Insider Mortgage',
+    curatorRole: 'team',
+    phone: '(858) 848-5653',
+    email: 'Rjain@insidermtg.com',
+  },
 };
+
+const DAVID_AND_RAKESH_AGENT: FeaturedAgent = CURATOR_PRESETS['david-and-rakesh'];
+
+export function getCuratorRoleBadge(agent: FeaturedAgent): string | null {
+  if (agent.curatorRole === 'team') return null;
+  if (agent.curatorRole === 'partner-agent') return 'Real Estate Agent';
+  if (agent.curatorRole === 'property-manager') return 'Property Manager';
+  if (agent.curatorRole === 'other') {
+    return agent.curatorRoleLabel?.trim() || 'Partner';
+  }
+  // Legacy fallback: infer partner agent if brokerage doesn't mention Insider Mortgage
+  if (agent.brokerage && !agent.brokerage.toLowerCase().includes('insider mortgage')) {
+    return 'Real Estate Agent';
+  }
+  return null;
+}
 
 /**
  * Curated Investor Deals displayed in the top bar of /tools/rental-analyzer.

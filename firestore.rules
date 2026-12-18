@@ -58,5 +58,12 @@ service cloud.firestore {
         && (isOwner() || request.resource.data.status in ['draft', 'pending']);
       allow delete: if isOwner();
     }
+
+    // Curated Rental Deals: active deals are publicly readable by the Rental Property Analyzer;
+    // archived deals and all writes/deletes require 'curated-deals' permission (or owner).
+    match /curatedDeals/{dealId} {
+      allow read: if resource.data.status == 'active' || hasPermission('curated-deals');
+      allow create, update, delete: if hasPermission('curated-deals');
+    }
   }
 }

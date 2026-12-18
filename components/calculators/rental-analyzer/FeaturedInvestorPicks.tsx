@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { UnderwriteInputs, runUnderwriteModel } from '../../../lib/financial-engine';
-import { FeaturedDeal } from './featuredDeals';
+import { FeaturedDeal, getCuratorRoleBadge } from './featuredDeals';
 import { extractStreetAddress } from './stateDetector';
 
 interface FeaturedInvestorPicksProps {
@@ -145,11 +145,7 @@ export default function FeaturedInvestorPicks({
         basisValue > 0 ? (summary.totalMonthlyRent / basisValue) * 100 : 0;
       const capRate = basisValue > 0 ? (summary.year1Noi / basisValue) * 100 : 0;
 
-      const isPartnerAgent =
-        deal.agent.curatorRole === 'partner-agent' ||
-        (deal.agent.curatorRole !== 'team' &&
-          Boolean(deal.agent.brokerage) &&
-          !deal.agent.brokerage!.toLowerCase().includes('insider mortgage'));
+      const curatorBadge = getCuratorRoleBadge(deal.agent);
 
       const shortBrokerage =
         deal.agent.shortBrokerage ||
@@ -163,7 +159,7 @@ export default function FeaturedInvestorPicks({
         purchasePrice: merged.purchasePrice,
         rentFactor,
         capRate,
-        isPartnerAgent,
+        curatorBadge,
         shortBrokerage,
       };
     });
@@ -180,7 +176,7 @@ export default function FeaturedInvestorPicks({
               Featured Investor Picks
             </div>
             <div className="ra-featured-subtitle">
-              Curated by Team Insider &amp; Partner Real Estate Agents
+              Curated by Team Insider, Real Estate Agents &amp; Property Managers
             </div>
           </div>
           <div className="ra-featured-hint">
@@ -198,7 +194,7 @@ export default function FeaturedInvestorPicks({
               purchasePrice,
               rentFactor,
               capRate,
-              isPartnerAgent,
+              curatorBadge,
               shortBrokerage,
             }) => {
               const isActive = activePreset === deal.id;
@@ -256,8 +252,8 @@ export default function FeaturedInvestorPicks({
                       <div className="ra-featured-curator-text">
                         <div className="ra-featured-curator-kicker">
                           <span>Curated by</span>
-                          {isPartnerAgent && (
-                            <span className="ra-partner-tag">Partner Agent</span>
+                          {curatorBadge && (
+                            <span className="ra-partner-tag">{curatorBadge}</span>
                           )}
                         </div>
                         <div className="ra-featured-curator-name">

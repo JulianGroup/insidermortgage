@@ -24,6 +24,12 @@ import {
   extractStreetAddress,
 } from './stateDetector';
 import { FEATURED_DEALS, FeaturedDeal } from './featuredDeals';
+import {
+  buildScenarioExportPayload,
+  fetchActiveCuratedDeals,
+  slugifyDealId,
+  triggerJsonDownload,
+} from './curatedDealsService';
 import FeaturedInvestorPicks from './FeaturedInvestorPicks';
 import { normalizeListingUrl } from './listingUrl';
 import './rental-analyzer.css';
@@ -122,6 +128,8 @@ export default function RentalAnalyzerContainer({
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [activeMathMetric, setActiveMathMetric] = useState<MathMetricKey | null>(null);
   const [savedScenarios, setSavedScenarios] = useState<SavedScenario[]>([]);
+  const [featuredDeals, setFeaturedDeals] = useState<FeaturedDeal[]>(FEATURED_DEALS);
+  const pendingUrlDealIdRef = useRef<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState(false);
   const saveFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isCompareOpen, setIsCompareOpen] = useState(false);
@@ -201,6 +209,9 @@ export default function RentalAnalyzerContainer({
       const matchedDeal = dealParam
         ? FEATURED_DEALS.find((d) => d.id === dealParam) || null
         : null;
+      if (dealParam && !matchedDeal) {
+        pendingUrlDealIdRef.current = dealParam;
+      }
       const encoded = params.get('s');
 
       if (encoded) {
@@ -248,6 +259,39 @@ export default function RentalAnalyzerContainer({
     } catch {
       // ignore invalid URL parameter
     }
+
+    // 3. Load live curated deals from Firestore (falls back to static FEATURED_DEALS if empty/offline)
+    let cancelled = false;
+    fetchActiveCuratedDeals().then(({ deals }) => {
+      if (cancelled) return;
+      setFeaturedDeals(deals);
+      const pendingId = pendingUrlDealIdRef.current;
+      if (pendingId) {
+        const found = deals.find((d) => d.id === pendingId);
+        if (found) {
+          pendingUrlDealIdRef.current = null;
+          const merged: UnderwriteInputs = {
+            ...INITIAL_DUPLEX_INPUTS,
+            ...found.inputs,
+            listingUrl: found.listingUrl ?? found.inputs.listingUrl ?? '',
+            propertyNotes: found.inputs.propertyNotes ?? '',
+          };
+          const nextUnits: UnitInput[] = DEFAULT_UNITS_CACHE.map((u, idx) =>
+            merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : u
+          );
+          setUnitCache(nextUnits);
+          setInputs({
+            ...merged,
+            units: nextUnits.slice(0, merged.unitCount || 1),
+          });
+          setActivePreset(found.id);
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handlePatchInputs = (patch: Partial<UnderwriteInputs>) => {
@@ -321,8 +365,8 @@ export default function RentalAnalyzerContainer({
   const summary = useMemo(() => runUnderwriteModel(inputs), [inputs]);
 
   const activeFeaturedDeal = useMemo(
-    () => FEATURED_DEALS.find((d) => d.id === activePreset) || null,
-    [activePreset]
+    () => featuredDeals.find((d) => d.id === activePreset) || null,
+    [featuredDeals, activePreset]
   );
 
   const availableCompareScenarios = useMemo<ComparableScenarioItem[]>(() => {
@@ -336,7 +380,7 @@ export default function RentalAnalyzerContainer({
       inputs: { ...INITIAL_DUPLEX_INPUTS, ...sc.inputs },
     }));
 
-    const featuredItems: ComparableScenarioItem[] = FEATURED_DEALS.map((deal) => ({
+    const featuredItems: ComparableScenarioItem[] = featuredDeals.map((deal) => ({
       id: `featured:${deal.id}`,
       name: extractStreetAddress(deal.inputs.propertyAddress),
       sourceLabel: 'Featured Deal',
@@ -360,7 +404,7 @@ export default function RentalAnalyzerContainer({
 
     items.push(...savedItems, ...featuredItems);
     return items;
-  }, [inputs, savedScenarios, activeFeaturedDeal, summary.totalMonthlyRent]);
+  }, [inputs, savedScenarios, featuredDeals, activeFeaturedDeal, summary.totalMonthlyRent]);
 
   const initialCompareSelectedIds = useMemo(() => {
     const picked: string[] = [];
@@ -584,6 +628,12 @@ export default function RentalAnalyzerContainer({
     triggerResultsReveal();
   };
 
+  const handleExportSavedScenario = (scenario: SavedScenario, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const payload = buildScenarioExportPayload(scenario.name, scenario.inputs);
+    triggerJsonDownload(`${slugifyDealId(scenario.name)}.json`, payload);
+  };
+
   const handleDeleteSavedScenario = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const nextList = savedScenarios.filter((s) => s.id !== id);
@@ -628,17 +678,34 @@ export default function RentalAnalyzerContainer({
                 marginBottom: '1rem',
               }}
             >
-              <Link
-                href="/admin/"
-                style={{
-                  color: '#EFB51E',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                }}
-              >
-                ← Back to Admin Portal
-              </Link>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                <Link
+                  href="/admin/"
+                  style={{
+                    color: '#EFB51E',
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                >
+                  ← Back to Admin Portal
+                </Link>
+                <Link
+                  href="/admin/curated-deals/"
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    padding: '0.28rem 0.75rem',
+                    borderRadius: '999px',
+                    backgroundColor: 'rgba(239, 181, 30, 0.18)',
+                    border: '1px solid rgba(239, 181, 30, 0.45)',
+                  }}
+                >
+                  ⭐ Manage Curated Deals →
+                </Link>
+              </div>
               <span
                 style={{
                   fontSize: '0.75rem',
@@ -740,7 +807,7 @@ export default function RentalAnalyzerContainer({
       {/* Featured Investor Picks — White MLS-Style Deal Cards */}
       <div ref={featuredSectionRef} className="ra-scroll-anchor">
         <FeaturedInvestorPicks
-          deals={FEATURED_DEALS}
+          deals={featuredDeals}
           baseInputs={INITIAL_DUPLEX_INPUTS}
           activePreset={activePreset}
           onSelectDeal={loadFeaturedDeal}
@@ -821,6 +888,20 @@ export default function RentalAnalyzerContainer({
                       }}
                     >
                       <span>{sc.name}</span>
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        title={`Export "${sc.name}" as JSON file to transfer to another computer or Admin Portal`}
+                        onClick={(e) => handleExportSavedScenario(sc, e)}
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 800,
+                          color: isActive ? '#93C5FD' : '#0468E9',
+                          padding: '0 2px',
+                        }}
+                      >
+                        ⬇
+                      </span>
                       <span
                         role="button"
                         tabIndex={0}

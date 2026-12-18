@@ -23,6 +23,15 @@ export const ADMIN_MODULES = [
     status: 'live',
   },
   {
+    id: 'curated-deals',
+    title: 'Curated Rental Deals',
+    description: 'Import saved scenarios from your computer, assign Real Estate Agent or Property Manager curators, and edit, archive, or delete Featured Investor Picks.',
+    icon: '⭐',
+    route: '/admin/curated-deals',
+    permission: 'curated-deals',
+    status: 'live',
+  },
+  {
     id: 'contacts',
     title: 'Contact Database',
     description: 'Leads and client contacts from the website forms (design coming soon).',

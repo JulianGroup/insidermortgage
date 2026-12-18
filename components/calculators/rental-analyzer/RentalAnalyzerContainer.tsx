@@ -231,8 +231,8 @@ export default function RentalAnalyzerContainer({
             ...(matchedDeal ? matchedDeal.inputs : {}),
             ...parsedInputs,
           };
-          const nextUnits: UnitInput[] = DEFAULT_UNITS_CACHE.map((u, idx) =>
-            merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : u
+          const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
+            merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
           );
           setUnitCache(nextUnits);
           setInputs({
@@ -246,8 +246,8 @@ export default function RentalAnalyzerContainer({
           ...INITIAL_DUPLEX_INPUTS,
           ...matchedDeal.inputs,
         };
-        const nextUnits: UnitInput[] = DEFAULT_UNITS_CACHE.map((u, idx) =>
-          merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : u
+        const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
+          merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
         );
         setUnitCache(nextUnits);
         setInputs({
@@ -276,8 +276,8 @@ export default function RentalAnalyzerContainer({
             listingUrl: found.listingUrl ?? found.inputs.listingUrl ?? '',
             propertyNotes: found.inputs.propertyNotes ?? '',
           };
-          const nextUnits: UnitInput[] = DEFAULT_UNITS_CACHE.map((u, idx) =>
-            merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : u
+          const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
+            merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
           );
           setUnitCache(nextUnits);
           setInputs({
@@ -350,8 +350,8 @@ export default function RentalAnalyzerContainer({
       listingUrl: deal.listingUrl ?? deal.inputs.listingUrl ?? '',
       propertyNotes: deal.inputs.propertyNotes ?? '',
     };
-    const nextUnits: UnitInput[] = DEFAULT_UNITS_CACHE.map((u, idx) =>
-      merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : u
+    const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
+      merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
     );
     setActivePreset(deal.id);
     setUnitCache(nextUnits);
@@ -440,8 +440,8 @@ export default function RentalAnalyzerContainer({
       ...INITIAL_DUPLEX_INPUTS,
       ...item.inputs,
     };
-    const nextUnits: UnitInput[] = DEFAULT_UNITS_CACHE.map((u, idx) =>
-      merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : u
+    const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
+      merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
     );
     setUnitCache(nextUnits);
     setInputs({
@@ -616,8 +616,8 @@ export default function RentalAnalyzerContainer({
       ...INITIAL_DUPLEX_INPUTS,
       ...scenario.inputs,
     };
-    const nextUnits: UnitInput[] = DEFAULT_UNITS_CACHE.map((u, idx) =>
-      merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : u
+    const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
+      merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
     );
     setUnitCache(nextUnits);
     setInputs({

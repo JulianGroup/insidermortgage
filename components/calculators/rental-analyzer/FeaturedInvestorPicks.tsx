@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { UnderwriteInputs, runUnderwriteModel } from '../../../lib/financial-engine';
 import { FeaturedDeal, getCuratorRoleBadge } from './featuredDeals';
 import { extractStreetAddress } from './stateDetector';
@@ -165,6 +165,34 @@ export default function FeaturedInvestorPicks({
     });
   }, [deals, baseInputs]);
 
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollState = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollState();
+    const el = trackRef.current;
+    if (!el) return;
+    const onResize = () => updateScrollState();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [updateScrollState, dealCards.length]);
+
+  const scrollCarousel = (direction: -1 | 1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const firstCard = el.querySelector<HTMLElement>('.ra-featured-card');
+    const step = firstCard ? firstCard.offsetWidth + 14 : el.clientWidth * 0.75;
+    el.scrollBy({ left: direction * step, behavior: 'smooth' });
+  };
+
   if (dealCards.length === 0) return null;
 
   return (
@@ -184,7 +212,22 @@ export default function FeaturedInvestorPicks({
           </div>
         </div>
 
-        <div className="ra-featured-grid">
+        <div className="ra-featured-carousel">
+          <button
+            type="button"
+            className="ra-carousel-arrow ra-carousel-arrow-left"
+            onClick={() => scrollCarousel(-1)}
+            disabled={!canScrollLeft}
+            aria-label="Scroll curated deals left"
+          >
+            ‹
+          </button>
+
+          <div
+            ref={trackRef}
+            className="ra-featured-track"
+            onScroll={updateScrollState}
+          >
           {dealCards.map(
             ({
               deal,
@@ -271,6 +314,17 @@ export default function FeaturedInvestorPicks({
               );
             }
           )}
+          </div>
+
+          <button
+            type="button"
+            className="ra-carousel-arrow ra-carousel-arrow-right"
+            onClick={() => scrollCarousel(1)}
+            disabled={!canScrollRight}
+            aria-label="Scroll curated deals right"
+          >
+            ›
+          </button>
         </div>
       </div>
     </section>

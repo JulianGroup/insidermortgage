@@ -163,7 +163,15 @@ export async function runGeminiInterviewTurn(params: {
   forceFinish?: boolean;
 }): Promise<InterviewTurnResult> {
   const ai = new GoogleGenAI({ apiKey: params.apiKey });
-  const model = params.model || "gemini-2.5-flash";
+  const primaryModel = params.model || "gemini-3.5-flash-lite";
+  const modelCandidates = Array.from(
+    new Set([
+      primaryModel,
+      "gemini-3.5-flash-lite",
+      "gemini-3-flash-preview",
+      "gemini-2.5-flash",
+    ])
+  );
   const userTurnCount = params.transcript.filter((m) => m.role === "user").length;
   const forceFinish = Boolean(params.forceFinish);
 
@@ -205,16 +213,38 @@ export async function runGeminiInterviewTurn(params: {
     });
   }
 
-  const response = await ai.models.generateContent({
-    model,
-    contents,
-    config: {
-      systemInstruction,
-      temperature: 0.55,
-      responseMimeType: "application/json",
-      responseSchema: interviewResponseSchema,
-    },
-  });
+  let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+  let lastModelError: unknown = null;
+
+  for (const candidate of modelCandidates) {
+    try {
+      response = await ai.models.generateContent({
+        model: candidate,
+        contents,
+        config: {
+          systemInstruction,
+          temperature: 0.55,
+          responseMimeType: "application/json",
+          responseSchema: interviewResponseSchema,
+        },
+      });
+      break;
+    } catch (err) {
+      const status =
+        typeof err === "object" && err !== null && "status" in err
+          ? (err as { status?: number }).status
+          : undefined;
+      if (status === 404) {
+        lastModelError = err;
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  if (!response) {
+    throw lastModelError ?? new Error("No supported Gemini model was available.");
+  }
 
   const rawText = response.text;
   if (!rawText) {

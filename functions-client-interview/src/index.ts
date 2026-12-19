@@ -15,7 +15,7 @@ const db = getFirestore();
 
 const INTERVIEWS_COLLECTION = "client_interviews";
 
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 async function loadGeminiApiKey(): Promise<string> {
   const envKey = (process.env.GEMINI_API_KEY || "").trim();

@@ -32,6 +32,15 @@ export const ADMIN_MODULES = [
     status: 'live',
   },
   {
+    id: 'client-interviews',
+    title: 'Client Experience Interviews',
+    description: 'Generate personalized post-closing interview links and review transcripts, AI summaries, sentiment, and approved testimonials.',
+    icon: '💬',
+    route: '/admin/client-interviews',
+    permission: 'client-interviews',
+    status: 'live',
+  },
+  {
     id: 'contacts',
     title: 'Contact Database',
     description: 'Leads and client contacts from the website forms (design coming soon).',

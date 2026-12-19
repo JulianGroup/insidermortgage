@@ -1,6 +1,5 @@
 import '../src/index.css';
-import Header from '../src/components/Header';
-import Footer from '../src/components/Footer';
+import SiteChrome from '../src/components/SiteChrome';
 
 export const metadata = {
   metadataBase: new URL('https://insidermortgage.com'),
@@ -107,9 +106,7 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body>
-        <Header />
-        {children}
-        <Footer />
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
   );

@@ -77,5 +77,13 @@ service cloud.firestore {
     match /helocClients/{clientId} {
       allow read, write: if isOwner() || isActiveStaff();
     }
+
+    // ---------- Client Experience Interviews (/review/ & /admin/client-interviews/) ----------
+    // Only owners or staff with 'client-interviews' permission may read.
+    // All writes happen exclusively via Cloud Functions (Admin SDK).
+    match /client_interviews/{interviewId} {
+      allow read: if isOwner() || hasPermission('client-interviews');
+      allow create, update, delete: if false;
+    }
   }
 }

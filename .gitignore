@@ -28,6 +28,7 @@ dist-ssr
 out
 .firebase
 *.tsbuildinfo
+functions-client-interview/lib
 
 # Environment & credentials
 .env

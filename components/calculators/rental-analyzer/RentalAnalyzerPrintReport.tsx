@@ -98,14 +98,7 @@ export default function RentalAnalyzerPrintReport({
     summary.loanAmount - summary.tenYear.remainingBalance
   );
 
-  const unitTypeLabel =
-    inputs.unitCount === 1
-      ? 'Single-Family Home'
-      : inputs.unitCount === 2
-      ? 'Duplex (2 Units)'
-      : inputs.unitCount === 3
-      ? 'Triplex (3 Units)'
-      : 'Fourplex (4 Units)';
+  const unitTypeLabel = `${inputs.unitCount} Unit`;
 
   const formattedDate = new Intl.DateTimeFormat('en-US', {
     month: 'long',

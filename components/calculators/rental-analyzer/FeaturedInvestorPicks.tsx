@@ -19,10 +19,7 @@ const currencyFmt = new Intl.NumberFormat('en-US', {
 });
 
 function getUnitTypeBadge(unitCount: 1 | 2 | 3 | 4): string {
-  if (unitCount === 1) return '1-Unit';
-  if (unitCount === 2) return 'Duplex';
-  if (unitCount === 3) return 'Triplex';
-  return '4-Plex';
+  return `${unitCount} Unit`;
 }
 
 function getAreaSubtitle(deal: FeaturedDeal): string {

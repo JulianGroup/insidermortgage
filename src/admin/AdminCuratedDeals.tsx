@@ -125,10 +125,7 @@ function dealToForm(deal: FeaturedDeal): DealFormState {
 }
 
 function getUnitBadge(count: 1 | 2 | 3 | 4): string {
-  if (count === 1) return '1-Unit';
-  if (count === 2) return 'Duplex';
-  if (count === 3) return 'Triplex';
-  return '4-Plex';
+  return `${count} Unit`;
 }
 
 function computeCardMetrics(inputs: UnderwriteInputs) {
@@ -998,10 +995,10 @@ function CuratedDealsManager() {
                     handleEditorUnitCountChange(Number(e.target.value) as 1 | 2 | 3 | 4)
                   }
                 >
-                  <option value={1}>1 Unit (Single Family)</option>
-                  <option value={2}>2 Units (Duplex)</option>
-                  <option value={3}>3 Units (Triplex)</option>
-                  <option value={4}>4 Units (4-Plex)</option>
+                  <option value={1}>1 Unit</option>
+                  <option value={2}>2 Unit</option>
+                  <option value={3}>3 Unit</option>
+                  <option value={4}>4 Unit</option>
                 </select>
               </div>
             </div>

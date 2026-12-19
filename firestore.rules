@@ -53,7 +53,7 @@ service cloud.firestore {
     // drafts, pending review items, and archived posts are strictly restricted to authorized blog staff/owners.
     // Staff with 'blog' permission may only save 'draft' or 'pending'; only owners may approve/publish/archive/delete.
     match /blogPosts/{postId} {
-      allow read: if resource.data.status == 'published' || hasPermission('blog');
+      allow read: if hasPermission('blog') || resource.data.status == 'published';
       allow create, update: if hasPermission('blog')
         && (isOwner() || request.resource.data.status in ['draft', 'pending']);
       allow delete: if isOwner();
@@ -62,8 +62,20 @@ service cloud.firestore {
     // Curated Rental Deals: active deals are publicly readable by the Rental Property Analyzer;
     // archived deals and all writes/deletes require 'curated-deals' permission (or owner).
     match /curatedDeals/{dealId} {
-      allow read: if resource.data.status == 'active' || hasPermission('curated-deals');
+      allow read: if hasPermission('curated-deals') || resource.data.status == 'active';
       allow create, update, delete: if hasPermission('curated-deals');
+    }
+
+    // ---------- HELOC Comparison & Pre-Closing Review (PCR) ----------
+    // Accessible to all verified owners and active staff members.
+    match /helocSettings/{docId} {
+      allow read, write: if isOwner() || isActiveStaff();
+    }
+    match /helocLenders/{lenderId} {
+      allow read, write: if isOwner() || isActiveStaff();
+    }
+    match /helocClients/{clientId} {
+      allow read, write: if isOwner() || isActiveStaff();
     }
   }
 }

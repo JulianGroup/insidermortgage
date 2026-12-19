@@ -32,6 +32,16 @@ export function AdminAuthProvider({ children }) {
 
   const loadProfile = useCallback(async (u) => {
     if (!u || !u.email || !u.emailVerified) return null;
+    // If email was recently verified (e.g. password sign-up), force-refresh the JWT
+    // whenever the cached token still has email_verified !== true so Firestore rules accept it.
+    try {
+      const tokenResult = await u.getIdTokenResult();
+      if (tokenResult?.claims?.email_verified !== true) {
+        await u.getIdToken(true);
+      }
+    } catch {
+      // ignore token refresh errors; Firestore will retry on next request
+    }
     const email = u.email.toLowerCase();
     if (OWNER_EMAILS.includes(email)) {
       return { role: 'owner', permissions: [], name: u.displayName || email, email };
@@ -81,6 +91,7 @@ export function AdminAuthProvider({ children }) {
     refresh: async () => {
       if (auth.currentUser) {
         await auth.currentUser.reload();
+        await auth.currentUser.getIdToken(true);
         setUser({ ...auth.currentUser });
         setProfile(await loadProfile(auth.currentUser));
       }

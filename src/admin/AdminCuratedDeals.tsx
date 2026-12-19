@@ -1423,6 +1423,7 @@ function CuratedDealsManager() {
             onClick={() => {
               setEditingForm(null);
               setImportBanner('');
+              setErrorMsg('');
             }}
           >
             Cancel
@@ -1444,6 +1445,25 @@ function CuratedDealsManager() {
             {saving ? 'Saving…' : 'Save & Publish to Analyzer'}
           </button>
         </div>
+
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              background: '#FEF2F2',
+              border: '1px solid #FCA5A5',
+              color: '#991B1B',
+              padding: '0.85rem 1rem',
+              borderRadius: '10px',
+              marginTop: '0.85rem',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              textAlign: 'right',
+            }}
+          >
+            {errorMsg}
+          </div>
+        )}
       </div>
     );
   }

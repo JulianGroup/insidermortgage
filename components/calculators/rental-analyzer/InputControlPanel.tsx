@@ -217,17 +217,47 @@ export default function InputControlPanel({
           />
           <div
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              gap: '0.35rem',
+              position: 'relative',
+              height: '1.15rem',
               fontSize: '0.72rem',
               color: '#94A3B8',
               marginTop: '0.2rem',
             }}
           >
-            <span>0%</span>
-            <span>25% Standard Investor</span>
-            <span>100% (All Cash)</span>
+            <span style={{ position: 'absolute', left: 0, whiteSpace: 'nowrap' }}>0%</span>
+            <span
+              style={{
+                position: 'absolute',
+                left: 'calc(9px + (100% - 18px) * 0.25)',
+                transform: 'translateX(-50%)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              25%
+            </span>
+            <span
+              style={{
+                position: 'absolute',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              50%
+            </span>
+            <span
+              style={{
+                position: 'absolute',
+                left: 'calc(9px + (100% - 18px) * 0.75)',
+                transform: 'translateX(-50%)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              75%
+            </span>
+            <span style={{ position: 'absolute', right: 0, whiteSpace: 'nowrap' }}>
+              100% (All Cash)
+            </span>
           </div>
         </div>
 
@@ -271,17 +301,35 @@ export default function InputControlPanel({
           />
           <div
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              gap: '0.35rem',
+              position: 'relative',
+              height: '1.15rem',
               fontSize: '0.72rem',
               color: '#94A3B8',
               marginTop: '0.2rem',
             }}
           >
-            <span>4.000%</span>
-            <span>7.500% Default</span>
-            <span>10.000%</span>
+            <span style={{ position: 'absolute', left: 0, whiteSpace: 'nowrap' }}>4.000%</span>
+            <span
+              style={{
+                position: 'absolute',
+                left: 'calc(9px + (100% - 18px) * 0.333333)',
+                transform: 'translateX(-50%)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              6.000%
+            </span>
+            <span
+              style={{
+                position: 'absolute',
+                left: 'calc(9px + (100% - 18px) * 0.666667)',
+                transform: 'translateX(-50%)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              8.000%
+            </span>
+            <span style={{ position: 'absolute', right: 0, whiteSpace: 'nowrap' }}>10.000%</span>
           </div>
         </div>
 

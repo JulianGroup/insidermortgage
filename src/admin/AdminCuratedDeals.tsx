@@ -151,40 +151,40 @@ const styles = {
   page: {
     maxWidth: '1120px',
     margin: '0 auto',
-    padding: '2rem 1rem 4rem',
+    padding: '1rem 1rem 3rem',
   } as React.CSSProperties,
   card: {
     background: '#FFFFFF',
     borderRadius: '14px',
     border: '1px solid #E2E8F0',
     boxShadow: '0 4px 16px rgba(6, 10, 45, 0.06)',
-    padding: '1.35rem 1.5rem',
+    padding: '1rem 1.25rem',
   } as React.CSSProperties,
   sectionTitle: {
-    margin: '0 0 0.25rem',
-    fontSize: '1.05rem',
+    margin: '0 0 0.2rem',
+    fontSize: '1.02rem',
     fontWeight: 800,
     color: '#060A2D',
   } as React.CSSProperties,
   sectionSub: {
-    margin: '0 0 1rem',
-    fontSize: '0.84rem',
+    margin: '0 0 0.7rem',
+    fontSize: '0.82rem',
     color: '#64748B',
-    lineHeight: 1.5,
+    lineHeight: 1.45,
   } as React.CSSProperties,
   label: {
     display: 'block',
-    fontSize: '0.78rem',
+    fontSize: '0.76rem',
     fontWeight: 700,
     color: '#334155',
-    marginBottom: '0.3rem',
+    marginBottom: '0.22rem',
   } as React.CSSProperties,
   input: {
     width: '100%',
-    padding: '0.58rem 0.72rem',
+    padding: '0.48rem 0.65rem',
     borderRadius: '8px',
     border: '1px solid #CBD5E1',
-    fontSize: '0.9rem',
+    fontSize: '0.88rem',
     color: '#0F172A',
     backgroundColor: '#FFFFFF',
     boxSizing: 'border-box',
@@ -622,10 +622,10 @@ function CuratedDealsManager() {
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '0.75rem',
-            marginBottom: '1.25rem',
+            marginBottom: '0.85rem',
           }}
         >
-          <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => {
@@ -633,11 +633,11 @@ function CuratedDealsManager() {
                 setImportBanner('');
                 setErrorMsg('');
               }}
-              style={{ ...styles.btnOutline, marginBottom: '0.5rem' }}
+              style={{ ...styles.btnOutline, padding: '0.42rem 0.75rem' }}
             >
-              ← Back to Curated Deals List
+              ← Back
             </button>
-            <h1 style={{ margin: 0, color: '#060A2D', fontSize: '1.65rem' }}>
+            <h1 style={{ margin: 0, color: '#060A2D', fontSize: '1.45rem', lineHeight: 1.2 }}>
               {editingForm.isNew ? 'New Curated Deal' : 'Edit Curated Deal'}
             </h1>
           </div>
@@ -695,31 +695,35 @@ function CuratedDealsManager() {
           </div>
         )}
 
-        {/* Live Public Card Preview */}
+        {/* Sticky Live Public Card Preview */}
         <div
           style={{
+            position: 'sticky',
+            top: '82px',
+            zIndex: 40,
             backgroundColor: '#F8FAFC',
-            borderRadius: '14px',
-            padding: '1.15rem 1.35rem 1.3rem',
-            marginBottom: '1.25rem',
+            borderRadius: '12px',
+            padding: '0.75rem 1.1rem',
+            marginBottom: '0.95rem',
             border: '1px solid #CBD5E1',
-            boxShadow: '0 4px 16px rgba(6, 10, 45, 0.05)',
+            boxShadow: '0 6px 20px rgba(6, 10, 45, 0.1)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1.15rem',
+            flexWrap: 'wrap',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.5rem 1rem',
-              marginBottom: '0.9rem',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+          <FeaturedDealCard
+            deal={previewDeal}
+            baseInputs={DEFAULT_UNDERWRITE_INPUTS}
+            previewMode
+          />
+
+          <div style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <span
                 style={{
-                  fontSize: '0.74rem',
+                  fontSize: '0.72rem',
                   fontWeight: 800,
                   color: '#0468E9',
                   textTransform: 'uppercase',
@@ -730,10 +734,10 @@ function CuratedDealsManager() {
               </span>
               <span
                 style={{
-                  fontSize: '0.7rem',
+                  fontSize: '0.68rem',
                   fontWeight: 800,
                   textTransform: 'uppercase',
-                  padding: '0.15rem 0.55rem',
+                  padding: '0.12rem 0.5rem',
                   borderRadius: '999px',
                   backgroundColor: editingForm.status === 'active' ? '#DCFCE7' : '#E2E8F0',
                   color: editingForm.status === 'active' ? '#166534' : '#475569',
@@ -743,7 +747,7 @@ function CuratedDealsManager() {
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '1.1rem', flexWrap: 'wrap', fontSize: '0.8rem', color: '#334155' }}>
+            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.82rem', color: '#1E293B' }}>
               <span>
                 Gross Rent: <strong>{currencyFmt.format(liveMetrics.summary.totalMonthlyRent)}/mo</strong>
               </span>
@@ -757,28 +761,14 @@ function CuratedDealsManager() {
                 DSCR: <strong>{liveMetrics.dscr.toFixed(2)}x</strong>
               </span>
             </div>
-          </div>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1.25rem',
-              flexWrap: 'wrap',
-            }}
-          >
-            <FeaturedDealCard
-              deal={previewDeal}
-              baseInputs={DEFAULT_UNDERWRITE_INPUTS}
-              previewMode
-            />
-            <div style={{ flex: '1 1 220px', fontSize: '0.82rem', color: '#64748B', lineHeight: 1.55 }}>
-              This is the exact card shown in <strong>Featured Investor Picks</strong> on the public Rental Property Analyzer. Any changes you make below update this preview live.
+            <div style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4 }}>
+              Exact card shown in <strong>Featured Investor Picks</strong> — stays pinned here as you edit below.
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           {/* SECTION 1: CURATED FROM */}
           <div style={styles.card}>
             <h2 style={styles.sectionTitle}>1. Curated From (Agent, Property Manager, or Team)</h2>
@@ -1031,40 +1021,59 @@ function CuratedDealsManager() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.75rem' }}>
               {editingForm.inputs.units.map((u, idx) => (
                 <div
                   key={u.id || idx}
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: '2fr 1fr',
-                    gap: '0.75rem',
+                    display: 'flex',
                     alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '0.5rem 0.75rem',
                   }}
                 >
-                  <div>
-                    <label style={styles.label}>Unit {idx + 1} Description</label>
-                    <input
-                      style={styles.input}
-                      value={u.label}
-                      onChange={(e) => handleEditorUnitChange(idx, { label: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label style={styles.label}>Monthly Rent ($)</label>
-                    <input
-                      style={styles.input}
-                      type="number"
-                      min={0}
-                      step={50}
-                      value={u.monthlyRent}
-                      onChange={(e) =>
-                        handleEditorUnitChange(idx, {
-                          monthlyRent: Number(e.target.value) || 0,
-                        })
-                      }
-                    />
-                  </div>
+                  <label
+                    style={{
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      color: '#334155',
+                      minWidth: '48px',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Unit {idx + 1}
+                  </label>
+                  <input
+                    style={{ ...styles.input, flex: '1 1 240px', width: 'auto' }}
+                    aria-label={`Unit ${idx + 1} Description`}
+                    placeholder="e.g., 3br / 2ba"
+                    value={u.label}
+                    onChange={(e) => handleEditorUnitChange(idx, { label: e.target.value })}
+                  />
+                  <label
+                    style={{
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      color: '#334155',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Monthly Rent ($)
+                  </label>
+                  <input
+                    style={{ ...styles.input, width: '96px', textAlign: 'right', flex: '0 0 96px' }}
+                    aria-label={`Unit ${idx + 1} Monthly Rent`}
+                    type="number"
+                    min={0}
+                    max={99999}
+                    step={50}
+                    value={u.monthlyRent}
+                    onChange={(e) =>
+                      handleEditorUnitChange(idx, {
+                        monthlyRent: Number(e.target.value) || 0,
+                      })
+                    }
+                  />
                 </div>
               ))}
             </div>

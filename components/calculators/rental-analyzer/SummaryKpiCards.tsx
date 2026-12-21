@@ -76,12 +76,13 @@ export function CuratedDealBanner({
             {roleBadge}
           </span>
         )}
-        {featuredDeal.agent.brokerage && (
-          <span style={{ color: '#CBD5E1', fontWeight: 500 }}>
-            ({featuredDeal.agent.brokerage})
-          </span>
-        )}
       </div>
+
+      {featuredDeal.agent.brokerage && (
+        <div style={{ fontSize: '0.8rem', color: '#CBD5E1', fontWeight: 500, lineHeight: 1.35 }}>
+          {featuredDeal.agent.brokerage}
+        </div>
+      )}
 
       {featuredDeal.dealHighlight && (
         <div style={{ fontSize: '0.82rem', color: '#E2E8F0', lineHeight: 1.45 }}>

@@ -2,7 +2,11 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { UnderwriteInputs, runUnderwriteModel } from '../../../lib/financial-engine';
-import { FeaturedDeal, getCuratorRoleBadge } from './featuredDeals';
+import {
+  FeaturedDeal,
+  getCuratorRoleBadge,
+  resolveShortBrokerage,
+} from './featuredDeals';
 import { extractStreetAddress } from './stateDetector';
 
 interface FeaturedInvestorPicksProps {
@@ -123,45 +127,148 @@ function renderCuratorAvatar(deal: FeaturedDeal) {
   );
 }
 
+export interface FeaturedDealCardProps {
+  deal: FeaturedDeal;
+  baseInputs: UnderwriteInputs;
+  isActive?: boolean;
+  onSelect?: (deal: FeaturedDeal) => void;
+  previewMode?: boolean;
+}
+
+export function FeaturedDealCard({
+  deal,
+  baseInputs,
+  isActive = false,
+  onSelect,
+  previewMode = false,
+}: FeaturedDealCardProps) {
+  const cardData = useMemo(() => {
+    const merged: UnderwriteInputs = {
+      ...baseInputs,
+      ...deal.inputs,
+      units: deal.inputs.units,
+    };
+    const summary = runUnderwriteModel(merged);
+    const basisValue = merged.purchasePrice + (merged.makeReadyCost || 0);
+    const rentFactor =
+      basisValue > 0 ? (summary.totalMonthlyRent / basisValue) * 100 : 0;
+    const capRate = basisValue > 0 ? (summary.year1Noi / basisValue) * 100 : 0;
+    const curatorBadge = getCuratorRoleBadge(deal.agent);
+    const shortBrokerage = resolveShortBrokerage(deal.agent);
+
+    return {
+      streetTitle:
+        extractStreetAddress(deal.inputs.propertyAddress) || 'Untitled Property',
+      areaSubtitle: getAreaSubtitle(deal),
+      unitBadge: getUnitTypeBadge(deal.inputs.unitCount),
+      purchasePrice: merged.purchasePrice,
+      rentFactor,
+      capRate,
+      curatorBadge,
+      shortBrokerage,
+    };
+  }, [deal, baseInputs]);
+
+  const innerContent = (
+    <>
+      {/* Top Row: Property Street / Area + Price + Unit / Loaded Pill */}
+      <div className="ra-featured-card-top">
+        <div style={{ minWidth: 0 }}>
+          <div className="ra-featured-card-title">{cardData.streetTitle}</div>
+          <div className="ra-featured-card-area">
+            {cardData.areaSubtitle
+              ? `${cardData.areaSubtitle} · ${currencyFmt.format(cardData.purchasePrice)}`
+              : currencyFmt.format(cardData.purchasePrice)}
+          </div>
+        </div>
+        <div className="ra-featured-card-badges">
+          <span className="ra-featured-unit-pill">{cardData.unitBadge}</span>
+          {isActive && (
+            <span className="ra-featured-active-pill">✓ Loaded</span>
+          )}
+        </div>
+      </div>
+
+      {/* Middle Row: Open Rent Factor & Cap Rate + Analyze cue */}
+      <div className="ra-featured-metrics-row">
+        <div className="ra-featured-metrics">
+          <div className="ra-featured-metric">
+            <span className="ra-featured-metric-value">
+              {cardData.rentFactor.toFixed(2)}%
+            </span>
+            <span className="ra-featured-metric-label">Rent Factor</span>
+          </div>
+          <div className="ra-featured-metric">
+            <span className="ra-featured-metric-value">
+              {cardData.capRate.toFixed(2)}%
+            </span>
+            <span className="ra-featured-metric-label">Cap Rate</span>
+          </div>
+        </div>
+        <span className="ra-featured-load-cue">
+          {isActive ? 'View Results ↓' : 'Analyze →'}
+        </span>
+      </div>
+
+      {/* Bottom Row: Dedicated Full-Width Curator & Brokerage Attribution */}
+      <div className="ra-featured-curator-row">
+        <div className="ra-featured-curator-left">
+          {renderCuratorAvatar(deal)}
+          <div className="ra-featured-curator-text">
+            <div className="ra-featured-curator-kicker">
+              <span>Curated by</span>
+              {cardData.curatorBadge && (
+                <span className="ra-partner-tag">{cardData.curatorBadge}</span>
+              )}
+            </div>
+            <div className="ra-featured-curator-name">
+              {deal.agent.name || '(Enter curator name)'}
+              {cardData.shortBrokerage && (
+                <span className="ra-featured-curator-brokerage">
+                  {' '}· {cardData.shortBrokerage}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+
+  if (previewMode) {
+    return (
+      <div
+        className="ra-featured-card"
+        style={{
+          flex: '0 0 auto',
+          width: '286px',
+          maxWidth: '100%',
+          cursor: 'default',
+        }}
+      >
+        {innerContent}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect?.(deal)}
+      aria-pressed={isActive}
+      className={`ra-featured-card${isActive ? ' is-active' : ''}`}
+    >
+      {innerContent}
+    </button>
+  );
+}
+
 export default function FeaturedInvestorPicks({
   deals,
   baseInputs,
   activePreset,
   onSelectDeal,
 }: FeaturedInvestorPicksProps) {
-  const dealCards = useMemo(() => {
-    return deals.map((deal) => {
-      const merged: UnderwriteInputs = {
-        ...baseInputs,
-        ...deal.inputs,
-        units: deal.inputs.units,
-      };
-      const summary = runUnderwriteModel(merged);
-      const basisValue = merged.purchasePrice + (merged.makeReadyCost || 0);
-      const rentFactor =
-        basisValue > 0 ? (summary.totalMonthlyRent / basisValue) * 100 : 0;
-      const capRate = basisValue > 0 ? (summary.year1Noi / basisValue) * 100 : 0;
-
-      const curatorBadge = getCuratorRoleBadge(deal.agent);
-
-      const shortBrokerage =
-        deal.agent.shortBrokerage ||
-        (deal.agent.brokerage ? deal.agent.brokerage.split('·')[0].trim() : '');
-
-      return {
-        deal,
-        streetTitle: extractStreetAddress(deal.inputs.propertyAddress),
-        areaSubtitle: getAreaSubtitle(deal),
-        unitBadge: getUnitTypeBadge(deal.inputs.unitCount),
-        purchasePrice: merged.purchasePrice,
-        rentFactor,
-        capRate,
-        curatorBadge,
-        shortBrokerage,
-      };
-    });
-  }, [deals, baseInputs]);
-
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -180,7 +287,7 @@ export default function FeaturedInvestorPicks({
     const onResize = () => updateScrollState();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [updateScrollState, dealCards.length]);
+  }, [updateScrollState, deals.length]);
 
   const scrollCarousel = (direction: -1 | 1) => {
     const el = trackRef.current;
@@ -190,7 +297,7 @@ export default function FeaturedInvestorPicks({
     el.scrollBy({ left: direction * step, behavior: 'smooth' });
   };
 
-  if (dealCards.length === 0) return null;
+  if (deals.length === 0) return null;
 
   return (
     <section className="no-print ra-featured-section" aria-label="Featured Investor Picks">
@@ -225,92 +332,15 @@ export default function FeaturedInvestorPicks({
             className="ra-featured-track"
             onScroll={updateScrollState}
           >
-          {dealCards.map(
-            ({
-              deal,
-              streetTitle,
-              areaSubtitle,
-              unitBadge,
-              purchasePrice,
-              rentFactor,
-              capRate,
-              curatorBadge,
-              shortBrokerage,
-            }) => {
-              const isActive = activePreset === deal.id;
-              return (
-                <button
-                  key={deal.id}
-                  type="button"
-                  onClick={() => onSelectDeal(deal)}
-                  aria-pressed={isActive}
-                  className={`ra-featured-card${isActive ? ' is-active' : ''}`}
-                >
-                  {/* Top Row: Property Street / Area + Price + Unit / Loaded Pill */}
-                  <div className="ra-featured-card-top">
-                    <div style={{ minWidth: 0 }}>
-                      <div className="ra-featured-card-title">{streetTitle}</div>
-                      <div className="ra-featured-card-area">
-                        {areaSubtitle
-                          ? `${areaSubtitle} · ${currencyFmt.format(purchasePrice)}`
-                          : currencyFmt.format(purchasePrice)}
-                      </div>
-                    </div>
-                    <div className="ra-featured-card-badges">
-                      <span className="ra-featured-unit-pill">{unitBadge}</span>
-                      {isActive && (
-                        <span className="ra-featured-active-pill">✓ Loaded</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Middle Row: Open Rent Factor & Cap Rate + Analyze cue */}
-                  <div className="ra-featured-metrics-row">
-                    <div className="ra-featured-metrics">
-                      <div className="ra-featured-metric">
-                        <span className="ra-featured-metric-value">
-                          {rentFactor.toFixed(2)}%
-                        </span>
-                        <span className="ra-featured-metric-label">Rent Factor</span>
-                      </div>
-                      <div className="ra-featured-metric">
-                        <span className="ra-featured-metric-value">
-                          {capRate.toFixed(2)}%
-                        </span>
-                        <span className="ra-featured-metric-label">Cap Rate</span>
-                      </div>
-                    </div>
-                    <span className="ra-featured-load-cue">
-                      {isActive ? 'View Results ↓' : 'Analyze →'}
-                    </span>
-                  </div>
-
-                  {/* Bottom Row: Dedicated Full-Width Curator & Brokerage Attribution */}
-                  <div className="ra-featured-curator-row">
-                    <div className="ra-featured-curator-left">
-                      {renderCuratorAvatar(deal)}
-                      <div className="ra-featured-curator-text">
-                        <div className="ra-featured-curator-kicker">
-                          <span>Curated by</span>
-                          {curatorBadge && (
-                            <span className="ra-partner-tag">{curatorBadge}</span>
-                          )}
-                        </div>
-                        <div className="ra-featured-curator-name">
-                          {deal.agent.name}
-                          {shortBrokerage && (
-                            <span className="ra-featured-curator-brokerage">
-                              {' '}· {shortBrokerage}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </button>
-              );
-            }
-          )}
+            {deals.map((deal) => (
+              <FeaturedDealCard
+                key={deal.id}
+                deal={deal}
+                baseInputs={baseInputs}
+                isActive={activePreset === deal.id}
+                onSelect={onSelectDeal}
+              />
+            ))}
           </div>
 
           <button

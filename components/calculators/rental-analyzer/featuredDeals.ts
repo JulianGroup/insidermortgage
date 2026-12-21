@@ -38,7 +38,7 @@ export const CURATOR_PRESETS: Record<string, FeaturedAgent> = {
   'david-and-rakesh': {
     name: 'David & Rakesh',
     brokerage: 'Insider Mortgage · NMLS #254108 / #240594',
-    shortBrokerage: 'Insider Mortgage',
+    shortBrokerage: 'Team Insider',
     curatorRole: 'team',
     phone: '(858) 848-5653',
     email: 'dsrj@insidermtg.com',
@@ -46,7 +46,7 @@ export const CURATOR_PRESETS: Record<string, FeaturedAgent> = {
   david: {
     name: 'David Sider',
     brokerage: 'Insider Mortgage · NMLS #254108',
-    shortBrokerage: 'Insider Mortgage',
+    shortBrokerage: 'Team Insider',
     curatorRole: 'team',
     phone: '(858) 967-5777',
     email: 'dsider@insidermtg.com',
@@ -54,12 +54,30 @@ export const CURATOR_PRESETS: Record<string, FeaturedAgent> = {
   rakesh: {
     name: 'Rakesh Jain',
     brokerage: 'Insider Mortgage · NMLS #240594 / CA DRE #01336748',
-    shortBrokerage: 'Insider Mortgage',
+    shortBrokerage: 'Team Insider',
     curatorRole: 'team',
     phone: '(858) 848-5653',
     email: 'Rjain@insidermtg.com',
   },
 };
+
+export function resolveShortBrokerage(agent: FeaturedAgent): string {
+  const rawShort = agent.shortBrokerage?.trim() || '';
+  const lowerName = (agent.name || '').toLowerCase();
+  const isTeamMember =
+    agent.curatorRole === 'team' ||
+    lowerName.includes('david') ||
+    lowerName.includes('rakesh');
+
+  if (
+    isTeamMember &&
+    (!rawShort || rawShort.toLowerCase() === 'insider mortgage')
+  ) {
+    return 'Team Insider';
+  }
+  if (rawShort) return rawShort;
+  return agent.brokerage ? agent.brokerage.split('·')[0].trim() : '';
+}
 
 const DAVID_AND_RAKESH_AGENT: FeaturedAgent = CURATOR_PRESETS['david-and-rakesh'];
 

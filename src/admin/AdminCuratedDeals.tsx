@@ -16,7 +16,10 @@ import {
   FeaturedAgent,
   FeaturedDeal,
   getCuratorRoleBadge,
+  resolveShortBrokerage,
 } from '../../components/calculators/rental-analyzer/featuredDeals';
+import { FeaturedDealCard } from '../../components/calculators/rental-analyzer/FeaturedInvestorPicks';
+import '../../components/calculators/rental-analyzer/rental-analyzer.css';
 import {
   DEFAULT_UNDERWRITE_INPUTS,
   ImportedScenarioCandidate,
@@ -46,7 +49,7 @@ const currencyFmt = new Intl.NumberFormat('en-US', {
 const ROLE_OPTIONS: { value: CuratorRole; label: string; hint: string }[] = [
   { value: 'partner-agent', label: 'Real Estate Agent', hint: 'Partner agent / brokerage' },
   { value: 'property-manager', label: 'Property Manager', hint: 'PM company / leasing partner' },
-  { value: 'team', label: 'Team Insider', hint: 'David & Rakesh / Insider Mortgage' },
+  { value: 'team', label: 'Team Insider', hint: 'David & Rakesh / Team Insider' },
   { value: 'other', label: 'Other Partner', hint: 'Custom role label' },
 ];
 
@@ -113,7 +116,7 @@ function dealToForm(deal: FeaturedDeal): DealFormState {
     agent: {
       name: deal.agent.name || '',
       brokerage: deal.agent.brokerage || '',
-      shortBrokerage: deal.agent.shortBrokerage || '',
+      shortBrokerage: resolveShortBrokerage(deal.agent),
       curatorRole: deal.agent.curatorRole || 'partner-agent',
       curatorRoleLabel: deal.agent.curatorRoleLabel || '',
       photoUrl: deal.agent.photoUrl || '',
@@ -599,12 +602,16 @@ function CuratedDealsManager() {
   // ---------------------------------------------------------------------------
   if (editingForm) {
     const liveMetrics = computeCardMetrics(editingForm.inputs);
-    const roleBadge = getCuratorRoleBadge(editingForm.agent);
-    const shortBrokeragePreview =
-      editingForm.agent.shortBrokerage?.trim() ||
-      (editingForm.agent.brokerage
-        ? editingForm.agent.brokerage.split('·')[0].trim()
-        : '');
+    const previewDeal: FeaturedDeal = {
+      id: editingForm.id || 'preview',
+      buttonLabel: `${extractStreetAddress(editingForm.inputs.propertyAddress) || 'Untitled Property'} · ${editingForm.agent.name || 'Curator'}`,
+      areaLabel: editingForm.areaLabel.trim() || undefined,
+      dealHighlight: editingForm.dealHighlight.trim() || undefined,
+      listingUrl: editingForm.listingUrl.trim() || undefined,
+      status: editingForm.status,
+      agent: editingForm.agent,
+      inputs: editingForm.inputs,
+    };
 
     return (
       <div style={styles.page}>
@@ -688,64 +695,85 @@ function CuratedDealsManager() {
           </div>
         )}
 
-        {/* Live Card Preview */}
+        {/* Live Public Card Preview */}
         <div
           style={{
-            background: 'linear-gradient(135deg, #060A2D 0%, #0C1764 100%)',
-            color: '#FFFFFF',
+            backgroundColor: '#F8FAFC',
             borderRadius: '14px',
-            padding: '1.15rem 1.4rem',
+            padding: '1.15rem 1.35rem 1.3rem',
             marginBottom: '1.25rem',
-            border: '2px solid #EFB51E',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
+            border: '1px solid #CBD5E1',
+            boxShadow: '0 4px 16px rgba(6, 10, 45, 0.05)',
           }}
         >
-          <div style={{ minWidth: '240px', flex: '1 1 320px' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#EFB51E', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Live Analyzer Card Preview · {editingForm.status === 'active' ? 'Will Show Publicly' : 'Archived (Hidden)'}
-            </div>
-            <div style={{ fontSize: '1.18rem', fontWeight: 800, marginTop: '0.2rem' }}>
-              {extractStreetAddress(editingForm.inputs.propertyAddress) || 'Untitled Property'}{' '}
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '999px', background: 'rgba(255,255,255,0.16)', marginLeft: '0.35rem' }}>
-                {getUnitBadge(editingForm.inputs.unitCount)}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.5rem 1rem',
+              marginBottom: '0.9rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 800,
+                  color: '#0468E9',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                Live Analyzer Card Preview
+              </span>
+              <span
+                style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  padding: '0.15rem 0.55rem',
+                  borderRadius: '999px',
+                  backgroundColor: editingForm.status === 'active' ? '#DCFCE7' : '#E2E8F0',
+                  color: editingForm.status === 'active' ? '#166534' : '#475569',
+                }}
+              >
+                {editingForm.status === 'active' ? 'Will Show Publicly' : 'Archived (Hidden)'}
               </span>
             </div>
-            <div style={{ fontSize: '0.84rem', color: '#CBD5E1', marginTop: '0.15rem' }}>
-              {editingForm.areaLabel || 'Area auto-derived from address'} · {currencyFmt.format(editingForm.inputs.purchasePrice || 0)}
-            </div>
-            <div style={{ fontSize: '0.82rem', color: '#FDE68A', marginTop: '0.45rem', fontWeight: 700 }}>
-              Curated by {editingForm.agent.name || '(Enter curator name below)'}
-              {roleBadge ? ` · ${roleBadge}` : ''}
-              {shortBrokeragePreview ? ` · ${shortBrokeragePreview}` : ''}
+
+            <div style={{ display: 'flex', gap: '1.1rem', flexWrap: 'wrap', fontSize: '0.8rem', color: '#334155' }}>
+              <span>
+                Gross Rent: <strong>{currencyFmt.format(liveMetrics.summary.totalMonthlyRent)}/mo</strong>
+              </span>
+              <span>
+                Yr 1 Cash Flow:{' '}
+                <strong style={{ color: liveMetrics.summary.year1CashFlow >= 0 ? '#15803D' : '#B91C1C' }}>
+                  {currencyFmt.format(liveMetrics.summary.year1CashFlow / 12)}/mo
+                </strong>
+              </span>
+              <span>
+                DSCR: <strong>{liveMetrics.dscr.toFixed(2)}x</strong>
+              </span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '1.15rem', flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontSize: '0.7rem', color: '#94A3B8', textTransform: 'uppercase' }}>Gross Rent</div>
-              <div style={{ fontSize: '1.08rem', fontWeight: 800 }}>{currencyFmt.format(liveMetrics.summary.totalMonthlyRent)}/mo</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.7rem', color: '#94A3B8', textTransform: 'uppercase' }}>Rent Factor</div>
-              <div style={{ fontSize: '1.08rem', fontWeight: 800, color: '#EFB51E' }}>{liveMetrics.rentFactor.toFixed(2)}%</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.7rem', color: '#94A3B8', textTransform: 'uppercase' }}>Cap Rate</div>
-              <div style={{ fontSize: '1.08rem', fontWeight: 800 }}>{liveMetrics.capRate.toFixed(2)}%</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.7rem', color: '#94A3B8', textTransform: 'uppercase' }}>Yr 1 Cash Flow</div>
-              <div style={{ fontSize: '1.08rem', fontWeight: 800, color: liveMetrics.summary.year1CashFlow >= 0 ? '#4ADE80' : '#FCA5A5' }}>
-                {currencyFmt.format(liveMetrics.summary.year1CashFlow / 12)}/mo
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.7rem', color: '#94A3B8', textTransform: 'uppercase' }}>DSCR</div>
-              <div style={{ fontSize: '1.08rem', fontWeight: 800 }}>{liveMetrics.dscr.toFixed(2)}x</div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '1.25rem',
+              flexWrap: 'wrap',
+            }}
+          >
+            <FeaturedDealCard
+              deal={previewDeal}
+              baseInputs={DEFAULT_UNDERWRITE_INPUTS}
+              previewMode
+            />
+            <div style={{ flex: '1 1 220px', fontSize: '0.82rem', color: '#64748B', lineHeight: 1.55 }}>
+              This is the exact card shown in <strong>Featured Investor Picks</strong> on the public Rental Property Analyzer. Any changes you make below update this preview live.
             </div>
           </div>
         </div>

@@ -17,6 +17,7 @@ import {
   FEATURED_DEALS,
   FeaturedAgent,
   FeaturedDeal,
+  resolveShortBrokerage,
 } from './featuredDeals';
 import { extractStreetAddress } from './stateDetector';
 import { normalizeListingUrl } from './listingUrl';
@@ -357,12 +358,18 @@ export function normalizeDealFromFirestore(
 
   const brokerage =
     typeof rawAgent.brokerage === 'string' ? rawAgent.brokerage.trim() : '';
-  const shortBrokerage =
-    typeof rawAgent.shortBrokerage === 'string' && rawAgent.shortBrokerage.trim()
-      ? rawAgent.shortBrokerage.trim()
-      : brokerage
-      ? brokerage.split('·')[0].trim()
-      : '';
+  const curatorRole = normalizeCuratorRole(rawAgent.curatorRole);
+  const shortBrokerage = resolveShortBrokerage({
+    name: agentName,
+    brokerage: brokerage || undefined,
+    shortBrokerage:
+      typeof rawAgent.shortBrokerage === 'string'
+        ? rawAgent.shortBrokerage.trim()
+        : undefined,
+    curatorRole,
+    phone: '',
+    email: '',
+  });
 
   const rawInputs = (raw.inputs || {}) as Partial<UnderwriteInputs>;
   const { unitCount, units } = normalizeUnits(rawInputs.unitCount, rawInputs.units);
@@ -407,7 +414,7 @@ export function normalizeDealFromFirestore(
       name: agentName,
       brokerage: brokerage || undefined,
       shortBrokerage: shortBrokerage || undefined,
-      curatorRole: normalizeCuratorRole(rawAgent.curatorRole),
+      curatorRole,
       curatorRoleLabel:
         typeof rawAgent.curatorRoleLabel === 'string' &&
         rawAgent.curatorRoleLabel.trim()
@@ -505,11 +512,7 @@ export async function saveCuratedDeal(
     updatedBy,
     agent: {
       ...deal.agent,
-      shortBrokerage:
-        deal.agent.shortBrokerage?.trim() ||
-        (deal.agent.brokerage
-          ? deal.agent.brokerage.split('·')[0].trim()
-          : undefined),
+      shortBrokerage: resolveShortBrokerage(deal.agent) || undefined,
     },
     inputs: {
       ...deal.inputs,

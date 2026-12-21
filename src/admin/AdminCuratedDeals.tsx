@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { NumericFormat } from 'react-number-format';
 import AdminGuard from './AdminGuard';
 import { useAdminAuth } from './AuthContext';
 import {
@@ -45,6 +46,43 @@ const currencyFmt = new Intl.NumberFormat('en-US', {
   currency: 'USD',
   maximumFractionDigits: 0,
 });
+
+interface CommaNumberInputProps {
+  value: number;
+  onChangeValue: (val: number) => void;
+  decimalScale?: number;
+  allowNegative?: boolean;
+  max?: number;
+  style?: React.CSSProperties;
+  ariaLabel?: string;
+}
+
+function CommaNumberInput({
+  value,
+  onChangeValue,
+  decimalScale = 0,
+  allowNegative = false,
+  max,
+  style,
+  ariaLabel,
+}: CommaNumberInputProps) {
+  return (
+    <NumericFormat
+      thousandSeparator=","
+      decimalScale={decimalScale}
+      allowNegative={allowNegative}
+      value={value}
+      aria-label={ariaLabel}
+      style={{ ...styles.input, ...style }}
+      onValueChange={(values, sourceInfo) => {
+        if (sourceInfo.source !== 'event') return;
+        let next = values.floatValue ?? 0;
+        if (typeof max === 'number' && next > max) next = max;
+        onChangeValue(next);
+      }}
+    />
+  );
+}
 
 const ROLE_OPTIONS: { value: CuratorRole; label: string; hint: string }[] = [
   { value: 'partner-agent', label: 'Real Estate Agent', hint: 'Partner agent / brokerage' },
@@ -930,25 +968,30 @@ function CuratedDealsManager() {
             </div>
           </div>
 
-          {/* SECTION 2: DEAL PRESENTATION */}
+          {/* SECTION 2: COMBINED PROPERTY DETAILS, PRESENTATION & UNIT RENTS */}
           <div style={styles.card}>
-            <h2 style={styles.sectionTitle}>2. Deal Presentation &amp; Visibility</h2>
+            <h2 style={styles.sectionTitle}>2. Property Details, Presentation &amp; Unit Rents</h2>
             <p style={styles.sectionSub}>
-              Control how the deal card appears on the Rental Analyzer and whether it is Active or Archived.
+              Enter the property address, unit rents, visibility, and investor notes.
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.9rem' }}>
-              <div>
-                <label style={styles.label}>Visibility Status</label>
-                <select
+
+            {/* Row 1: Property Address (top), Area Subtitle, Number of Units */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                gap: '0.75rem',
+                marginBottom: '0.75rem',
+              }}
+            >
+              <div style={{ gridColumn: 'span 2' }}>
+                <label style={styles.label}>Property Address / Title *</label>
+                <input
                   style={styles.input}
-                  value={editingForm.status}
-                  onChange={(e) =>
-                    patchForm({ status: e.target.value as CuratedDealStatus })
-                  }
-                >
-                  <option value="active">Active — Show on Rental Analyzer</option>
-                  <option value="archived">Archived — Save in Portal, Don&apos;t Show</option>
-                </select>
+                  placeholder="e.g., 4911 Campanile Dr, San Diego, CA 92115"
+                  value={editingForm.inputs.propertyAddress}
+                  onChange={(e) => patchInputs({ propertyAddress: e.target.value })}
+                />
               </div>
               <div>
                 <label style={styles.label}>Area / Market Subtitle</label>
@@ -957,51 +1000,6 @@ function CuratedDealsManager() {
                   placeholder="e.g., San Diego, CA 92115 (SDSU)"
                   value={editingForm.areaLabel}
                   onChange={(e) => patchForm({ areaLabel: e.target.value })}
-                />
-              </div>
-              <div>
-                <label style={styles.label}>Listing URL (Zillow / Redfin / MLS)</label>
-                <input
-                  style={styles.input}
-                  placeholder="https://www.zillow.com/..."
-                  value={editingForm.listingUrl}
-                  onChange={(e) => patchForm({ listingUrl: e.target.value })}
-                />
-              </div>
-              <div>
-                <label style={styles.label}>Display Order (Lower shows first)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  value={editingForm.sortOrder}
-                  onChange={(e) =>
-                    patchForm({ sortOrder: Number(e.target.value) || 0 })
-                  }
-                />
-              </div>
-            </div>
-            <div style={{ marginTop: '0.9rem' }}>
-              <label style={styles.label}>Deal Highlight / Investor Pitch (Shown in Banner)</label>
-              <textarea
-                style={{ ...styles.input, minHeight: '72px', resize: 'vertical' }}
-                placeholder="e.g., Turnkey SDSU student rental duplex generating $6,250/mo gross rent with strong college-area tenant demand."
-                value={editingForm.dealHighlight}
-                onChange={(e) => patchForm({ dealHighlight: e.target.value })}
-              />
-            </div>
-          </div>
-
-          {/* SECTION 3: PROPERTY & UNIT SCHEDULE */}
-          <div style={styles.card}>
-            <h2 style={styles.sectionTitle}>3. Property &amp; Unit Rent Schedule</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.9rem', marginBottom: '1rem' }}>
-              <div>
-                <label style={styles.label}>Property Address / Title *</label>
-                <input
-                  style={styles.input}
-                  placeholder="e.g., 4911 Campanile Dr, San Diego, CA 92115"
-                  value={editingForm.inputs.propertyAddress}
-                  onChange={(e) => patchInputs({ propertyAddress: e.target.value })}
                 />
               </div>
               <div>
@@ -1021,38 +1019,91 @@ function CuratedDealsManager() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.75rem' }}>
+            {/* Row 2: Visibility Status, Listing URL, Display Order */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                gap: '0.75rem',
+                marginBottom: '0.85rem',
+              }}
+            >
+              <div>
+                <label style={styles.label}>Visibility Status</label>
+                <select
+                  style={styles.input}
+                  value={editingForm.status}
+                  onChange={(e) =>
+                    patchForm({ status: e.target.value as CuratedDealStatus })
+                  }
+                >
+                  <option value="active">Active — Show on Rental Analyzer</option>
+                  <option value="archived">Archived — Save in Portal, Don&apos;t Show</option>
+                </select>
+              </div>
+              <div style={{ gridColumn: 'span 2' }}>
+                <label style={styles.label}>Listing URL (Zillow / Redfin / MLS)</label>
+                <input
+                  style={styles.input}
+                  placeholder="https://www.zillow.com/..."
+                  value={editingForm.listingUrl}
+                  onChange={(e) => patchForm({ listingUrl: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={styles.label}>Display Order (Lower first)</label>
+                <CommaNumberInput
+                  value={editingForm.sortOrder}
+                  onChangeValue={(v) => patchForm({ sortOrder: Math.round(v) })}
+                  ariaLabel="Display Order"
+                />
+              </div>
+            </div>
+
+            {/* Row 3: Compact Unit Rent Schedule (40-char max description, 2 units/row on desktop) */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
+                gap: '0.5rem 1rem',
+                marginBottom: '0.85rem',
+                padding: '0.65rem 0.75rem',
+                borderRadius: '10px',
+                backgroundColor: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+              }}
+            >
               {editingForm.inputs.units.map((u, idx) => (
                 <div
                   key={u.id || idx}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '0.5rem 0.75rem',
+                    gap: '0.5rem',
                   }}
                 >
                   <label
                     style={{
-                      fontSize: '0.8rem',
+                      fontSize: '0.78rem',
                       fontWeight: 700,
                       color: '#334155',
-                      minWidth: '48px',
+                      minWidth: '42px',
                       whiteSpace: 'nowrap',
                     }}
                   >
                     Unit {idx + 1}
                   </label>
                   <input
-                    style={{ ...styles.input, flex: '1 1 240px', width: 'auto' }}
+                    style={{ ...styles.input, flex: '1 1 180px', maxWidth: '300px', width: 'auto' }}
                     aria-label={`Unit ${idx + 1} Description`}
-                    placeholder="e.g., 3br / 2ba"
+                    placeholder="e.g., 3br / 2ba (max 40 chars)"
+                    maxLength={40}
                     value={u.label}
                     onChange={(e) => handleEditorUnitChange(idx, { label: e.target.value })}
                   />
                   <label
                     style={{
-                      fontSize: '0.78rem',
+                      fontSize: '0.76rem',
                       fontWeight: 700,
                       color: '#334155',
                       whiteSpace: 'nowrap',
@@ -1060,237 +1111,220 @@ function CuratedDealsManager() {
                   >
                     Monthly Rent ($)
                   </label>
-                  <input
-                    style={{ ...styles.input, width: '96px', textAlign: 'right', flex: '0 0 96px' }}
-                    aria-label={`Unit ${idx + 1} Monthly Rent`}
-                    type="number"
-                    min={0}
-                    max={99999}
-                    step={50}
+                  <CommaNumberInput
                     value={u.monthlyRent}
-                    onChange={(e) =>
-                      handleEditorUnitChange(idx, {
-                        monthlyRent: Number(e.target.value) || 0,
-                      })
+                    max={99999}
+                    ariaLabel={`Unit ${idx + 1} Monthly Rent`}
+                    style={{ width: '92px', textAlign: 'right', flex: '0 0 92px' }}
+                    onChangeValue={(v) =>
+                      handleEditorUnitChange(idx, { monthlyRent: Math.round(v) })
                     }
                   />
                 </div>
               ))}
             </div>
 
-            <div>
-              <label style={styles.label}>Property Notes (Optional)</label>
-              <textarea
-                style={{ ...styles.input, minHeight: '60px', resize: 'vertical' }}
-                placeholder="Any notes from the scenario..."
-                value={editingForm.inputs.propertyNotes || ''}
-                onChange={(e) => patchInputs({ propertyNotes: e.target.value })}
-              />
+            {/* Row 4: Deal Highlight & Property Notes side-by-side */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                gap: '0.85rem',
+              }}
+            >
+              <div>
+                <label style={styles.label}>Deal Highlight / Investor Pitch (Shown in Banner)</label>
+                <textarea
+                  style={{ ...styles.input, minHeight: '64px', resize: 'vertical' }}
+                  placeholder="e.g., Turnkey SDSU student rental generating $6,250/mo gross rent with strong tenant demand."
+                  value={editingForm.dealHighlight}
+                  onChange={(e) => patchForm({ dealHighlight: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={styles.label}>Property Notes (Optional)</label>
+                <textarea
+                  style={{ ...styles.input, minHeight: '64px', resize: 'vertical' }}
+                  placeholder="Any notes from the scenario..."
+                  value={editingForm.inputs.propertyNotes || ''}
+                  onChange={(e) => patchInputs({ propertyNotes: e.target.value })}
+                />
+              </div>
             </div>
           </div>
 
-          {/* SECTION 4: FINANCING & OPERATING ASSUMPTIONS */}
+          {/* SECTION 3: FINANCING & OPERATING ASSUMPTIONS */}
           <div style={styles.card}>
-            <h2 style={styles.sectionTitle}>4. Financing &amp; Operating Assumptions</h2>
+            <h2 style={styles.sectionTitle}>3. Financing &amp; Operating Assumptions</h2>
             <p style={styles.sectionSub}>
               Percentages below are entered as standard percentages (e.g. 25 for 25%, 7.5 for 7.5%).
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.85rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem' }}>
               <div>
                 <label style={styles.label}>Purchase Price ($)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  min={0}
-                  step={5000}
+                <CommaNumberInput
                   value={editingForm.inputs.purchasePrice}
-                  onChange={(e) => patchInputs({ purchasePrice: Number(e.target.value) || 0 })}
+                  onChangeValue={(v) => patchInputs({ purchasePrice: Math.round(v) })}
+                  ariaLabel="Purchase Price"
                 />
               </div>
               <div>
                 <label style={styles.label}>Down Payment (%)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={1}
+                <CommaNumberInput
                   value={Number((editingForm.inputs.downPaymentPct * 100).toFixed(2))}
-                  onChange={(e) => patchInputs({ downPaymentPct: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={2}
+                  onChangeValue={(v) => patchInputs({ downPaymentPct: v / 100 })}
+                  ariaLabel="Down Payment Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Interest Rate (%)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.125}
+                <CommaNumberInput
                   value={Number((editingForm.inputs.interestRate * 100).toFixed(3))}
-                  onChange={(e) => patchInputs({ interestRate: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={3}
+                  onChangeValue={(v) => patchInputs({ interestRate: v / 100 })}
+                  ariaLabel="Interest Rate Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Loan Term (Years)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  min={5}
-                  max={40}
+                <CommaNumberInput
                   value={editingForm.inputs.loanTermYears}
-                  onChange={(e) => patchInputs({ loanTermYears: Number(e.target.value) || 30 })}
+                  max={40}
+                  onChangeValue={(v) => patchInputs({ loanTermYears: Math.round(v) || 30 })}
+                  ariaLabel="Loan Term Years"
                 />
               </div>
               <div>
                 <label style={styles.label}>Closing Costs ($)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  min={0}
-                  step={500}
+                <CommaNumberInput
                   value={editingForm.inputs.closingCosts ?? 0}
-                  onChange={(e) => patchInputs({ closingCosts: Number(e.target.value) || 0 })}
+                  onChangeValue={(v) => patchInputs({ closingCosts: Math.round(v) })}
+                  ariaLabel="Closing Costs"
                 />
               </div>
               <div>
                 <label style={styles.label}>Make-Ready / Rehab ($)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  min={0}
-                  step={1000}
+                <CommaNumberInput
                   value={editingForm.inputs.makeReadyCost}
-                  onChange={(e) => patchInputs({ makeReadyCost: Number(e.target.value) || 0 })}
+                  onChangeValue={(v) => patchInputs({ makeReadyCost: Math.round(v) })}
+                  ariaLabel="Make-Ready Cost"
                 />
               </div>
               <div>
                 <label style={styles.label}>Make-Ready Months</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  min={0}
-                  max={24}
+                <CommaNumberInput
                   value={editingForm.inputs.makeReadyMonths ?? 0}
-                  onChange={(e) => patchInputs({ makeReadyMonths: Number(e.target.value) || 0 })}
+                  max={24}
+                  onChangeValue={(v) => patchInputs({ makeReadyMonths: Math.round(v) })}
+                  ariaLabel="Make-Ready Months"
                 />
               </div>
               <div>
                 <label style={styles.label}>Vacancy Rate (%)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.5}
+                <CommaNumberInput
                   value={Number((editingForm.inputs.vacancyRate * 100).toFixed(2))}
-                  onChange={(e) => patchInputs({ vacancyRate: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={2}
+                  onChangeValue={(v) => patchInputs({ vacancyRate: v / 100 })}
+                  ariaLabel="Vacancy Rate Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Prop. Management (%)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.5}
+                <CommaNumberInput
                   value={Number((editingForm.inputs.propMgmtRate * 100).toFixed(2))}
-                  onChange={(e) => patchInputs({ propMgmtRate: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={2}
+                  onChangeValue={(v) => patchInputs({ propMgmtRate: v / 100 })}
+                  ariaLabel="Property Management Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Property Tax Rate (%)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.05}
+                <CommaNumberInput
                   value={Number((editingForm.inputs.propertyTaxRate * 100).toFixed(3))}
-                  onChange={(e) => patchInputs({ propertyTaxRate: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={3}
+                  onChangeValue={(v) => patchInputs({ propertyTaxRate: v / 100 })}
+                  ariaLabel="Property Tax Rate Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Insurance Rate (%)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.05}
+                <CommaNumberInput
                   value={Number((editingForm.inputs.insuranceRate * 100).toFixed(3))}
-                  onChange={(e) => patchInputs({ insuranceRate: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={3}
+                  onChangeValue={(v) => patchInputs({ insuranceRate: v / 100 })}
+                  ariaLabel="Insurance Rate Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Monthly HOA ($)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  min={0}
-                  step={25}
+                <CommaNumberInput
                   value={editingForm.inputs.monthlyHoa}
-                  onChange={(e) => patchInputs({ monthlyHoa: Number(e.target.value) || 0 })}
+                  onChangeValue={(v) => patchInputs({ monthlyHoa: Math.round(v) })}
+                  ariaLabel="Monthly HOA"
                 />
               </div>
               <div>
                 <label style={styles.label}>Monthly Maintenance ($)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  min={0}
-                  step={25}
+                <CommaNumberInput
                   value={editingForm.inputs.monthlyMaintenance ?? 0}
-                  onChange={(e) => patchInputs({ monthlyMaintenance: Number(e.target.value) || 0 })}
+                  onChangeValue={(v) => patchInputs({ monthlyMaintenance: Math.round(v) })}
+                  ariaLabel="Monthly Maintenance"
                 />
               </div>
               <div>
                 <label style={styles.label}>Annual Rent Growth (%)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.25}
+                <CommaNumberInput
                   value={Number((editingForm.inputs.annualRentGrowth * 100).toFixed(2))}
-                  onChange={(e) => patchInputs({ annualRentGrowth: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={2}
+                  onChangeValue={(v) => patchInputs({ annualRentGrowth: v / 100 })}
+                  ariaLabel="Annual Rent Growth Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Annual Appreciation (%)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.25}
+                <CommaNumberInput
                   value={Number((editingForm.inputs.annualAppreciation * 100).toFixed(2))}
-                  onChange={(e) => patchInputs({ annualAppreciation: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={2}
+                  onChangeValue={(v) => patchInputs({ annualAppreciation: v / 100 })}
+                  ariaLabel="Annual Appreciation Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Tax Growth (% / yr)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.25}
+                <CommaNumberInput
                   value={Number(((editingForm.inputs.propertyTaxGrowthRate ?? 0.02) * 100).toFixed(2))}
-                  onChange={(e) => patchInputs({ propertyTaxGrowthRate: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={2}
+                  onChangeValue={(v) => patchInputs({ propertyTaxGrowthRate: v / 100 })}
+                  ariaLabel="Tax Growth Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Ins. Growth (% / yr)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.25}
+                <CommaNumberInput
                   value={Number(((editingForm.inputs.insuranceGrowthRate ?? 0.05) * 100).toFixed(2))}
-                  onChange={(e) => patchInputs({ insuranceGrowthRate: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={2}
+                  onChangeValue={(v) => patchInputs({ insuranceGrowthRate: v / 100 })}
+                  ariaLabel="Insurance Growth Percent"
                 />
               </div>
               <div>
                 <label style={styles.label}>Selling Costs (%)</label>
-                <input
-                  style={styles.input}
-                  type="number"
-                  step={0.5}
+                <CommaNumberInput
                   value={Number((editingForm.inputs.sellingCostPct * 100).toFixed(2))}
-                  onChange={(e) => patchInputs({ sellingCostPct: (Number(e.target.value) || 0) / 100 })}
+                  decimalScale={2}
+                  onChangeValue={(v) => patchInputs({ sellingCostPct: v / 100 })}
+                  ariaLabel="Selling Costs Percent"
                 />
               </div>
             </div>
           </div>
 
-          {/* SECTION 5: OPTIONAL WHAT-IF MODULES */}
+          {/* SECTION 4: OPTIONAL WHAT-IF MODULES */}
           <div style={styles.card}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <h2 style={styles.sectionTitle}>5. What-If Modules (Refinance &amp; ADU)</h2>
+                <h2 style={styles.sectionTitle}>4. What-If Modules (Refinance &amp; ADU)</h2>
                 <p style={{ ...styles.sectionSub, marginBottom: 0 }}>
                   {editingForm.inputs.refiEnabled ? 'Refi Enabled' : 'Refi Off'} ·{' '}
                   {editingForm.inputs.aduEnabled ? 'ADU Enabled' : 'ADU Off'}
@@ -1306,7 +1340,7 @@ function CuratedDealsManager() {
             </div>
 
             {showWhatIf && (
-              <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ marginTop: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div style={{ padding: '0.85rem', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, color: '#060A2D', marginBottom: '0.75rem' }}>
                     <input
@@ -1320,43 +1354,36 @@ function CuratedDealsManager() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem' }}>
                       <div>
                         <label style={styles.label}>Refi Year</label>
-                        <input
-                          style={styles.input}
-                          type="number"
-                          min={1}
-                          max={9}
+                        <CommaNumberInput
                           value={editingForm.inputs.refiYear ?? 3}
-                          onChange={(e) => patchInputs({ refiYear: Number(e.target.value) || 3 })}
+                          max={9}
+                          onChangeValue={(v) => patchInputs({ refiYear: Math.round(v) || 3 })}
+                          ariaLabel="Refi Year"
                         />
                       </div>
                       <div>
                         <label style={styles.label}>New Rate (%)</label>
-                        <input
-                          style={styles.input}
-                          type="number"
-                          step={0.125}
+                        <CommaNumberInput
                           value={Number(((editingForm.inputs.refiNewRate ?? 0.0625) * 100).toFixed(3))}
-                          onChange={(e) => patchInputs({ refiNewRate: (Number(e.target.value) || 0) / 100 })}
+                          decimalScale={3}
+                          onChangeValue={(v) => patchInputs({ refiNewRate: v / 100 })}
+                          ariaLabel="Refi New Rate Percent"
                         />
                       </div>
                       <div>
                         <label style={styles.label}>Refi Closing Costs ($)</label>
-                        <input
-                          style={styles.input}
-                          type="number"
-                          min={0}
+                        <CommaNumberInput
                           value={editingForm.inputs.refiClosingCost ?? 4000}
-                          onChange={(e) => patchInputs({ refiClosingCost: Number(e.target.value) || 0 })}
+                          onChangeValue={(v) => patchInputs({ refiClosingCost: Math.round(v) })}
+                          ariaLabel="Refi Closing Costs"
                         />
                       </div>
                       <div>
                         <label style={styles.label}>Cash-Out ($)</label>
-                        <input
-                          style={styles.input}
-                          type="number"
-                          min={0}
+                        <CommaNumberInput
                           value={editingForm.inputs.refiCashOut ?? 0}
-                          onChange={(e) => patchInputs({ refiCashOut: Number(e.target.value) || 0 })}
+                          onChangeValue={(v) => patchInputs({ refiCashOut: Math.round(v) })}
+                          ariaLabel="Refi Cash-Out"
                         />
                       </div>
                     </div>
@@ -1389,48 +1416,38 @@ function CuratedDealsManager() {
                       </div>
                       <div>
                         <label style={styles.label}>ADU Build Cost ($)</label>
-                        <input
-                          style={styles.input}
-                          type="number"
-                          min={0}
-                          step={5000}
+                        <CommaNumberInput
                           value={editingForm.inputs.aduCost ?? 200000}
-                          onChange={(e) => patchInputs({ aduCost: Number(e.target.value) || 0 })}
+                          onChangeValue={(v) => patchInputs({ aduCost: Math.round(v) })}
+                          ariaLabel="ADU Build Cost"
                         />
                       </div>
                       <div>
                         <label style={styles.label}>ADU Monthly Rent ($)</label>
-                        <input
-                          style={styles.input}
-                          type="number"
-                          min={0}
-                          step={100}
+                        <CommaNumberInput
                           value={editingForm.inputs.aduRentMonthly ?? 2200}
-                          onChange={(e) => patchInputs({ aduRentMonthly: Number(e.target.value) || 0 })}
+                          onChangeValue={(v) => patchInputs({ aduRentMonthly: Math.round(v) })}
+                          ariaLabel="ADU Monthly Rent"
                         />
                       </div>
                       <div>
                         <label style={styles.label}>Start Month (0–60)</label>
-                        <input
-                          style={styles.input}
-                          type="number"
-                          min={0}
-                          max={60}
+                        <CommaNumberInput
                           value={editingForm.inputs.aduStartMonth ?? 0}
-                          onChange={(e) => patchInputs({ aduStartMonth: Number(e.target.value) || 0 })}
+                          max={60}
+                          onChangeValue={(v) => patchInputs({ aduStartMonth: Math.round(v) })}
+                          ariaLabel="ADU Start Month"
                         />
                       </div>
                       <div>
                         <label style={styles.label}>Build Months</label>
-                        <input
-                          style={styles.input}
-                          type="number"
-                          min={0}
-                          max={24}
+                        <CommaNumberInput
                           value={editingForm.inputs.aduConstructionMonths ?? 6}
-                          onChange={(e) =>
-                            patchInputs({ aduConstructionMonths: Number(e.target.value) || 0 })
+                          max={24}
+                          onChangeValue={(v) =>
+                            patchInputs({ aduConstructionMonths: Math.round(v) })
                           }
+                          ariaLabel="ADU Build Months"
                         />
                       </div>
                     </div>

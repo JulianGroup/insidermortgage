@@ -815,48 +815,78 @@ function CuratedDealsManager() {
             </p>
 
             {/* Quick-fill presets */}
-            <div style={{ marginBottom: '1rem' }}>
-              <div style={{ ...styles.label, marginBottom: '0.4rem' }}>Quick-Fill Presets</div>
+            <div
+              style={{
+                marginBottom: '0.9rem',
+                padding: '0.65rem 0.85rem',
+                borderRadius: '10px',
+                backgroundColor: '#EFF6FF',
+                border: '1px solid #BFDBFE',
+                borderLeft: '4px solid #0468E9',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 800,
+                  color: '#0468E9',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  marginBottom: '0.45rem',
+                }}
+              >
+                Quick-Fill Presets · Click to Auto-Fill Curator
+              </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                {Object.entries(CURATOR_PRESETS).map(([key, preset]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => patchAgent({ ...preset, curatorRoleLabel: '' })}
-                    style={{
-                      padding: '0.35rem 0.72rem',
-                      borderRadius: '999px',
-                      border: '1px solid #CBD5E1',
-                      backgroundColor: '#F8FAFC',
-                      color: '#0F172A',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {preset.name} (Team)
-                  </button>
-                ))}
-                {savedExternalCurators.map((c, idx) => (
-                  <button
-                    key={`${c.name}-${idx}`}
-                    type="button"
-                    onClick={() => patchAgent({ ...c })}
-                    style={{
-                      padding: '0.35rem 0.72rem',
-                      borderRadius: '999px',
-                      border: '1px solid #BFDBFE',
-                      backgroundColor: '#EFF6FF',
-                      color: '#1E40AF',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {c.name}
-                    {getCuratorRoleBadge(c) ? ` (${getCuratorRoleBadge(c)})` : ''}
-                  </button>
-                ))}
+                {Object.entries(CURATOR_PRESETS).map(([key, preset]) => {
+                  const isSelected =
+                    editingForm.agent.name.trim().toLowerCase() ===
+                    preset.name.toLowerCase();
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => patchAgent({ ...preset, curatorRoleLabel: '' })}
+                      style={{
+                        padding: '0.35rem 0.78rem',
+                        borderRadius: '999px',
+                        border: '1.5px solid #0468E9',
+                        backgroundColor: isSelected ? '#0468E9' : '#FFFFFF',
+                        color: isSelected ? '#FFFFFF' : '#0468E9',
+                        fontSize: '0.78rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {preset.name} (Team)
+                    </button>
+                  );
+                })}
+                {savedExternalCurators.map((c, idx) => {
+                  const isSelected =
+                    editingForm.agent.name.trim().toLowerCase() ===
+                    c.name.trim().toLowerCase();
+                  return (
+                    <button
+                      key={`${c.name}-${idx}`}
+                      type="button"
+                      onClick={() => patchAgent({ ...c })}
+                      style={{
+                        padding: '0.35rem 0.78rem',
+                        borderRadius: '999px',
+                        border: '1.5px solid #0468E9',
+                        backgroundColor: isSelected ? '#0468E9' : '#FFFFFF',
+                        color: isSelected ? '#FFFFFF' : '#0468E9',
+                        fontSize: '0.78rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {c.name}
+                      {getCuratorRoleBadge(c) ? ` (${getCuratorRoleBadge(c)})` : ''}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

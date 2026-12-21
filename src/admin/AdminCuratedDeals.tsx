@@ -1894,19 +1894,25 @@ function CuratedDealsManager() {
           No {filterTab === 'all' ? '' : filterTab} deals match your view.
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
           {filteredDeals.map((deal, idx) => {
             const merged = mergeWithDefaultInputs(deal.inputs);
             const metrics = computeCardMetrics(merged);
             const isArchived = deal.status === 'archived';
             const roleBadge = getCuratorRoleBadge(deal.agent);
+            const shortCompany = resolveShortBrokerage(deal.agent);
             const isBusy = busyId === deal.id;
+            const compactBtn: React.CSSProperties = {
+              padding: '0.36rem 0.7rem',
+              fontSize: '0.78rem',
+            };
 
             return (
               <div
                 key={deal.id}
                 style={{
                   ...styles.card,
+                  padding: '0.8rem 1.05rem',
                   opacity: isArchived ? 0.85 : 1,
                   borderLeft: isArchived ? '4px solid #94A3B8' : '4px solid #16A34A',
                 }}
@@ -1915,31 +1921,41 @@ function CuratedDealsManager() {
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
-                    alignItems: 'flex-start',
+                    alignItems: 'center',
                     flexWrap: 'wrap',
-                    gap: '1rem',
+                    gap: '0.75rem 1.1rem',
                   }}
                 >
-                  <div style={{ flex: '1 1 360px', minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <div style={{ flex: '1 1 540px', minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <h3 style={{ margin: 0, color: '#060A2D', fontSize: '1.04rem', lineHeight: 1.25 }}>
+                        {extractStreetAddress(merged.propertyAddress) || deal.id}
+                      </h3>
                       <span
                         style={{
-                          fontSize: '0.7rem',
+                          fontSize: '0.68rem',
                           fontWeight: 800,
                           textTransform: 'uppercase',
-                          padding: '0.15rem 0.55rem',
+                          padding: '0.12rem 0.48rem',
                           borderRadius: '999px',
                           backgroundColor: isArchived ? '#F1F5F9' : '#DCFCE7',
                           color: isArchived ? '#475569' : '#166534',
                         }}
                       >
-                        {isArchived ? 'Archived (Hidden)' : 'Active (Live)'}
+                        {isArchived ? 'Archived' : 'Active'}
                       </span>
                       <span
                         style={{
-                          fontSize: '0.72rem',
+                          fontSize: '0.7rem',
                           fontWeight: 700,
-                          padding: '0.15rem 0.5rem',
+                          padding: '0.12rem 0.48rem',
                           borderRadius: '999px',
                           backgroundColor: '#EFF6FF',
                           color: '#1E40AF',
@@ -1947,15 +1963,12 @@ function CuratedDealsManager() {
                       >
                         {getUnitBadge(merged.unitCount)}
                       </span>
-                      <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
+                      <span style={{ fontSize: '0.74rem', color: '#64748B' }}>
                         Order #{deal.sortOrder ?? idx}
                       </span>
                     </div>
 
-                    <h3 style={{ margin: '0.4rem 0 0.15rem', color: '#060A2D', fontSize: '1.12rem' }}>
-                      {extractStreetAddress(merged.propertyAddress) || deal.id}
-                    </h3>
-                    <div style={{ fontSize: '0.84rem', color: '#475569' }}>
+                    <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '0.25rem' }}>
                       {deal.areaLabel || merged.propertyAddress} ·{' '}
                       <strong>{currencyFmt.format(merged.purchasePrice)}</strong> ·{' '}
                       <strong>{currencyFmt.format(metrics.summary.totalMonthlyRent)}/mo</strong> ·{' '}
@@ -1965,13 +1978,13 @@ function CuratedDealsManager() {
 
                     <div
                       style={{
-                        marginTop: '0.55rem',
-                        fontSize: '0.83rem',
+                        marginTop: '0.3rem',
+                        fontSize: '0.81rem',
                         color: '#1E293B',
                         display: 'flex',
                         alignItems: 'center',
                         flexWrap: 'wrap',
-                        gap: '0.45rem',
+                        gap: '0.4rem',
                       }}
                     >
                       <span style={{ color: '#64748B' }}>Curated by:</span>
@@ -1979,9 +1992,9 @@ function CuratedDealsManager() {
                       {roleBadge && (
                         <span
                           style={{
-                            fontSize: '0.72rem',
+                            fontSize: '0.7rem',
                             fontWeight: 800,
-                            padding: '0.12rem 0.5rem',
+                            padding: '0.1rem 0.46rem',
                             borderRadius: '999px',
                             backgroundColor: '#FEF3C7',
                             color: '#92400E',
@@ -1990,100 +2003,109 @@ function CuratedDealsManager() {
                           {roleBadge}
                         </span>
                       )}
-                      {deal.agent.brokerage && (
-                        <span style={{ color: '#475569' }}>· {deal.agent.brokerage}</span>
-                      )}
-                      {deal.agent.phone && (
-                        <span style={{ color: '#64748B' }}>· {deal.agent.phone}</span>
+                      {shortCompany && (
+                        <span style={{ color: '#475569' }}>· {shortCompany}</span>
                       )}
                     </div>
 
                     {deal.dealHighlight && (
-                      <p style={{ margin: '0.45rem 0 0', fontSize: '0.82rem', color: '#475569', lineHeight: 1.45 }}>
+                      <p style={{ margin: '0.3rem 0 0', fontSize: '0.8rem', color: '#475569', lineHeight: 1.4 }}>
                         “{deal.dealHighlight}”
                       </p>
                     )}
                   </div>
 
-                  {/* Actions */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
-                    <button
-                      type="button"
-                      style={styles.btnPrimary}
-                      disabled={isBusy}
-                      onClick={() => {
-                        setImportBanner('');
-                        setErrorMsg('');
-                        const form = dealToForm(deal);
-                        setShowWhatIf(Boolean(form.inputs.refiEnabled || form.inputs.aduEnabled));
-                        setEditingForm(form);
-                      }}
-                    >
-                      Edit
-                    </button>
-
-                    <button
-                      type="button"
-                      style={styles.btnOutline}
-                      disabled={isBusy}
-                      onClick={() => handleToggleArchive(deal)}
-                    >
-                      {isArchived ? 'Restore (Show)' : 'Archive'}
-                    </button>
-
-                    <button
-                      type="button"
-                      style={styles.btnOutline}
-                      disabled={isBusy || idx === 0}
-                      title="Move up"
-                      onClick={() => handleMove(idx, -1)}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      style={styles.btnOutline}
-                      disabled={isBusy || idx === filteredDeals.length - 1}
-                      title="Move down"
-                      onClick={() => handleMove(idx, 1)}
-                    >
-                      ↓
-                    </button>
-
-                    <button
-                      type="button"
-                      style={styles.btnOutline}
-                      title="Download this deal as a JSON file"
-                      onClick={() => {
-                        const payload = buildScenarioExportPayload(
-                          extractStreetAddress(merged.propertyAddress),
-                          merged,
-                          deal
-                        );
-                        triggerJsonDownload(`${deal.id}.json`, payload);
-                      }}
-                    >
-                      ⬇ JSON
-                    </button>
-
-                    {!isArchived && (
-                      <Link
-                        href={`/tools/rental-analyzer/?deal=${encodeURIComponent(deal.id)}`}
-                        target="_blank"
-                        style={{ ...styles.btnOutline, textDecoration: 'none' }}
+                  {/* Two-Row Compact Action Buttons */}
+                  <div
+                    style={{
+                      flex: '0 0 auto',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-end',
+                      gap: '0.38rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', gap: '0.38rem', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        style={{ ...styles.btnPrimary, ...compactBtn }}
+                        disabled={isBusy}
+                        onClick={() => {
+                          setImportBanner('');
+                          setErrorMsg('');
+                          const form = dealToForm(deal);
+                          setShowWhatIf(Boolean(form.inputs.refiEnabled || form.inputs.aduEnabled));
+                          setEditingForm(form);
+                        }}
                       >
-                        Preview ↗
-                      </Link>
-                    )}
+                        Edit
+                      </button>
 
-                    <button
-                      type="button"
-                      style={styles.btnDanger}
-                      disabled={isBusy}
-                      onClick={() => handleDelete(deal)}
-                    >
-                      Delete
-                    </button>
+                      <button
+                        type="button"
+                        style={{ ...styles.btnOutline, ...compactBtn }}
+                        disabled={isBusy}
+                        onClick={() => handleToggleArchive(deal)}
+                      >
+                        {isArchived ? 'Restore' : 'Archive'}
+                      </button>
+
+                      {!isArchived && (
+                        <Link
+                          href={`/tools/rental-analyzer/?deal=${encodeURIComponent(deal.id)}`}
+                          target="_blank"
+                          style={{ ...styles.btnOutline, ...compactBtn, textDecoration: 'none' }}
+                        >
+                          Preview ↗
+                        </Link>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.38rem', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        style={{ ...styles.btnOutline, ...compactBtn, padding: '0.36rem 0.55rem' }}
+                        disabled={isBusy || idx === 0}
+                        title="Move up"
+                        onClick={() => handleMove(idx, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        style={{ ...styles.btnOutline, ...compactBtn, padding: '0.36rem 0.55rem' }}
+                        disabled={isBusy || idx === filteredDeals.length - 1}
+                        title="Move down"
+                        onClick={() => handleMove(idx, 1)}
+                      >
+                        ↓
+                      </button>
+
+                      <button
+                        type="button"
+                        style={{ ...styles.btnOutline, ...compactBtn }}
+                        title="Download this deal as a JSON file"
+                        onClick={() => {
+                          const payload = buildScenarioExportPayload(
+                            extractStreetAddress(merged.propertyAddress),
+                            merged,
+                            deal
+                          );
+                          triggerJsonDownload(`${deal.id}.json`, payload);
+                        }}
+                      >
+                        ⬇ JSON
+                      </button>
+
+                      <button
+                        type="button"
+                        style={{ ...styles.btnDanger, ...compactBtn }}
+                        disabled={isBusy}
+                        onClick={() => handleDelete(deal)}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

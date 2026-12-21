@@ -478,8 +478,11 @@
 }
 
 .ra-featured-curator-brokerage {
+  font-size: 0.72rem;
   font-weight: 500;
   color: #64748B;
+  line-height: 1.25;
+  margin-top: 0.05rem;
 }
 
 .ra-featured-load-cue {

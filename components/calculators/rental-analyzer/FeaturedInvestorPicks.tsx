@@ -223,12 +223,12 @@ export function FeaturedDealCard({
             </div>
             <div className="ra-featured-curator-name">
               {deal.agent.name || '(Enter curator name)'}
-              {cardData.shortBrokerage && (
-                <span className="ra-featured-curator-brokerage">
-                  {' '}· {cardData.shortBrokerage}
-                </span>
-              )}
             </div>
+            {cardData.shortBrokerage && (
+              <div className="ra-featured-curator-brokerage">
+                {cardData.shortBrokerage}
+              </div>
+            )}
           </div>
         </div>
       </div>

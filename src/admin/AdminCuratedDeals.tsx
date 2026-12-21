@@ -20,6 +20,7 @@ import {
   resolveShortBrokerage,
 } from '../../components/calculators/rental-analyzer/featuredDeals';
 import { FeaturedDealCard } from '../../components/calculators/rental-analyzer/FeaturedInvestorPicks';
+import { CuratedDealBanner } from '../../components/calculators/rental-analyzer/SummaryKpiCards';
 import '../../components/calculators/rental-analyzer/rental-analyzer.css';
 import {
   DEFAULT_UNDERWRITE_INPUTS,
@@ -639,7 +640,6 @@ function CuratedDealsManager() {
   // EDITOR VIEW
   // ---------------------------------------------------------------------------
   if (editingForm) {
-    const liveMetrics = computeCardMetrics(editingForm.inputs);
     const previewDeal: FeaturedDeal = {
       id: editingForm.id || 'preview',
       buttonLabel: `${extractStreetAddress(editingForm.inputs.propertyAddress) || 'Untitled Property'} · ${editingForm.agent.name || 'Curator'}`,
@@ -733,7 +733,7 @@ function CuratedDealsManager() {
           </div>
         )}
 
-        {/* Sticky Live Public Card Preview */}
+        {/* Sticky Live Public Card + Navy Deal Banner Preview */}
         <div
           style={{
             position: 'sticky',
@@ -741,13 +741,13 @@ function CuratedDealsManager() {
             zIndex: 40,
             backgroundColor: '#F8FAFC',
             borderRadius: '12px',
-            padding: '0.75rem 1.1rem',
+            padding: '0.75rem 1.05rem',
             marginBottom: '0.95rem',
             border: '1px solid #CBD5E1',
             boxShadow: '0 6px 20px rgba(6, 10, 45, 0.1)',
             display: 'flex',
-            alignItems: 'center',
-            gap: '1.15rem',
+            alignItems: 'stretch',
+            gap: '1rem',
             flexWrap: 'wrap',
           }}
         >
@@ -757,7 +757,15 @@ function CuratedDealsManager() {
             previewMode
           />
 
-          <div style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+          <div
+            style={{
+              flex: '1 1 360px',
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.45rem',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <span
                 style={{
@@ -768,7 +776,7 @@ function CuratedDealsManager() {
                   letterSpacing: '0.06em',
                 }}
               >
-                Live Analyzer Card Preview
+                Live Analyzer Card &amp; Banner Preview
               </span>
               <span
                 style={{
@@ -785,23 +793,34 @@ function CuratedDealsManager() {
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.82rem', color: '#1E293B' }}>
-              <span>
-                Gross Rent: <strong>{currencyFmt.format(liveMetrics.summary.totalMonthlyRent)}/mo</strong>
-              </span>
-              <span>
-                Yr 1 Cash Flow:{' '}
-                <strong style={{ color: liveMetrics.summary.year1CashFlow >= 0 ? '#15803D' : '#B91C1C' }}>
-                  {currencyFmt.format(liveMetrics.summary.year1CashFlow / 12)}/mo
-                </strong>
-              </span>
-              <span>
-                DSCR: <strong>{liveMetrics.dscr.toFixed(2)}x</strong>
-              </span>
-            </div>
-
-            <div style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4 }}>
-              Exact card shown in <strong>Featured Investor Picks</strong> — stays pinned here as you edit below.
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #060A2D 0%, #0C1764 100%)',
+                borderRadius: '12px',
+                padding: '0.75rem 0.9rem',
+                color: '#FFFFFF',
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                gap: '0.45rem',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '1.05rem',
+                  fontWeight: 800,
+                  color: '#FFFFFF',
+                  lineHeight: 1.2,
+                }}
+              >
+                {editingForm.inputs.propertyAddress || 'Subject Investment Property'}
+              </div>
+              <CuratedDealBanner
+                featuredDeal={previewDeal}
+                propertyAddress={editingForm.inputs.propertyAddress}
+                compact
+              />
             </div>
           </div>
         </div>

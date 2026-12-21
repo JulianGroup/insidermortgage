@@ -22,6 +22,149 @@ const currencyFmt = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 0,
 });
 
+export interface CuratedDealBannerProps {
+  featuredDeal: FeaturedDeal;
+  propertyAddress?: string;
+  compact?: boolean;
+}
+
+export function CuratedDealBanner({
+  featuredDeal,
+  propertyAddress,
+  compact = false,
+}: CuratedDealBannerProps) {
+  const roleBadge = getCuratorRoleBadge(featuredDeal.agent);
+  return (
+    <div
+      style={{
+        backgroundColor: 'rgba(239, 181, 30, 0.1)',
+        border: '1px solid rgba(239, 181, 30, 0.45)',
+        borderRadius: '12px',
+        padding: compact ? '0.65rem 0.85rem' : '0.85rem 1rem',
+        marginBottom: compact ? 0 : '1.15rem',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.35rem',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.45rem',
+          fontSize: '0.82rem',
+          fontWeight: 700,
+          color: '#EFB51E',
+        }}
+      >
+        <span>
+          ⭐ Curated Deal · Curated by {featuredDeal.agent.name || '(Enter curator name)'}
+        </span>
+        {roleBadge && (
+          <span
+            style={{
+              fontSize: '0.7rem',
+              fontWeight: 800,
+              padding: '0.12rem 0.5rem',
+              borderRadius: '999px',
+              backgroundColor: 'rgba(239, 181, 30, 0.2)',
+              border: '1px solid rgba(239, 181, 30, 0.45)',
+              color: '#FDE68A',
+            }}
+          >
+            {roleBadge}
+          </span>
+        )}
+        {featuredDeal.agent.brokerage && (
+          <span style={{ color: '#CBD5E1', fontWeight: 500 }}>
+            ({featuredDeal.agent.brokerage})
+          </span>
+        )}
+      </div>
+
+      {featuredDeal.dealHighlight && (
+        <div style={{ fontSize: '0.82rem', color: '#E2E8F0', lineHeight: 1.45 }}>
+          “{featuredDeal.dealHighlight}”
+        </div>
+      )}
+
+      {(featuredDeal.agent.phone || featuredDeal.agent.email || featuredDeal.listingUrl) && (
+        <div
+          className="no-print"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '0.6rem 1.05rem',
+            fontSize: '0.8rem',
+            marginTop: '0.1rem',
+          }}
+        >
+          {featuredDeal.agent.phone && (
+            <a
+              href={`tel:${featuredDeal.agent.phone.replace(/[^+\d]/g, '')}`}
+              style={{
+                color: '#FFFFFF',
+                fontWeight: 700,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+              }}
+            >
+              <span>📞</span>
+              <span>{featuredDeal.agent.phone}</span>
+            </a>
+          )}
+
+          {featuredDeal.agent.email && (
+            <a
+              href={`mailto:${featuredDeal.agent.email}?subject=${encodeURIComponent(
+                `Inquiry: ${propertyAddress || featuredDeal.buttonLabel}`
+              )}`}
+              style={{
+                color: '#93C5FD',
+                fontWeight: 700,
+                textDecoration: 'underline',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+              }}
+            >
+              <span>✉️</span>
+              <span>{featuredDeal.agent.email}</span>
+            </a>
+          )}
+
+          {featuredDeal.listingUrl && (
+            <a
+              href={featuredDeal.listingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                marginLeft: 'auto',
+                color: '#EFB51E',
+                fontWeight: 800,
+                textDecoration: 'none',
+                padding: '0.2rem 0.65rem',
+                borderRadius: '999px',
+                border: '1px solid rgba(239, 181, 30, 0.5)',
+                backgroundColor: 'rgba(239, 181, 30, 0.14)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+              }}
+            >
+              🔗 View MLS Listing →
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function SummaryKpiCards({
   inputs,
   summary,
@@ -125,131 +268,10 @@ export default function SummaryKpiCards({
         </div>
 
         {featuredDeal && (
-          <div
-            style={{
-              backgroundColor: 'rgba(239, 181, 30, 0.1)',
-              border: '1px solid rgba(239, 181, 30, 0.45)',
-              borderRadius: '12px',
-              padding: '0.85rem 1rem',
-              marginBottom: '1.15rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.4rem',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.45rem',
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                color: '#EFB51E',
-              }}
-            >
-              <span>⭐ Curated Deal · Curated by {featuredDeal.agent.name}</span>
-              {getCuratorRoleBadge(featuredDeal.agent) && (
-                <span
-                  style={{
-                    fontSize: '0.7rem',
-                    fontWeight: 800,
-                    padding: '0.12rem 0.5rem',
-                    borderRadius: '999px',
-                    backgroundColor: 'rgba(239, 181, 30, 0.2)',
-                    border: '1px solid rgba(239, 181, 30, 0.45)',
-                    color: '#FDE68A',
-                  }}
-                >
-                  {getCuratorRoleBadge(featuredDeal.agent)}
-                </span>
-              )}
-              {featuredDeal.agent.brokerage && (
-                <span style={{ color: '#CBD5E1', fontWeight: 500 }}>
-                  ({featuredDeal.agent.brokerage})
-                </span>
-              )}
-            </div>
-
-            {featuredDeal.dealHighlight && (
-              <div style={{ fontSize: '0.82rem', color: '#E2E8F0', lineHeight: 1.45 }}>
-                “{featuredDeal.dealHighlight}”
-              </div>
-            )}
-
-            {(featuredDeal.agent.phone || featuredDeal.agent.email || featuredDeal.listingUrl) && (
-            <div
-              className="no-print"
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: '0.75rem 1.15rem',
-                fontSize: '0.8rem',
-                marginTop: '0.15rem',
-              }}
-            >
-              {featuredDeal.agent.phone && (
-                <a
-                  href={`tel:${featuredDeal.agent.phone.replace(/[^+\d]/g, '')}`}
-                  style={{
-                    color: '#FFFFFF',
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                  }}
-                >
-                  <span>📞</span>
-                  <span>{featuredDeal.agent.phone}</span>
-                </a>
-              )}
-
-              {featuredDeal.agent.email && (
-                <a
-                  href={`mailto:${featuredDeal.agent.email}?subject=${encodeURIComponent(
-                    `Inquiry: ${inputs.propertyAddress || featuredDeal.buttonLabel}`
-                  )}`}
-                  style={{
-                    color: '#93C5FD',
-                    fontWeight: 700,
-                    textDecoration: 'underline',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                  }}
-                >
-                  <span>✉️</span>
-                  <span>{featuredDeal.agent.email}</span>
-                </a>
-              )}
-
-              {featuredDeal.listingUrl && (
-                <a
-                  href={featuredDeal.listingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    marginLeft: 'auto',
-                    color: '#EFB51E',
-                    fontWeight: 800,
-                    textDecoration: 'none',
-                    padding: '0.22rem 0.65rem',
-                    borderRadius: '999px',
-                    border: '1px solid rgba(239, 181, 30, 0.5)',
-                    backgroundColor: 'rgba(239, 181, 30, 0.14)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                  }}
-                >
-                  🔗 View MLS Listing →
-                </a>
-              )}
-            </div>
-            )}
-          </div>
+          <CuratedDealBanner
+            featuredDeal={featuredDeal}
+            propertyAddress={inputs.propertyAddress}
+          />
         )}
 
         {/* 4 Core KPI Tiles (2x2 Quadrant) */}

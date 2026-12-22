@@ -33,11 +33,11 @@ import {
   mergeWithDefaultInputs,
   parseImportedScenarioJson,
   readLocalSavedScenarios,
+  reorderCuratedDeals,
   saveCuratedDeal,
   seedDefaultCuratedDeals,
   setCuratedDealStatus,
   slugifyDealId,
-  swapCuratedDealOrder,
   triggerJsonDownload,
 } from '../../components/calculators/rental-analyzer/curatedDealsService';
 import { extractStreetAddress } from '../../components/calculators/rental-analyzer/stateDetector';
@@ -326,10 +326,11 @@ function CuratedDealsManager() {
     refreshLocalScenarios();
   }, [loadDeals, refreshLocalScenarios]);
 
-  const activeCount = useMemo(
-    () => deals.filter((d) => d.status !== 'archived').length,
+  const activeDeals = useMemo(
+    () => deals.filter((d) => d.status !== 'archived'),
     [deals]
   );
+  const activeCount = activeDeals.length;
   const archivedCount = useMemo(
     () => deals.filter((d) => d.status === 'archived').length,
     [deals]
@@ -370,9 +371,9 @@ function CuratedDealsManager() {
   }, [deals, filterTab, searchQuery]);
 
   const nextSortOrder = useMemo(() => {
-    if (deals.length === 0) return 0;
-    return Math.max(...deals.map((d) => d.sortOrder ?? 0)) + 1;
-  }, [deals]);
+    if (activeDeals.length === 0) return 1;
+    return activeDeals.length + 1;
+  }, [activeDeals]);
 
   const openImportedScenarioInEditor = (
     inputs: UnderwriteInputs,
@@ -512,14 +513,22 @@ function CuratedDealsManager() {
     }
   };
 
-  const handleMove = async (index: number, direction: -1 | 1) => {
-    const targetIdx = index + direction;
-    if (targetIdx < 0 || targetIdx >= filteredDeals.length) return;
-    const dealA = filteredDeals[index];
-    const dealB = filteredDeals[targetIdx];
-    setBusyId(dealA.id);
+  const handleJumpPosition = async (deal: FeaturedDeal, newPosition1Based: number) => {
+    const currentIdx = activeDeals.findIndex((d) => d.id === deal.id);
+    const targetIdx = Math.max(0, Math.min(activeDeals.length - 1, newPosition1Based - 1));
+    if (currentIdx === -1 || currentIdx === targetIdx) return;
+
+    const reordered = [...activeDeals];
+    const [moved] = reordered.splice(currentIdx, 1);
+    reordered.splice(targetIdx, 0, moved);
+
+    setBusyId(deal.id);
+    setErrorMsg('');
     try {
-      await swapCuratedDealOrder(dealA, dealB, profile.email);
+      await reorderCuratedDeals(reordered, profile.email);
+      setStatusMsg(
+        `Moved "${extractStreetAddress(deal.inputs.propertyAddress) || deal.id}" to position #${targetIdx + 1}.`
+      );
       await loadDeals();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not reorder deals.');
@@ -1953,10 +1962,13 @@ function CuratedDealsManager() {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-          {filteredDeals.map((deal, idx) => {
+          {filteredDeals.map((deal) => {
             const merged = mergeWithDefaultInputs(deal.inputs);
             const metrics = computeCardMetrics(merged);
             const isArchived = deal.status === 'archived';
+            const activePos = isArchived
+              ? -1
+              : activeDeals.findIndex((d) => d.id === deal.id) + 1;
             const roleBadge = getCuratorRoleBadge(deal.agent);
             const shortCompany = resolveShortBrokerage(deal.agent);
             const isBusy = busyId === deal.id;
@@ -2021,9 +2033,32 @@ function CuratedDealsManager() {
                       >
                         {getUnitBadge(merged.unitCount)}
                       </span>
-                      <span style={{ fontSize: '0.74rem', color: '#64748B' }}>
-                        Order #{deal.sortOrder ?? idx}
-                      </span>
+                      {!isArchived && activePos > 0 && (
+                        <select
+                          aria-label={`Position for ${extractStreetAddress(merged.propertyAddress) || deal.id}`}
+                          disabled={isBusy}
+                          value={activePos}
+                          onChange={(e) =>
+                            handleJumpPosition(deal, Number(e.target.value))
+                          }
+                          style={{
+                            padding: '0.12rem 0.4rem',
+                            borderRadius: '6px',
+                            border: '1px solid #CBD5E1',
+                            backgroundColor: '#F8FAFC',
+                            color: '#060A2D',
+                            fontSize: '0.74rem',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {activeDeals.map((_, i) => (
+                            <option key={i + 1} value={i + 1}>
+                              #{i + 1}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </div>
 
                     <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '0.25rem' }}>
@@ -2120,25 +2155,6 @@ function CuratedDealsManager() {
                     </div>
 
                     <div style={{ display: 'flex', gap: '0.38rem', alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        style={{ ...styles.btnOutline, ...compactBtn, padding: '0.36rem 0.55rem' }}
-                        disabled={isBusy || idx === 0}
-                        title="Move up"
-                        onClick={() => handleMove(idx, -1)}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        style={{ ...styles.btnOutline, ...compactBtn, padding: '0.36rem 0.55rem' }}
-                        disabled={isBusy || idx === filteredDeals.length - 1}
-                        title="Move down"
-                        onClick={() => handleMove(idx, 1)}
-                      >
-                        ↓
-                      </button>
-
                       <button
                         type="button"
                         style={{ ...styles.btnOutline, ...compactBtn }}

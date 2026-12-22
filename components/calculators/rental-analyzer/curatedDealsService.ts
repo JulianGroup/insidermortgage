@@ -571,6 +571,22 @@ export async function seedDefaultCuratedDeals(
   return seeded;
 }
 
+export async function reorderCuratedDeals(
+  orderedDeals: FeaturedDeal[],
+  updatedBy: string
+): Promise<void> {
+  const batch = writeBatch(db);
+  const nowIso = new Date().toISOString();
+  orderedDeals.forEach((deal, idx) => {
+    batch.set(
+      doc(db, CURATED_DEALS_COLLECTION, deal.id),
+      { sortOrder: idx + 1, updatedAt: nowIso, updatedBy },
+      { merge: true }
+    );
+  });
+  await batch.commit();
+}
+
 export async function swapCuratedDealOrder(
   dealA: FeaturedDeal,
   dealB: FeaturedDeal,

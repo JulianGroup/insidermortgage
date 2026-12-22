@@ -285,6 +285,7 @@ function CuratedDealsManager() {
   // Transfer from local computer panel
   const [transferTab, setTransferTab] = useState<'device' | 'file' | 'link'>('device');
   const [localScenarios, setLocalScenarios] = useState<SavedScenarioRecord[]>([]);
+  const [selectedLocalScenarioId, setSelectedLocalScenarioId] = useState('');
   const [shareLinkInput, setShareLinkInput] = useState('');
   const [transferError, setTransferError] = useState('');
   const [fileCandidates, setFileCandidates] = useState<ImportedScenarioCandidate[]>([]);
@@ -297,7 +298,11 @@ function CuratedDealsManager() {
   const [showWhatIf, setShowWhatIf] = useState(false);
 
   const refreshLocalScenarios = useCallback(() => {
-    setLocalScenarios(readLocalSavedScenarios());
+    const list = readLocalSavedScenarios();
+    setLocalScenarios(list);
+    setSelectedLocalScenarioId((prev) =>
+      prev && list.some((s) => s.id === prev) ? prev : list[0]?.id || ''
+    );
   }, []);
 
   const loadDeals = useCallback(async () => {
@@ -1760,50 +1765,37 @@ function CuratedDealsManager() {
                 . Or use <strong>Upload .json File</strong> / <strong>Paste Share Link</strong> if it&apos;s saved on another computer.
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '0.75rem' }}>
-                {localScenarios.map((sc) => {
-                  const totalRent = sc.inputs.units.reduce(
-                    (acc, u) => acc + (u.monthlyRent || 0),
-                    0
-                  );
-                  return (
-                    <div
-                      key={sc.id}
-                      style={{
-                        border: '1px solid #E2E8F0',
-                        borderRadius: '10px',
-                        padding: '0.8rem 0.95rem',
-                        backgroundColor: '#F8FAFC',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        gap: '0.55rem',
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontWeight: 800, color: '#060A2D', fontSize: '0.9rem' }}>
-                          {sc.name}
-                        </div>
-                        <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.15rem' }}>
-                          {getUnitBadge(sc.inputs.unitCount)} · {currencyFmt.format(sc.inputs.purchasePrice)} ·{' '}
-                          {currencyFmt.format(totalRent)}/mo
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        style={{ ...styles.btnPrimary, padding: '0.45rem 0.75rem', fontSize: '0.78rem' }}
-                        onClick={() =>
-                          openImportedScenarioInEditor(
-                            sc.inputs,
-                            'Saved Properties on This Device'
-                          )
-                        }
-                      >
-                        Import &amp; Define Curator →
-                      </button>
-                    </div>
-                  );
-                })}
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <select
+                  aria-label="Select a saved scenario on this browser"
+                  style={{ ...styles.input, flex: '1 1 320px', maxWidth: '520px' }}
+                  value={selectedLocalScenarioId}
+                  onChange={(e) => setSelectedLocalScenarioId(e.target.value)}
+                >
+                  {localScenarios.map((sc) => (
+                    <option key={sc.id} value={sc.id}>
+                      {extractStreetAddress(sc.inputs.propertyAddress) || sc.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  style={styles.btnPrimary}
+                  disabled={!selectedLocalScenarioId}
+                  onClick={() => {
+                    const picked = localScenarios.find(
+                      (s) => s.id === selectedLocalScenarioId
+                    );
+                    if (picked) {
+                      openImportedScenarioInEditor(
+                        picked.inputs,
+                        'Saved Properties on This Device'
+                      );
+                    }
+                  }}
+                >
+                  Import &amp; Define Curator →
+                </button>
               </div>
             )}
           </div>

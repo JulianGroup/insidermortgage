@@ -153,10 +153,21 @@ $subject = ($scenarioCount === 1)
     ? "Investment Property Scenario: {$firstName}"
     : "Investment Property Scenarios ({$scenarioCount} Properties) - Insider Mortgage";
 
+$firstUnitCount = max(1, (int)($rawScenarios[0]['unitCount'] ?? 1));
+$firstPrice = (float)($rawScenarios[0]['purchasePrice'] ?? 0);
+$firstDownPct = (float)($rawScenarios[0]['downPaymentPct'] ?? 0) * 100;
+$firstDownLabel = rtrim(rtrim(number_format($firstDownPct, 1), '0'), '.') . '%';
+
+$headerSubtitleHtml = ($scenarioCount === 1)
+    ? "<div style=\"margin-top:8px;font-size:15px;font-weight:600;color:#E2E8F0;line-height:1.4;\">"
+      . fmt_currency($firstPrice) . " Purchase Price &nbsp;&middot;&nbsp; {$firstUnitCount} Unit &nbsp;&middot;&nbsp; {$firstDownLabel} Down Payment"
+      . "</div>"
+    : '';
+
 $introHtml = ($scenarioCount === 1)
     ? "<p style=\"margin:0 0 18px;font-size:15px;line-height:1.6;color:#334155;\">"
       . "An investment property underwriting scenario has been shared with you on <strong style=\"color:#060A2D;\">Insider Mortgage</strong>. "
-      . "Review the snapshot below, then open the live scenario in our Rent Analyzer to test your own down payment, interest rate, rents, refinance, or ADU assumptions."
+      . "Review the snapshot below, then open the live scenario in our Rent Analyzer to test your own down payment, interest rate, rents, or refinance assumptions."
       . "</p>"
     : "<p style=\"margin:0 0 18px;font-size:15px;line-height:1.6;color:#334155;\">"
       . "<strong style=\"color:#060A2D;\">{$scenarioCount} investment property scenarios</strong> have been shared with you on <strong style=\"color:#060A2D;\">Insider Mortgage</strong>. "
@@ -278,26 +289,19 @@ foreach ($rawScenarios as $idx => $sc) {
             . "</div>";
     }
 
-    $cardTitleHtml = ($scenarioCount > 1)
-        ? "<div style=\"font-size:18px;font-weight:800;color:#060A2D;margin-bottom:6px;\">" . ($idx + 1) . ". " . esc($address) . "</div>"
+    $downLabel = rtrim(rtrim(number_format($downPaymentPct * 100, 1), '0'), '.') . '%';
+
+    $cardHeaderRowHtml = ($scenarioCount > 1)
+        ? "<tr><td style=\"background-color:#F8FAFC;padding:14px 18px;border-bottom:1px solid #E2E8F0;\">"
+          . "<div style=\"font-size:18px;font-weight:800;color:#060A2D;\">" . ($idx + 1) . ". " . esc($address) . "</div>"
+          . "<div style=\"font-size:14px;font-weight:600;color:#475569;margin-top:4px;\">"
+          . fmt_currency($purchasePrice) . " Purchase Price &nbsp;&middot;&nbsp; {$unitLabel} &nbsp;&middot;&nbsp; {$downLabel} Down Payment"
+          . "</div>"
+          . "</td></tr>"
         : '';
 
     $scenarioCardsHtml .= "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;border:1px solid #CBD5E1;border-radius:12px;overflow:hidden;margin-bottom:20px;\">"
-        // Card header: clean 2-line readable assumptions
-        . "<tr><td style=\"background-color:#F8FAFC;padding:14px 18px;border-bottom:1px solid #E2E8F0;\">"
-        . $cardTitleHtml
-        . "<div style=\"font-size:14px;line-height:1.55;color:#1E293B;\">"
-        . "<strong style=\"color:#060A2D;\">" . fmt_currency($purchasePrice) . "</strong> &nbsp;&middot;&nbsp; "
-        . "<strong>{$unitLabel}</strong> &nbsp;&middot;&nbsp; "
-        . fmt_pct($downPaymentPct * 100, 1) . " Down &nbsp;&middot;&nbsp; "
-        . fmt_pct($interestRate * 100, 3) . " Rate"
-        . "</div>"
-        . "<div style=\"font-size:14px;line-height:1.55;color:#475569;margin-top:2px;\">"
-        . "Loan Amount: <strong style=\"color:#060A2D;\">" . fmt_currency($loanAmount) . "</strong> &nbsp;&middot;&nbsp; "
-        . "Cash Invested: <strong style=\"color:#060A2D;\">" . fmt_currency($initialCash) . "</strong> &nbsp;&middot;&nbsp; "
-        . "Gross Rent: <strong style=\"color:#060A2D;\">" . fmt_currency($totalMonthlyRent) . "/mo</strong>"
-        . "</div>"
-        . "</td></tr>"
+        . $cardHeaderRowHtml
         // Metrics body (lead with 5-Yr & 10-Yr wealth projections, then NOI/Cap, then Year 1 COC/DSCR)
         . "<tr><td style=\"padding:16px 18px;background-color:#FFFFFF;\">"
         . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:14px;\">"
@@ -352,7 +356,7 @@ foreach ($rawScenarios as $idx => $sc) {
         . "</tr>"
         . "</table>"
         . "<div style=\"text-align:center;font-size:13px;line-height:1.45;color:#475569;margin-top:10px;\">"
-        . "Customize down payment, rate, rents, Refinance &amp; ADU what-ifs, view the 10-year pro-forma, or download a 2-page PDF &mdash; no login required."
+        . "Customize down payment, rate, rents, and refinance scenarios, view the 10-year pro-forma, or download a 2-page PDF &mdash; no login required."
         . "</div>"
         . "</td></tr>"
         . "</table>";
@@ -374,6 +378,7 @@ $htmlBody = "<!DOCTYPE html>
               <h1 style=\"margin:0;font-size:24px;line-height:1.25;color:#FFFFFF;\">
                 {$headerTitle}
               </h1>
+              {$headerSubtitleHtml}
             </td>
           </tr>
 

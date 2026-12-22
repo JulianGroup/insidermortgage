@@ -134,8 +134,8 @@ $fallbackUrl = 'https://insidermortgage.com/tools/rental-analyzer/';
 $noteHtml = '';
 if ($note !== '') {
     $safeNote = nl2br(esc($note));
-    $noteHtml = "<div style=\"margin:0 0 20px;padding:12px 14px;background:#EFF6FF;border-left:4px solid #0468E9;border-radius:0 8px 8px 0;font-size:14px;color:#1E293B;\">"
-        . "<strong style=\"color:#060A2D;\">Note from " . esc($senderEmail) . ":</strong><br/>{$safeNote}"
+    $noteHtml = "<div style=\"margin:0 0 20px;padding:14px 16px;background:#EFF6FF;border-left:4px solid #0468E9;border-radius:0 8px 8px 0;font-size:15px;line-height:1.55;color:#1E293B;\">"
+        . "<strong style=\"color:#060A2D;\">Personal Note from " . esc($senderEmail) . ":</strong><br/>{$safeNote}"
         . "</div>";
 }
 
@@ -152,6 +152,16 @@ $headerTitle = ($scenarioCount === 1)
 $subject = ($scenarioCount === 1)
     ? "Investment Property Scenario: {$firstName}"
     : "Investment Property Scenarios ({$scenarioCount} Properties) - Insider Mortgage";
+
+$introHtml = ($scenarioCount === 1)
+    ? "<p style=\"margin:0 0 18px;font-size:15px;line-height:1.6;color:#334155;\">"
+      . "An investment property underwriting scenario has been shared with you on <strong style=\"color:#060A2D;\">Insider Mortgage</strong>. "
+      . "Review the snapshot below, then open the live scenario in our Rent Analyzer to test your own down payment, interest rate, rents, refinance, or ADU assumptions."
+      . "</p>"
+    : "<p style=\"margin:0 0 18px;font-size:15px;line-height:1.6;color:#334155;\">"
+      . "<strong style=\"color:#060A2D;\">{$scenarioCount} investment property scenarios</strong> have been shared with you on <strong style=\"color:#060A2D;\">Insider Mortgage</strong>. "
+      . "Compare the highlights below, then open any property in our Rent Analyzer to customize the numbers interactively."
+      . "</p>";
 
 // Build optional comparison table when 2+ scenarios are included
 $comparisonHtml = '';
@@ -170,28 +180,28 @@ if ($scenarioCount > 1) {
         $rowBg = ($idx % 2 === 0) ? '#FFFFFF' : '#F8FAFC';
 
         $compRows .= "<tr style=\"background:{$rowBg};\">"
-            . "<td style=\"padding:8px 9px;border-bottom:1px solid #E2E8F0;font-weight:700;color:#060A2D;\">" . esc($label) . "</td>"
-            . "<td style=\"padding:8px 9px;border-bottom:1px solid #E2E8F0;text-align:right;color:#0F172A;\">" . fmt_currency($price) . "</td>"
-            . "<td style=\"padding:8px 9px;border-bottom:1px solid #E2E8F0;text-align:right;color:#0F172A;\">" . fmt_currency($rent) . "/mo</td>"
-            . "<td style=\"padding:8px 9px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;color:{$cocColor};\">" . fmt_pct($coc, 2) . "</td>"
-            . "<td style=\"padding:8px 9px;border-bottom:1px solid #E2E8F0;text-align:right;color:#0F172A;\">" . fmt_pct($dscr, 2) . "</td>"
-            . "<td style=\"padding:8px 9px;border-bottom:1px solid #E2E8F0;text-align:right;color:#0F172A;\">" . fmt_pct($cap, 2) . "</td>"
-            . "<td style=\"padding:8px 9px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;color:#060A2D;\">" . fmt_pct($irr10, 2) . "</td>"
+            . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;font-weight:700;color:#060A2D;\">" . esc($label) . "</td>"
+            . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;color:#0F172A;\">" . fmt_currency($price) . "</td>"
+            . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;color:#0F172A;\">" . fmt_currency($rent) . "/mo</td>"
+            . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;color:{$cocColor};\">" . fmt_pct($coc, 2) . "</td>"
+            . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;color:#0F172A;\">" . fmt_pct($dscr, 2) . "</td>"
+            . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;color:#0F172A;\">" . fmt_pct($cap, 2) . "</td>"
+            . "<td style=\"padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;color:#060A2D;\">" . fmt_pct($irr10, 2) . "</td>"
             . "</tr>";
     }
 
-    $comparisonHtml = "<h2 style=\"margin:0 0 10px;font-size:14px;color:#060A2D;text-transform:uppercase;letter-spacing:0.5px;\">"
+    $comparisonHtml = "<h2 style=\"margin:0 0 10px;font-size:15px;color:#060A2D;text-transform:uppercase;letter-spacing:0.5px;\">"
         . "Side-by-Side Scenario Summary"
         . "</h2>"
-        . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;border:1px solid #E2E8F0;font-size:12px;margin-bottom:22px;\">"
+        . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;border:1px solid #E2E8F0;font-size:13px;margin-bottom:22px;\">"
         . "<thead><tr style=\"background-color:#060A2D;color:#FFFFFF;\">"
-        . "<th style=\"padding:8px 9px;text-align:left;\">Property</th>"
-        . "<th style=\"padding:8px 9px;text-align:right;\">Price</th>"
-        . "<th style=\"padding:8px 9px;text-align:right;\">Rent</th>"
-        . "<th style=\"padding:8px 9px;text-align:right;\">COC</th>"
-        . "<th style=\"padding:8px 9px;text-align:right;\">DSCR</th>"
-        . "<th style=\"padding:8px 9px;text-align:right;\">Cap</th>"
-        . "<th style=\"padding:8px 9px;text-align:right;\">10-Yr IRR</th>"
+        . "<th style=\"padding:9px 10px;text-align:left;\">Property</th>"
+        . "<th style=\"padding:9px 10px;text-align:right;\">Price</th>"
+        . "<th style=\"padding:9px 10px;text-align:right;\">Rent</th>"
+        . "<th style=\"padding:9px 10px;text-align:right;\">COC</th>"
+        . "<th style=\"padding:9px 10px;text-align:right;\">DSCR</th>"
+        . "<th style=\"padding:9px 10px;text-align:right;\">Cap</th>"
+        . "<th style=\"padding:9px 10px;text-align:right;\">10-Yr IRR</th>"
         . "</tr></thead>"
         . "<tbody>{$compRows}</tbody>"
         . "</table>";
@@ -206,7 +216,7 @@ foreach ($rawScenarios as $idx => $sc) {
     $address = clean_text($sc['propertyAddress'] ?? $name);
     if ($address === '') $address = 'Investment Property ' . ($idx + 1);
     $unitCount = max(1, (int)($sc['unitCount'] ?? 1));
-    $unitLabel = $unitCount === 1 ? '1 Unit' : "{$unitCount} Units";
+    $unitLabel = "{$unitCount} Unit";
 
     $purchasePrice = (float)($sc['purchasePrice'] ?? 0);
     $downPaymentPct = (float)($sc['downPaymentPct'] ?? 0);
@@ -232,7 +242,6 @@ foreach ($rawScenarios as $idx => $sc) {
     $refiNote = clean_text($sc['refiNote'] ?? '');
     $aduNote = clean_text($sc['aduNote'] ?? '');
     $agentInfo = clean_text($sc['agentInfo'] ?? '');
-    $listingUrl = trim((string)($sc['listingUrl'] ?? ''));
     $propertyNotes = trim((string)($sc['propertyNotes'] ?? ''));
     if (strlen($propertyNotes) > 1000) {
         $propertyNotes = substr($propertyNotes, 0, 1000) . '...';
@@ -249,99 +258,102 @@ foreach ($rawScenarios as $idx => $sc) {
         $pills = [];
         if ($refiNote !== '') $pills[] = 'Refinance: ' . esc($refiNote);
         if ($aduNote !== '') $pills[] = 'ADU: ' . esc($aduNote);
-        $extrasHtml = "<div style=\"margin-top:10px;padding:8px 10px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;font-size:12px;color:#92400E;\">"
+        $extrasHtml = "<div style=\"margin-top:12px;padding:10px 12px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;font-size:13px;line-height:1.45;color:#92400E;\">"
             . "<strong>Active What-If Modeling:</strong> " . implode(' &nbsp;|&nbsp; ', $pills)
             . "</div>";
     }
 
+    // Keep curated attribution text without linking off-site (keeps clicks focused on Rent Analyzer)
     $agentHtml = '';
-    $hasValidListingUrl = (strpos($listingUrl, 'https://') === 0 || strpos($listingUrl, 'http://') === 0);
     if ($agentInfo !== '') {
-        $listingLinkHtml = $hasValidListingUrl
-            ? " &nbsp;·&nbsp; <a href=\"" . esc($listingUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0468E9;font-weight:bold;\">View Listing →</a>"
-            : '';
-        $agentHtml = "<div style=\"margin-top:8px;font-size:12px;color:#475569;\">"
-            . "<strong>Curated Deal:</strong> " . esc($agentInfo) . $listingLinkHtml
-            . "</div>";
-    } elseif ($hasValidListingUrl) {
-        $agentHtml = "<div style=\"margin-top:8px;font-size:12px;color:#475569;\">"
-            . "<strong>Property Listing:</strong> <a href=\"" . esc($listingUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#0468E9;font-weight:bold;\">View Original Listing →</a>"
+        $agentHtml = "<div style=\"margin-top:10px;font-size:13px;line-height:1.45;color:#475569;\">"
+            . "<strong style=\"color:#060A2D;\">Curated Deal:</strong> " . esc($agentInfo)
             . "</div>";
     }
 
     $propertyNotesHtml = '';
     if ($propertyNotes !== '') {
-        $propertyNotesHtml = "<div style=\"margin-top:8px;padding:8px 10px;background:#F8FAFC;border:1px solid #E2E8F0;border-left:3px solid #060A2D;border-radius:6px;font-size:12px;line-height:1.45;color:#334155;\">"
+        $propertyNotesHtml = "<div style=\"margin-top:10px;padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-left:3px solid #060A2D;border-radius:6px;font-size:13px;line-height:1.5;color:#334155;\">"
             . "<strong style=\"color:#060A2D;\">Property Notes:</strong> " . nl2br(esc($propertyNotes))
             . "</div>";
     }
 
-    $cardNumberPrefix = $scenarioCount > 1 ? ($idx + 1) . '. ' : '';
+    $cardTitleHtml = ($scenarioCount > 1)
+        ? "<div style=\"font-size:18px;font-weight:800;color:#060A2D;margin-bottom:6px;\">" . ($idx + 1) . ". " . esc($address) . "</div>"
+        : '';
 
-    $scenarioCardsHtml .= "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;border:1px solid #CBD5E1;border-radius:10px;overflow:hidden;margin-bottom:20px;\">"
-        // Card header
-        . "<tr><td style=\"background-color:#F8FAFC;padding:12px 16px;border-bottom:1px solid #E2E8F0;\">"
-        . "<div style=\"font-size:16px;font-weight:800;color:#060A2D;\">{$cardNumberPrefix}" . esc($address) . "</div>"
-        . "<div style=\"margin-top:3px;font-size:12px;color:#475569;\">"
-        . "<strong>" . fmt_currency($purchasePrice) . "</strong> &nbsp;·&nbsp; {$unitLabel} &nbsp;·&nbsp; "
-        . fmt_pct($downPaymentPct * 100, 1) . " Down &nbsp;·&nbsp; "
-        . fmt_pct($interestRate * 100, 3) . " Rate &nbsp;·&nbsp; "
-        . "Loan: " . fmt_currency($loanAmount) . " &nbsp;·&nbsp; "
-        . "Cash Invested: <strong>" . fmt_currency($initialCash) . "</strong>"
+    $scenarioCardsHtml .= "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;border:1px solid #CBD5E1;border-radius:12px;overflow:hidden;margin-bottom:20px;\">"
+        // Card header: clean 2-line readable assumptions
+        . "<tr><td style=\"background-color:#F8FAFC;padding:14px 18px;border-bottom:1px solid #E2E8F0;\">"
+        . $cardTitleHtml
+        . "<div style=\"font-size:14px;line-height:1.55;color:#1E293B;\">"
+        . "<strong style=\"color:#060A2D;\">" . fmt_currency($purchasePrice) . "</strong> &nbsp;&middot;&nbsp; "
+        . "<strong>{$unitLabel}</strong> &nbsp;&middot;&nbsp; "
+        . fmt_pct($downPaymentPct * 100, 1) . " Down &nbsp;&middot;&nbsp; "
+        . fmt_pct($interestRate * 100, 3) . " Rate"
+        . "</div>"
+        . "<div style=\"font-size:14px;line-height:1.55;color:#475569;margin-top:2px;\">"
+        . "Loan Amount: <strong style=\"color:#060A2D;\">" . fmt_currency($loanAmount) . "</strong> &nbsp;&middot;&nbsp; "
+        . "Cash Invested: <strong style=\"color:#060A2D;\">" . fmt_currency($initialCash) . "</strong> &nbsp;&middot;&nbsp; "
+        . "Gross Rent: <strong style=\"color:#060A2D;\">" . fmt_currency($totalMonthlyRent) . "/mo</strong>"
         . "</div>"
         . "</td></tr>"
-        // Metrics body
-        . "<tr><td style=\"padding:14px 16px;background-color:#FFFFFF;\">"
-        . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:13px;\">"
+        // Metrics body (lead with 5-Yr & 10-Yr wealth projections, then NOI/Cap, then Year 1 COC/DSCR)
+        . "<tr><td style=\"padding:16px 18px;background-color:#FFFFFF;\">"
+        . "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-size:14px;\">"
         . "<tr>"
-        . "<td width=\"50%\" style=\"padding:8px 10px;background:#F8FAFC;border:1px solid #E2E8F0;\">"
-        . "<div style=\"font-size:11px;font-weight:bold;color:#64748B;text-transform:uppercase;\">Cash on Cash (COC)</div>"
-        . "<div style=\"font-size:17px;font-weight:800;color:{$cocColor};margin-top:2px;\">" . fmt_pct($cocPct, 2) . "</div>"
-        . "<div style=\"font-size:11px;color:#475569;\">" . fmt_currency($year1CashFlow) . "/yr on " . fmt_currency($initialCash) . "</div>"
+        . "<td width=\"50%\" style=\"padding:12px 12px;background:#FFFBEB;border:1px solid #FDE68A;\">"
+        . "<div style=\"font-size:12px;font-weight:bold;color:#92400E;text-transform:uppercase;letter-spacing:0.4px;\">5-Year Horizon</div>"
+        . "<div style=\"font-size:20px;font-weight:800;color:#060A2D;margin-top:3px;\">" . fmt_pct($irr5Pct, 2) . " IRR</div>"
+        . "<div style=\"font-size:13px;color:#334155;margin-top:2px;\">Net Profit: <strong>" . fmt_currency($profit5) . "</strong> (" . fmt_pct($roi5Pct, 1) . " ROI)</div>"
         . "</td>"
-        . "<td width=\"50%\" style=\"padding:8px 10px;background:#F8FAFC;border:1px solid #E2E8F0;\">"
-        . "<div style=\"font-size:11px;font-weight:bold;color:#64748B;text-transform:uppercase;\">DSCR</div>"
-        . "<div style=\"font-size:17px;font-weight:800;color:{$dscrColor};margin-top:2px;\">" . fmt_pct($dscr, 2) . "</div>"
-        . "<div style=\"font-size:11px;color:#475569;\">" . fmt_currency($totalMonthlyRent) . "/mo Rent ÷ " . fmt_currency($totalPitia) . "/mo PITIA</div>"
+        . "<td width=\"50%\" style=\"padding:12px 12px;background:#FFFBEB;border:1px solid #FDE68A;\">"
+        . "<div style=\"font-size:12px;font-weight:bold;color:#92400E;text-transform:uppercase;letter-spacing:0.4px;\">10-Year Horizon</div>"
+        . "<div style=\"font-size:20px;font-weight:800;color:#060A2D;margin-top:3px;\">" . fmt_pct($irr10Pct, 2) . " IRR</div>"
+        . "<div style=\"font-size:13px;color:#334155;margin-top:2px;\">Net Profit: <strong>" . fmt_currency($profit10) . "</strong> (" . fmt_pct($roi10Pct, 1) . " ROI)</div>"
         . "</td>"
         . "</tr>"
         . "<tr>"
-        . "<td width=\"50%\" style=\"padding:8px 10px;background:#FFFFFF;border:1px solid #E2E8F0;\">"
-        . "<div style=\"font-size:11px;font-weight:bold;color:#64748B;text-transform:uppercase;\">Net Operating Income (NOI)</div>"
-        . "<div style=\"font-size:17px;font-weight:800;color:#060A2D;margin-top:2px;\">" . fmt_currency($year1Noi) . "/yr</div>"
-        . "<div style=\"font-size:11px;color:#475569;\">Year 1 Operating Income</div>"
+        . "<td width=\"50%\" style=\"padding:11px 12px;background:#FFFFFF;border:1px solid #E2E8F0;\">"
+        . "<div style=\"font-size:12px;font-weight:bold;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;\">Net Operating Income (NOI)</div>"
+        . "<div style=\"font-size:19px;font-weight:800;color:#060A2D;margin-top:3px;\">" . fmt_currency($year1Noi) . "/yr</div>"
+        . "<div style=\"font-size:13px;color:#475569;margin-top:2px;\">Year 1 Operating Income</div>"
         . "</td>"
-        . "<td width=\"50%\" style=\"padding:8px 10px;background:#FFFFFF;border:1px solid #E2E8F0;\">"
-        . "<div style=\"font-size:11px;font-weight:bold;color:#64748B;text-transform:uppercase;\">Cap Rate</div>"
-        . "<div style=\"font-size:17px;font-weight:800;color:#060A2D;margin-top:2px;\">" . fmt_pct($capRate, 2) . "</div>"
-        . "<div style=\"font-size:11px;color:#475569;\">Year 1 NOI ÷ Cost Basis</div>"
+        . "<td width=\"50%\" style=\"padding:11px 12px;background:#FFFFFF;border:1px solid #E2E8F0;\">"
+        . "<div style=\"font-size:12px;font-weight:bold;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;\">Cap Rate</div>"
+        . "<div style=\"font-size:19px;font-weight:800;color:#060A2D;margin-top:3px;\">" . fmt_pct($capRate, 2) . "</div>"
+        . "<div style=\"font-size:13px;color:#475569;margin-top:2px;\">Year 1 NOI &divide; Cost Basis</div>"
         . "</td>"
         . "</tr>"
         . "<tr>"
-        . "<td width=\"50%\" style=\"padding:9px 10px;background:#FFFBEB;border:1px solid #FDE68A;\">"
-        . "<div style=\"font-size:11px;font-weight:bold;color:#92400E;text-transform:uppercase;\">5-Year Horizon</div>"
-        . "<div style=\"font-size:15px;font-weight:800;color:#060A2D;margin-top:2px;\">" . fmt_pct($irr5Pct, 2) . " IRR</div>"
-        . "<div style=\"font-size:11px;color:#334155;\">Net Profit: <strong>" . fmt_currency($profit5) . "</strong> (" . fmt_pct($roi5Pct, 1) . " ROI)</div>"
+        . "<td width=\"50%\" style=\"padding:11px 12px;background:#F8FAFC;border:1px solid #E2E8F0;\">"
+        . "<div style=\"font-size:12px;font-weight:bold;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;\">Year 1 Cash on Cash</div>"
+        . "<div style=\"font-size:19px;font-weight:800;color:{$cocColor};margin-top:3px;\">" . fmt_pct($cocPct, 2) . "</div>"
+        . "<div style=\"font-size:13px;color:#475569;margin-top:2px;\">" . fmt_currency($year1CashFlow) . "/yr on " . fmt_currency($initialCash) . "</div>"
         . "</td>"
-        . "<td width=\"50%\" style=\"padding:9px 10px;background:#FFFBEB;border:1px solid #FDE68A;\">"
-        . "<div style=\"font-size:11px;font-weight:bold;color:#92400E;text-transform:uppercase;\">10-Year Horizon</div>"
-        . "<div style=\"font-size:15px;font-weight:800;color:#060A2D;margin-top:2px;\">" . fmt_pct($irr10Pct, 2) . " IRR</div>"
-        . "<div style=\"font-size:11px;color:#334155;\">Net Profit: <strong>" . fmt_currency($profit10) . "</strong> (" . fmt_pct($roi10Pct, 1) . " ROI)</div>"
+        . "<td width=\"50%\" style=\"padding:11px 12px;background:#F8FAFC;border:1px solid #E2E8F0;\">"
+        . "<div style=\"font-size:12px;font-weight:bold;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;\">DSCR</div>"
+        . "<div style=\"font-size:19px;font-weight:800;color:{$dscrColor};margin-top:3px;\">" . fmt_pct($dscr, 2) . "</div>"
+        . "<div style=\"font-size:13px;color:#475569;margin-top:2px;\">" . fmt_currency($totalMonthlyRent) . "/mo Rent &divide; " . fmt_currency($totalPitia) . "/mo PITIA</div>"
         . "</td>"
         . "</tr>"
         . "</table>"
         . $extrasHtml
         . $propertyNotesHtml
         . $agentHtml
-        . "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"center\" style=\"margin:14px auto 0 auto;border-collapse:separate;\">"
+        // High-contrast Gold CTA button
+        . "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"center\" style=\"margin:18px auto 0 auto;border-collapse:separate;\">"
         . "<tr>"
-        . "<td align=\"center\" bgcolor=\"#060A2D\" style=\"background-color:#060A2D;border-radius:8px;border:2px solid #060A2D;padding:11px 22px;\">"
-        . "<a href=\"" . esc($shareUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#FFFFFF;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:13px;text-decoration:none;display:inline-block;\">"
-        . "<span style=\"color:#FFFFFF;text-decoration:none;\">Open Scenario in Calculator &rarr;</span>"
+        . "<td align=\"center\" bgcolor=\"#EFB51E\" style=\"background-color:#EFB51E;border-radius:10px;border:2px solid #060A2D;padding:14px 30px;\">"
+        . "<a href=\"" . esc($shareUrl) . "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#060A2D;font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:16px;text-decoration:none;display:inline-block;\">"
+        . "<span style=\"color:#060A2D;text-decoration:none;\">Open Scenario in Rent Analyzer &rarr;</span>"
         . "</a>"
         . "</td>"
         . "</tr>"
         . "</table>"
+        . "<div style=\"text-align:center;font-size:13px;line-height:1.45;color:#475569;margin-top:10px;\">"
+        . "Customize down payment, rate, rents, Refinance &amp; ADU what-ifs, view the 10-year pro-forma, or download a 2-page PDF &mdash; no login required."
+        . "</div>"
         . "</td></tr>"
         . "</table>";
 }
@@ -355,11 +367,11 @@ $htmlBody = "<!DOCTYPE html>
         <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:680px;background-color:#FFFFFF;border-radius:14px;overflow:hidden;border:1px solid #CBD5E1;\">
           <!-- Header -->
           <tr>
-            <td style=\"background-color:#060A2D;padding:24px 26px;border-bottom:4px solid #EFB51E;\">
-              <div style=\"font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#EFB51E;margin-bottom:6px;\">
+            <td style=\"background-color:#060A2D;padding:26px 28px;border-bottom:4px solid #EFB51E;\">
+              <div style=\"font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#EFB51E;margin-bottom:6px;\">
                 INSIDER MORTGAGE &middot; INVESTMENT PROPERTY ANALYZER
               </div>
-              <h1 style=\"margin:0;font-size:21px;line-height:1.25;color:#FFFFFF;\">
+              <h1 style=\"margin:0;font-size:24px;line-height:1.25;color:#FFFFFF;\">
                 {$headerTitle}
               </h1>
             </td>
@@ -367,7 +379,8 @@ $htmlBody = "<!DOCTYPE html>
 
           <!-- Body -->
           <tr>
-            <td style=\"padding:24px 26px;\">
+            <td style=\"padding:24px 28px;\">
+              {$introHtml}
               {$noteHtml}
               {$comparisonHtml}
               {$scenarioCardsHtml}
@@ -376,7 +389,10 @@ $htmlBody = "<!DOCTYPE html>
 
           <!-- Footer -->
           <tr>
-            <td style=\"background-color:#F8FAFC;padding:16px 26px;border-top:1px solid #E2E8F0;font-size:12px;color:#475569;line-height:1.5;\">
+            <td style=\"background-color:#F8FAFC;padding:18px 28px;border-top:1px solid #E2E8F0;font-size:13px;color:#475569;line-height:1.6;\">
+              <div style=\"margin-bottom:8px;color:#060A2D;font-weight:700;\">
+                Questions about financing this property? Call or text (858) 848-5653 or reply to this email.
+              </div>
               <strong style=\"color:#060A2D;\">David Sider</strong> (NMLS #254108 &middot; CA DRE #01193796) &amp;
               <strong style=\"color:#060A2D;\">Rakesh Jain</strong> (NMLS #240594 &middot; CA DRE #01336748)<br/>
               Insider Mortgage powered by C2 Financial Corporation (NMLS #135622) &middot; (858) 848-5653 &middot;

@@ -1358,25 +1358,29 @@
     font-weight: 700 !important;
   }
 
-  /* 2-Column Design for Snapshot KPIs */
+  /* 2-Column Design for Financial Snapshot KPIs (2x3 Grid) */
   .ra-print-hero-kpis.two-col {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
-    gap: 7px !important;
+    gap: 5.5px !important;
   }
 
   .ra-print-kpi-box.light {
     background: #FFFFFF !important;
     border: 1px solid #CBD5E1 !important;
     border-radius: 5px !important;
-    padding: 6px 10px !important;
+    padding: 4.5px 9px !important;
     display: flex !important;
     flex-direction: column !important;
-    gap: 1.5px !important;
+    gap: 1px !important;
   }
 
   .ra-print-kpi-box.accent-green {
     border-left: 3.5px solid #16A34A !important;
+  }
+
+  .ra-print-kpi-box.accent-gold {
+    border-left: 3.5px solid #D97706 !important;
   }
 
   .ra-print-kpi-box.accent-navy {
@@ -1401,10 +1405,10 @@
   }
 
   .ra-print-kpi-val {
-    font-size: 14pt !important;
+    font-size: 12.5pt !important;
     font-weight: 900 !important;
     line-height: 1.15 !important;
-    margin: 1px 0 !important;
+    margin: 0.5px 0 !important;
   }
 
   .ra-print-kpi-val.green {

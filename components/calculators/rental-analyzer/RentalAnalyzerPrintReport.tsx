@@ -50,7 +50,15 @@ export default function RentalAnalyzerPrintReport({
 
   const monthlyNoi = summary.year1Noi / 12;
   const monthlyCf = summary.year1CashFlow / 12;
-  const capRate = price > 0 ? (summary.year1Noi / price) * 100 : 0;
+  const aduMultiplier = inputs.unitCount > 1 && inputs.aduCount === 2 ? 2 : 1;
+  const aduInYear1 = Boolean(inputs.aduEnabled && (inputs.aduStartMonth ?? 0) < 12);
+  const effectiveAduCostYr1 = aduInYear1 ? (inputs.aduCost || 0) * aduMultiplier : 0;
+  const effectiveAduRentYr1 = aduInYear1 ? (inputs.aduRentMonthly || 0) * aduMultiplier : 0;
+  const basisValue = price + (inputs.makeReadyCost || 0) + effectiveAduCostYr1;
+  const grossMonthlyRentForRentFactor = summary.totalMonthlyRent + effectiveAduRentYr1;
+  const rentFactor =
+    basisValue > 0 ? (grossMonthlyRentForRentFactor / basisValue) * 100 : 0;
+  const capRate = basisValue > 0 ? (summary.year1Noi / basisValue) * 100 : 0;
   // Standard Residential DSCR Loan Convention: Gross Monthly Rent / Total Monthly PITIA
   // Rounded to 2 decimals so every label/branch matches the displayed figure.
   const dscr =
@@ -348,37 +356,35 @@ export default function RentalAnalyzerPrintReport({
           </div>
         </div>
 
-        {/* Year 1 Operating Snapshot (Clean Executive Card - Light Background & 2-Column Design) */}
+        {/* Financial Snapshot (Clean Executive Card - Light Background & 2x3 Grid Design) */}
         <div className="ra-print-hero-card light">
           <div className="ra-print-hero-header light">
-            <div className="ra-print-hero-badge dark">YEAR 1 OPERATING SNAPSHOT</div>
+            <div className="ra-print-hero-badge dark">FINANCIAL SNAPSHOT</div>
             <div className="ra-print-hero-ratios dark">
-              <span>
-                Unlevered Cap Rate: <strong>{capRate.toFixed(2)}%</strong>
-              </span>
-              <span className="ra-print-dot-sep">·</span>
               <span>
                 Total Initial PITIA: <strong>{currencyFmt.format(Math.round(totalMonthlyPitia))}/mo</strong>
               </span>
               <span className="ra-print-dot-sep">·</span>
               <span>
-                Cash-on-Cash Return: <strong>{cashOnCashYr1.toFixed(1)}%</strong>
+                Initial Capital Outlay: <strong>{currencyFmt.format(summary.initialCashInvested)}</strong>
               </span>
             </div>
           </div>
 
-          {/* 2-Column (2x2) Grid Design for Maximum Readability and Vertical Balance */}
+          {/* 2-Column (2x3) Grid Design: Rent Factor | DSCR / NOI | CAP Rate / Cash on Cash | 10yr ROI */}
           <div className="ra-print-hero-kpis two-col">
-            {/* Col 1, Row 1: Year 1 NOI */}
-            <div className="ra-print-kpi-box light accent-green">
-              <div className="ra-print-kpi-label dark">Year 1 Net Operating Income (NOI)</div>
-              <div className="ra-print-kpi-val green">{currencyFmt.format(Math.round(summary.year1Noi))}/yr</div>
-              <div className="ra-print-kpi-sub dark">{currencyFmt.format(Math.round(monthlyNoi))}/mo after mgmt, maintenance (${inputs.monthlyMaintenance ?? 200}/mo), taxes &amp; ins</div>
+            {/* Row 1, Col 1: Rent Factor */}
+            <div className="ra-print-kpi-box light accent-blue">
+              <div className="ra-print-kpi-label dark">Rent Factor</div>
+              <div className="ra-print-kpi-val navy">{rentFactor.toFixed(2)}%</div>
+              <div className="ra-print-kpi-sub dark">
+                {currencyFmt.format(Math.round(grossMonthlyRentForRentFactor))}/mo ÷ {currencyFmt.format(Math.round(basisValue))} basis
+              </div>
             </div>
 
-            {/* Col 2, Row 1: DSCR Ratio (Rent ÷ PITIA) */}
+            {/* Row 1, Col 2: DSCR */}
             <div className={`ra-print-kpi-box light ${dscr >= 1.0 ? 'accent-green' : 'accent-gold'}`}>
-              <div className="ra-print-kpi-label dark">Debt Service Coverage (DSCR)</div>
+              <div className="ra-print-kpi-label dark">DSCR</div>
               <div className={`ra-print-kpi-val ${dscr >= 1.0 ? 'green' : 'navy'}`}>
                 {dscr.toFixed(2)}x
               </div>
@@ -387,22 +393,44 @@ export default function RentalAnalyzerPrintReport({
               </div>
             </div>
 
-            {/* Col 1, Row 2: Net Cash Flow */}
-            <div className={`ra-print-kpi-box light ${monthlyCf >= 0 ? 'accent-green' : 'accent-red'}`}>
-              <div className="ra-print-kpi-label dark">Year 1 Net Cash Flow</div>
-              <div className={`ra-print-kpi-val ${monthlyCf >= 0 ? 'green' : 'red'}`}>
-                {monthlyCf >= 0 ? '+' : ''}{currencyFmt.format(Math.round(monthlyCf))}/mo
-              </div>
+            {/* Row 2, Col 1: NOI */}
+            <div className="ra-print-kpi-box light accent-green">
+              <div className="ra-print-kpi-label dark">NOI</div>
+              <div className="ra-print-kpi-val green">{currencyFmt.format(Math.round(summary.year1Noi))}/yr</div>
               <div className="ra-print-kpi-sub dark">
-                {summary.year1CashFlow >= 0 ? '+' : ''}{currencyFmt.format(Math.round(summary.year1CashFlow))}/yr · incl. vacancy, maintenance &amp; prop mgmt
+                {currencyFmt.format(Math.round(monthlyNoi))}/mo after mgmt, maintenance (${inputs.monthlyMaintenance ?? 200}/mo), taxes &amp; ins
               </div>
             </div>
 
-            {/* Col 2, Row 2: Total Initial Capital Outlay */}
-            <div className="ra-print-kpi-box light accent-blue">
-              <div className="ra-print-kpi-label dark">Total Initial Capital Outlay</div>
-              <div className="ra-print-kpi-val navy">{currencyFmt.format(summary.initialCashInvested)}</div>
-              <div className="ra-print-kpi-sub dark">Equity Down ({Math.round(inputs.downPaymentPct * 100)}%) + Initial Reserves / Rehab</div>
+            {/* Row 2, Col 2: CAP Rate */}
+            <div className="ra-print-kpi-box light accent-navy">
+              <div className="ra-print-kpi-label dark">CAP Rate</div>
+              <div className="ra-print-kpi-val navy">{capRate.toFixed(2)}%</div>
+              <div className="ra-print-kpi-sub dark">
+                Year 1 NOI ÷ {currencyFmt.format(Math.round(basisValue))} total cost basis
+              </div>
+            </div>
+
+            {/* Row 3, Col 1: Cash on Cash */}
+            <div className={`ra-print-kpi-box light ${cashOnCashYr1 >= 0 ? 'accent-green' : 'accent-red'}`}>
+              <div className="ra-print-kpi-label dark">Cash on Cash</div>
+              <div className={`ra-print-kpi-val ${cashOnCashYr1 >= 0 ? 'green' : 'red'}`}>
+                {cashOnCashYr1.toFixed(2)}%
+              </div>
+              <div className="ra-print-kpi-sub dark">
+                {monthlyCf >= 0 ? '+' : ''}{currencyFmt.format(Math.round(monthlyCf))}/mo ({summary.year1CashFlow >= 0 ? '+' : ''}{currencyFmt.format(Math.round(summary.year1CashFlow))}/yr) on {currencyFmt.format(summary.initialCashInvested)}
+              </div>
+            </div>
+
+            {/* Row 3, Col 2: 10yr ROI */}
+            <div className={`ra-print-kpi-box light ${summary.tenYear.totalRoiPct >= 0 ? 'accent-blue' : 'accent-red'}`}>
+              <div className="ra-print-kpi-label dark">10yr ROI</div>
+              <div className={`ra-print-kpi-val ${summary.tenYear.totalRoiPct >= 0 ? 'navy' : 'red'}`}>
+                {summary.tenYear.totalRoiPct.toFixed(1)}%
+              </div>
+              <div className="ra-print-kpi-sub dark">
+                Net Profit: {summary.tenYear.totalProfit >= 0 ? '+' : ''}{currencyFmt.format(Math.round(summary.tenYear.totalProfit))} · {summary.tenYear.irrPct.toFixed(2)}% IRR
+              </div>
             </div>
           </div>
         </div>

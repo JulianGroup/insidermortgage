@@ -1588,43 +1588,34 @@ function CuratedDealsManager() {
   return (
     <div style={styles.page}>
       {/* Top Navigation & Title */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          gap: '1rem',
-          marginBottom: '1.5rem',
-        }}
-      >
-        <div>
-          <Link
-            href="/admin/"
-            style={{
-              color: '#0468E9',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              textDecoration: 'none',
-            }}
-          >
-            ← Back to Admin Portal
-          </Link>
-          <h1 style={{ margin: '0.35rem 0 0.2rem', color: '#060A2D', fontSize: '1.8rem' }}>
-            Curated Rental Deals
-          </h1>
-          <p style={{ margin: 0, color: '#475569', fontSize: '0.92rem' }}>
-            Manage Featured Investor Picks shown on the Rental Property Analyzer. Active deals appear publicly; archived deals stay saved here without showing.
-          </p>
-        </div>
+      <div style={{ marginBottom: '1.35rem' }}>
+        <Link
+          href="/admin/"
+          style={{
+            color: '#0468E9',
+            fontSize: '0.85rem',
+            fontWeight: 700,
+            textDecoration: 'none',
+          }}
+        >
+          ← Back to Admin Portal
+        </Link>
+        <h1 style={{ margin: '0.35rem 0 0.2rem', color: '#060A2D', fontSize: '1.8rem' }}>
+          Curated Rental Deals
+        </h1>
+        <p style={{ margin: '0 0 0.9rem', color: '#475569', fontSize: '0.92rem' }}>
+          Manage Featured Investor Picks shown on the Rental Property Analyzer. Active deals appear publicly; archived deals stay saved here without showing.
+        </p>
 
-        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <Link
-            href="/admin/tools/rental-analyzer/"
-            style={{ ...styles.btnOutline, textDecoration: 'none', display: 'inline-block' }}
-          >
-            Open Rental Analyzer ↗
-          </Link>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.65rem',
+          }}
+        >
           <button
             type="button"
             style={styles.btnGold}
@@ -1636,6 +1627,15 @@ function CuratedDealsManager() {
           >
             + Enter New Deal
           </button>
+
+          <Link
+            href="/admin/tools/rental-analyzer/"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ ...styles.btnOutline, textDecoration: 'none', display: 'inline-block' }}
+          >
+            Open Rental Analyzer ↗
+          </Link>
         </div>
       </div>
 
@@ -1977,16 +1977,67 @@ function CuratedDealsManager() {
               fontSize: '0.78rem',
             };
 
+            const showOrderGutter = filterTab !== 'archived' && activeDeals.length > 0;
+
             return (
               <div
                 key={deal.id}
                 style={{
-                  ...styles.card,
-                  padding: '0.8rem 1.05rem',
-                  opacity: isArchived ? 0.85 : 1,
-                  borderLeft: isArchived ? '4px solid #94A3B8' : '4px solid #16A34A',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.65rem',
                 }}
               >
+                {showOrderGutter && (
+                  <div
+                    style={{
+                      flex: '0 0 60px',
+                      display: 'flex',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }}
+                  >
+                    {!isArchived && activePos > 0 && (
+                      <select
+                        aria-label={`Position for ${extractStreetAddress(merged.propertyAddress) || deal.id}`}
+                        disabled={isBusy}
+                        value={activePos}
+                        onChange={(e) =>
+                          handleJumpPosition(deal, Number(e.target.value))
+                        }
+                        style={{
+                          width: '60px',
+                          padding: '0.32rem 0.35rem',
+                          borderRadius: '8px',
+                          border: '1.5px solid #CBD5E1',
+                          backgroundColor: '#FFFFFF',
+                          color: '#060A2D',
+                          fontSize: '0.82rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          boxShadow: '0 1px 3px rgba(6, 10, 45, 0.06)',
+                        }}
+                      >
+                        {activeDeals.map((_, i) => (
+                          <option key={i + 1} value={i + 1}>
+                            #{i + 1}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    ...styles.card,
+                    flex: '1 1 auto',
+                    minWidth: 0,
+                    padding: '0.8rem 1.05rem',
+                    opacity: isArchived ? 0.85 : 1,
+                    borderLeft: isArchived ? '4px solid #94A3B8' : '4px solid #16A34A',
+                  }}
+                >
                 <div
                   style={{
                     display: 'flex',
@@ -2033,32 +2084,6 @@ function CuratedDealsManager() {
                       >
                         {getUnitBadge(merged.unitCount)}
                       </span>
-                      {!isArchived && activePos > 0 && (
-                        <select
-                          aria-label={`Position for ${extractStreetAddress(merged.propertyAddress) || deal.id}`}
-                          disabled={isBusy}
-                          value={activePos}
-                          onChange={(e) =>
-                            handleJumpPosition(deal, Number(e.target.value))
-                          }
-                          style={{
-                            padding: '0.12rem 0.4rem',
-                            borderRadius: '6px',
-                            border: '1px solid #CBD5E1',
-                            backgroundColor: '#F8FAFC',
-                            color: '#060A2D',
-                            fontSize: '0.74rem',
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {activeDeals.map((_, i) => (
-                            <option key={i + 1} value={i + 1}>
-                              #{i + 1}
-                            </option>
-                          ))}
-                        </select>
-                      )}
                     </div>
 
                     <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '0.25rem' }}>
@@ -2181,6 +2206,7 @@ function CuratedDealsManager() {
                       </button>
                     </div>
                   </div>
+                </div>
                 </div>
               </div>
             );

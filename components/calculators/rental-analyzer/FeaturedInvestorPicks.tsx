@@ -175,10 +175,11 @@ export function FeaturedDealCard({
       <div className="ra-featured-card-top">
         <div style={{ minWidth: 0 }}>
           <div className="ra-featured-card-title">{cardData.streetTitle}</div>
-          <div className="ra-featured-card-area">
-            {cardData.areaSubtitle
-              ? `${cardData.areaSubtitle} · ${currencyFmt.format(cardData.purchasePrice)}`
-              : currencyFmt.format(cardData.purchasePrice)}
+          {cardData.areaSubtitle && (
+            <div className="ra-featured-card-area">{cardData.areaSubtitle}</div>
+          )}
+          <div className="ra-featured-card-area" style={{ fontWeight: 600, color: '#475569' }}>
+            {currencyFmt.format(cardData.purchasePrice)}
           </div>
         </div>
         <div className="ra-featured-card-badges">

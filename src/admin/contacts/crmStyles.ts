@@ -145,7 +145,15 @@ export const fmtCurrency = (val: number | null | undefined): string => {
   }).format(val);
 };
 
+export const fmtNumber = (val: number | null | undefined, maxDecimals = 0): string => {
+  if (val === null || val === undefined || Number.isNaN(val)) return '—';
+  return new Intl.NumberFormat('en-US', {
+    maximumFractionDigits: maxDecimals,
+  }).format(val);
+};
+
+/** Mortgage-industry standard 3-decimal percentage format (e.g. 7.000%, 7.125%, 53.480%). */
 export const fmtRate = (val: number | null | undefined): string => {
   if (val === null || val === undefined || Number.isNaN(val)) return '—';
-  return `${Number(val).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}%`;
+  return `${Number(val).toFixed(3)}%`;
 };

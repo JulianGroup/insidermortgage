@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { NumericFormat } from 'react-number-format';
 import AdminGuard from '../AdminGuard';
 import { useAdminAuth } from '../AuthContext';
 import { VAULT_AUTO_LOCK_MS, type UnlockedVault } from '../../lib/crmCrypto';
@@ -629,13 +630,13 @@ function ContactsWorkspace() {
                 ['active', 'All Active'],
                 ['clients', 'Clients'],
                 ['partners', 'Agents & Vendors'],
-                ['rate_watch', `Rate Watch ≥ ${minRateWatch}%`],
-                ['age_55', `Age 55+ (${stats.age55Count})`],
+                ['rate_watch', `Rate Watch ≥ ${fmtRate(minRateWatch)}`],
+                ['age_55', `Age 55+ (${stats.age55Count.toLocaleString()})`],
                 ['arm_heloc', 'ARM / HELOC'],
                 ['ins_renewal', 'Insurance Renewing ≤ 60d'],
                 ['follow_ups', 'Follow-Ups Due'],
-                ['needs_review', `Needs Review (${stats.reviewCount})`],
-                ['archived', `Archived (${stats.archivedCount})`],
+                ['needs_review', `Needs Review (${stats.reviewCount.toLocaleString()})`],
+                ['archived', `Archived (${stats.archivedCount.toLocaleString()})`],
               ] as [SmartFilter, string][]
             ).map(([k, label]) => (
               <button
@@ -663,10 +664,10 @@ function ContactsWorkspace() {
               value={agentFilter}
               onChange={(e) => setAgentFilter(e.target.value)}
             >
-              <option value="all">All Agents ({entries.length})</option>
+              <option value="all">All Agents ({entries.length.toLocaleString()})</option>
               {agentOptions.map(([ag, cnt]) => (
                 <option key={ag} value={ag}>
-                  {ag} ({cnt})
+                  {ag} ({cnt.toLocaleString()})
                 </option>
               ))}
             </select>
@@ -699,13 +700,18 @@ function ContactsWorkspace() {
 
             {smartFilter === 'rate_watch' && (
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.84rem' }}>
-                <span>Min Rate %:</span>
-                <input
-                  type="number"
-                  step="0.125"
-                  style={{ ...crmStyles.input, width: '78px' }}
+                <span>Min Rate:</span>
+                <NumericFormat
+                  style={{ ...crmStyles.input, width: '92px' }}
                   value={minRateWatch}
-                  onChange={(e) => setMinRateWatch(Number(e.target.value) || 0)}
+                  decimalScale={3}
+                  fixedDecimalScale
+                  suffix="%"
+                  allowNegative={false}
+                  onValueChange={(v, src) => {
+                    if (src.source !== 'event') return;
+                    setMinRateWatch(v.floatValue ?? 0);
+                  }}
                 />
               </div>
             )}

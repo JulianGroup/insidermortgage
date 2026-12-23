@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericFormat } from 'react-number-format';
 import {
   decryptSsn,
   encryptSsn,
   formatSsn,
-  maskSsn,
   normalizeSsnDigits,
   type UnlockedVault,
 } from '../../lib/crmCrypto';
@@ -99,6 +99,7 @@ export default function ContactDetailView({
 
   // SSN reveal state per member id (stored strictly in component memory, cleared when closing)
   const [revealedSsns, setRevealedSsns] = useState<Record<string, { digits: string; showFull: boolean }>>({});
+  const [pendingRevealAll, setPendingRevealAll] = useState(false);
   const [editingSsnFor, setEditingSsnFor] = useState<string | null>(null);
   const [ssnInput, setSsnInput] = useState('');
 
@@ -251,27 +252,54 @@ export default function ContactDetailView({
     }
   };
 
-  const handleRevealSsn = async (member: CrmPerson) => {
-    if (!member.ssnVault) return;
-    if (!vault) {
-      onOpenVault();
-      return;
-    }
+  const revealAllHouseholdSsns = useCallback(async (activeVault: UnlockedVault) => {
+    const membersWithSsn = (draft.members || []).filter((m) => Boolean(m.ssnVault));
+    if (membersWithSsn.length === 0) return;
     try {
-      const digits = await decryptSsn(member.ssnVault, vault);
-      setRevealedSsns((prev) => ({
-        ...prev,
-        [member.id]: { digits, showFull: false },
-      }));
+      const entries = await Promise.all(
+        membersWithSsn.map(async (m) => {
+          const digits = await decryptSsn(m.ssnVault!, activeVault);
+          return [m.id, { digits, showFull: true }] as const;
+        })
+      );
+      setRevealedSsns((prev) => {
+        const next = { ...prev };
+        for (const [id, val] of entries) next[id] = val;
+        return next;
+      });
+      const names = membersWithSsn
+        .map((m) => `${m.firstName} ${m.lastName}`.trim() || 'Member')
+        .join(', ');
       await logAuditEvent(
         'ssn_reveal',
         draft.id,
-        `Decoded SSN for ${member.firstName} ${member.lastName}`,
+        `Decoded SSNs for ${names}`,
         userEmail
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not decrypt SSN.');
+      setError(err instanceof Error ? err.message : 'Could not decrypt SSNs. Verify key file matches.');
     }
+  }, [draft.id, draft.members, userEmail]);
+
+  // If the user clicked Reveal while locked (or unlocked the vault while viewing a household),
+  // automatically reveal all borrowers' SSNs once the vault is unlocked — one unlock reveals all!
+  useEffect(() => {
+    if (vault && pendingRevealAll) {
+      setPendingRevealAll(false);
+      revealAllHouseholdSsns(vault);
+    }
+    if (!vault) {
+      setRevealedSsns({});
+    }
+  }, [vault, pendingRevealAll, revealAllHouseholdSsns]);
+
+  const handleRevealAllSsns = async () => {
+    if (!vault) {
+      setPendingRevealAll(true);
+      onOpenVault();
+      return;
+    }
+    await revealAllHouseholdSsns(vault);
   };
 
   const handleSaveMemberSsn = async (memberId: string) => {
@@ -290,10 +318,10 @@ export default function ContactDetailView({
         ...prev,
         members: prev.members.map((m) => (m.id === memberId ? { ...m, ssnVault: blob } : m)),
       }));
-      setRevealedSsns((prev) => ({ ...prev, [memberId]: { digits, showFull: false } }));
+      setRevealedSsns((prev) => ({ ...prev, [memberId]: { digits, showFull: true } }));
       setEditingSsnFor(null);
       setSsnInput('');
-      setFeedback('SSN encrypted with AES-256-GCM. Click "Save Changes" to persist.');
+      setFeedback('SSN encrypted. Click "Save Changes *" to persist.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not encrypt SSN.');
     }
@@ -1682,7 +1710,9 @@ export default function ContactDetailView({
                       type="button"
                       style={{ ...crmStyles.btnDanger, padding: '0.28rem 0.6rem', fontSize: '0.78rem' }}
                       onClick={() => {
-                        if (!window.confirm('Remove this person from the household? (Tip: use Split Member to move them to their own household.)')) return;
+                        const memberLabel =
+                          `${member.firstName} ${member.lastName}`.trim() || `Member ${mIdx + 1}`;
+                        if (!window.confirm(`Remove "${memberLabel}" from this household? (Tip: use Split Member to move them to their own household.)`)) return;
                         updateDraft((p) => ({
                           ...p,
                           members: p.members.filter((x) => x.id !== member.id),
@@ -1694,8 +1724,8 @@ export default function ContactDetailView({
                   )}
                 </div>
 
-                {/* Core identity fields */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem' }}>
+                {/* Core identity fields (including compact SSN right next to DOB) */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '0.75rem' }}>
                   <div>
                     <label style={crmStyles.label}>First Name</label>
                     <input
@@ -1728,6 +1758,120 @@ export default function ContactDetailView({
                       value={member.dob || ''}
                       onChange={(e) => updateMember(member.id, { dob: e.target.value })}
                     />
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>SSN</label>
+                    {editingSsnFor === member.id ? (
+                      <div style={{ display: 'flex', gap: '0.3rem', alignItems: 'center' }}>
+                        <input
+                          style={{ ...crmStyles.input, padding: '0.45rem 0.5rem', fontSize: '0.84rem' }}
+                          placeholder="123-45-6789"
+                          value={ssnInput}
+                          onChange={(e) => setSsnInput(e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          style={{ ...crmStyles.btnPrimary, padding: '0.42rem 0.55rem', fontSize: '0.76rem' }}
+                          onClick={() => handleSaveMemberSsn(member.id)}
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          style={{ ...crmStyles.btnSecondary, padding: '0.42rem 0.45rem', fontSize: '0.76rem' }}
+                          onClick={() => {
+                            setEditingSsnFor(null);
+                            setSsnInput('');
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.35rem',
+                          padding: '0.42rem 0.55rem',
+                          border: '1px solid #CBD5E1',
+                          borderRadius: '8px',
+                          background: '#F8FAFC',
+                          minHeight: '38px',
+                          boxSizing: 'border-box',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontFamily: 'monospace',
+                            fontSize: '0.88rem',
+                            fontWeight: rev ? 700 : 500,
+                            color: member.ssnVault ? (rev ? '#060A2D' : '#64748B') : '#94A3B8',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {member.ssnVault
+                            ? rev
+                              ? formatSsn(rev.digits)
+                              : '•••-••-••••'
+                            : 'None'}
+                        </span>
+                        <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center' }}>
+                          {member.ssnVault && !rev && (
+                            <button
+                              type="button"
+                              title={
+                                vault
+                                  ? 'Reveal SSNs for all borrowers in this household'
+                                  : 'Unlock SSN Vault once to reveal all borrowers'
+                              }
+                              style={{ ...crmStyles.btnSecondary, padding: '0.18rem 0.45rem', fontSize: '0.73rem' }}
+                              onClick={handleRevealAllSsns}
+                            >
+                              Reveal
+                            </button>
+                          )}
+                          {rev && (
+                            <>
+                              <button
+                                type="button"
+                                style={{ ...crmStyles.btnSecondary, padding: '0.18rem 0.4rem', fontSize: '0.72rem' }}
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(formatSsn(rev.digits));
+                                  setFeedback('SSN copied to clipboard.');
+                                }}
+                              >
+                                Copy
+                              </button>
+                              <button
+                                type="button"
+                                style={{ ...crmStyles.btnSecondary, padding: '0.18rem 0.4rem', fontSize: '0.72rem' }}
+                                onClick={() => setRevealedSsns({})}
+                              >
+                                Hide
+                              </button>
+                            </>
+                          )}
+                          {isOwner && (
+                            <button
+                              type="button"
+                              style={{ ...crmStyles.btnSecondary, padding: '0.18rem 0.4rem', fontSize: '0.72rem' }}
+                              onClick={() => {
+                                if (!vault) {
+                                  onOpenVault();
+                                  return;
+                                }
+                                setEditingSsnFor(member.id);
+                                setSsnInput('');
+                              }}
+                            >
+                              {member.ssnVault ? 'Edit' : '+ Add'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1781,110 +1925,6 @@ export default function ContactDetailView({
                           </a>
                         ))}
                       </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* AES-256-GCM SSN Vault Row */}
-                <div style={{ marginTop: '0.85rem', padding: '0.65rem 0.85rem', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
-                  <div style={{ fontSize: '0.86rem' }}>
-                    <strong>SSN (AES-256-GCM):</strong>{' '}
-                    {member.ssnVault ? (
-                      rev ? (
-                        <span style={{ fontFamily: 'monospace', fontSize: '0.95rem', fontWeight: 700, color: '#060A2D' }}>
-                          {rev.showFull ? formatSsn(rev.digits) : maskSsn(rev.digits)}
-                        </span>
-                      ) : (
-                        <span style={{ color: '#475569' }}>
-                          Encrypted (Key: {member.ssnVault.keyId})
-                        </span>
-                      )
-                    ) : (
-                      <span style={{ color: '#94A3B8' }}>Not stored</span>
-                    )}
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {editingSsnFor === member.id ? (
-                      <>
-                        <input
-                          style={{ ...crmStyles.input, width: '140px', padding: '0.32rem 0.5rem' }}
-                          placeholder="123-45-6789"
-                          value={ssnInput}
-                          onChange={(e) => setSsnInput(e.target.value)}
-                        />
-                        <button
-                          type="button"
-                          style={{ ...crmStyles.btnPrimary, padding: '0.35rem 0.65rem', fontSize: '0.8rem' }}
-                          onClick={() => handleSaveMemberSsn(member.id)}
-                        >
-                          Encrypt
-                        </button>
-                        <button
-                          type="button"
-                          style={{ ...crmStyles.btnSecondary, padding: '0.35rem 0.65rem', fontSize: '0.8rem' }}
-                          onClick={() => {
-                            setEditingSsnFor(null);
-                            setSsnInput('');
-                          }}
-                        >
-                          Cancel
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        {member.ssnVault && !rev && (
-                          <button
-                            type="button"
-                            style={{ ...crmStyles.btnSecondary, padding: '0.32rem 0.65rem', fontSize: '0.8rem' }}
-                            onClick={() => handleRevealSsn(member)}
-                          >
-                            {vault ? 'Decode SSN' : 'Unlock Vault to Decode'}
-                          </button>
-                        )}
-                        {rev && (
-                          <>
-                            <button
-                              type="button"
-                              style={{ ...crmStyles.btnSecondary, padding: '0.32rem 0.65rem', fontSize: '0.8rem' }}
-                              onClick={() =>
-                                setRevealedSsns((p) => ({
-                                  ...p,
-                                  [member.id]: { ...rev, showFull: !rev.showFull },
-                                }))
-                              }
-                            >
-                              {rev.showFull ? 'Mask' : 'Show Full'}
-                            </button>
-                            <button
-                              type="button"
-                              style={{ ...crmStyles.btnSecondary, padding: '0.32rem 0.65rem', fontSize: '0.8rem' }}
-                              onClick={() => {
-                                navigator.clipboard?.writeText(formatSsn(rev.digits));
-                                setFeedback('SSN copied to clipboard.');
-                              }}
-                            >
-                              Copy
-                            </button>
-                          </>
-                        )}
-                        {isOwner && (
-                          <button
-                            type="button"
-                            style={{ ...crmStyles.btnSecondary, padding: '0.32rem 0.65rem', fontSize: '0.8rem' }}
-                            onClick={() => {
-                              if (!vault) {
-                                onOpenVault();
-                                return;
-                              }
-                              setEditingSsnFor(member.id);
-                              setSsnInput('');
-                            }}
-                          >
-                            {member.ssnVault ? 'Update SSN' : '+ Add SSN'}
-                          </button>
-                        )}
-                      </>
                     )}
                   </div>
                 </div>
@@ -2393,7 +2433,8 @@ export default function ContactDetailView({
                       type="button"
                       style={{ ...crmStyles.btnDanger, padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}
                       onClick={() => {
-                        if (!window.confirm('Remove this property card?')) return;
+                        const propAddress = prop.street?.trim() || prop.city?.trim() || 'this property';
+                        if (!window.confirm(`Remove property "${propAddress}"?`)) return;
                         updateDraft((p) => ({
                           ...p,
                           properties: p.properties.filter((x) => x.id !== prop.id),
@@ -2473,15 +2514,18 @@ export default function ContactDetailView({
                     </div>
                     <div>
                       <label style={crmStyles.label}>Est. Value ($)</label>
-                      <input
-                        type="number"
+                      <NumericFormat
                         style={crmStyles.input}
+                        thousandSeparator=","
+                        decimalScale={0}
+                        allowNegative={false}
                         value={prop.estimatedValue ?? ''}
-                        onChange={(e) =>
+                        onValueChange={(v, src) => {
+                          if (src.source !== 'event') return;
                           updateProperty(prop.id, {
-                            estimatedValue: e.target.value ? Number(e.target.value) : null,
-                          })
-                        }
+                            estimatedValue: v.floatValue !== undefined ? v.floatValue : null,
+                          });
+                        }}
                       />
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', paddingTop: '1.1rem' }}>
@@ -2535,34 +2579,40 @@ export default function ContactDetailView({
                         </div>
                         <div>
                           <label style={crmStyles.label}>Monthly Pmt ($)</label>
-                          <input
-                            type="number"
+                          <NumericFormat
                             style={{ ...crmStyles.input, padding: '0.38rem' }}
+                            thousandSeparator=","
+                            decimalScale={2}
+                            allowNegative={false}
                             value={prop.solar?.monthlyPayment ?? ''}
-                            onChange={(e) =>
+                            onValueChange={(v, src) => {
+                              if (src.source !== 'event') return;
                               updateProperty(prop.id, {
                                 solar: {
                                   ...prop.solar,
-                                  monthlyPayment: e.target.value ? Number(e.target.value) : null,
+                                  monthlyPayment: v.floatValue !== undefined ? v.floatValue : null,
                                 },
-                              })
-                            }
+                              });
+                            }}
                           />
                         </div>
                         <div>
                           <label style={crmStyles.label}>Payoff Balance ($)</label>
-                          <input
-                            type="number"
+                          <NumericFormat
                             style={{ ...crmStyles.input, padding: '0.38rem' }}
+                            thousandSeparator=","
+                            decimalScale={0}
+                            allowNegative={false}
                             value={prop.solar?.payoffBalance ?? ''}
-                            onChange={(e) =>
+                            onValueChange={(v, src) => {
+                              if (src.source !== 'event') return;
                               updateProperty(prop.id, {
                                 solar: {
                                   ...prop.solar,
-                                  payoffBalance: e.target.value ? Number(e.target.value) : null,
+                                  payoffBalance: v.floatValue !== undefined ? v.floatValue : null,
                                 },
-                              })
-                            }
+                              });
+                            }}
                           />
                         </div>
                       </div>
@@ -2623,18 +2673,21 @@ export default function ContactDetailView({
                             </div>
                             <div>
                               <label style={crmStyles.label}>Annual Premium ($)</label>
-                              <input
-                                type="number"
+                              <NumericFormat
                                 style={{ ...crmStyles.input, padding: '0.38rem' }}
+                                thousandSeparator=","
+                                decimalScale={2}
+                                allowNegative={false}
                                 value={prop.insurance?.annualPremium ?? ''}
-                                onChange={(e) =>
+                                onValueChange={(v, src) => {
+                                  if (src.source !== 'event') return;
                                   updateProperty(prop.id, {
                                     insurance: {
                                       ...prop.insurance,
-                                      annualPremium: e.target.value ? Number(e.target.value) : null,
+                                      annualPremium: v.floatValue !== undefined ? v.floatValue : null,
                                     },
-                                  })
-                                }
+                                  });
+                                }}
                               />
                             </div>
                             <div>
@@ -3049,20 +3102,23 @@ export default function ContactDetailView({
                               </div>
                               <div>
                                 <label style={crmStyles.label}>Monthly Dues ($)</label>
-                                <input
-                                  type="number"
+                                <NumericFormat
                                   style={{ ...crmStyles.input, padding: '0.38rem' }}
+                                  thousandSeparator=","
+                                  decimalScale={2}
+                                  allowNegative={false}
                                   value={prop.hoa?.monthlyDues ?? ''}
-                                  onChange={(e) =>
+                                  onValueChange={(v, src) => {
+                                    if (src.source !== 'event') return;
                                     updateProperty(prop.id, {
                                       hoa: {
                                         ...prop.hoa,
-                                        monthlyDues: e.target.value ? Number(e.target.value) : null,
-                                        noHoa: e.target.value ? false : prop.hoa?.noHoa,
-                                        hasHoa: e.target.value ? true : prop.hoa?.hasHoa || false,
+                                        monthlyDues: v.floatValue !== undefined ? v.floatValue : null,
+                                        noHoa: v.floatValue !== undefined ? false : prop.hoa?.noHoa,
+                                        hasHoa: v.floatValue !== undefined ? true : prop.hoa?.hasHoa || false,
                                       },
-                                    })
-                                  }
+                                    });
+                                  }}
                                 />
                               </div>
                             </div>
@@ -3187,31 +3243,37 @@ export default function ContactDetailView({
                 </div>
                 <div>
                   <label style={crmStyles.label}>Loan Amount ($)</label>
-                  <input
-                    type="number"
+                  <NumericFormat
                     style={crmStyles.input}
+                    thousandSeparator=","
+                    decimalScale={0}
+                    allowNegative={false}
                     value={loanForm.loanAmount ?? ''}
-                    onChange={(e) =>
+                    onValueChange={(v, src) => {
+                      if (src.source !== 'event') return;
                       setLoanForm({
                         ...loanForm,
-                        loanAmount: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
+                        loanAmount: v.floatValue !== undefined ? v.floatValue : null,
+                      });
+                    }}
                   />
                 </div>
                 <div>
                   <label style={crmStyles.label}>Rate (%)</label>
-                  <input
-                    type="number"
-                    step="0.001"
+                  <NumericFormat
                     style={crmStyles.input}
+                    decimalScale={3}
+                    fixedDecimalScale
+                    suffix="%"
+                    allowNegative={false}
                     value={loanForm.rate ?? ''}
-                    onChange={(e) =>
+                    onValueChange={(v, src) => {
+                      if (src.source !== 'event') return;
                       setLoanForm({
                         ...loanForm,
-                        rate: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
+                        rate: v.floatValue !== undefined ? v.floatValue : null,
+                      });
+                    }}
                   />
                 </div>
                 <div>
@@ -3276,16 +3338,19 @@ export default function ContactDetailView({
                 </div>
                 <div>
                   <label style={crmStyles.label}>Appraised Value ($)</label>
-                  <input
-                    type="number"
+                  <NumericFormat
                     style={crmStyles.input}
+                    thousandSeparator=","
+                    decimalScale={0}
+                    allowNegative={false}
                     value={loanForm.appraisedValue ?? ''}
-                    onChange={(e) =>
+                    onValueChange={(v, src) => {
+                      if (src.source !== 'event') return;
                       setLoanForm({
                         ...loanForm,
-                        appraisedValue: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
+                        appraisedValue: v.floatValue !== undefined ? v.floatValue : null,
+                      });
+                    }}
                   />
                 </div>
               </div>
@@ -3378,7 +3443,7 @@ export default function ContactDetailView({
                           <div>{fmtCurrency(tx.appraisedValue)}</div>
                           {tx.ltv !== null && (
                             <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
-                              LTV: {tx.ltv}%
+                              LTV: {fmtRate(tx.ltv)}
                             </div>
                           )}
                         </td>
@@ -3505,45 +3570,54 @@ export default function ContactDetailView({
                                 </div>
                                 <div>
                                   <label style={crmStyles.label}>Loan Amount ($)</label>
-                                  <input
-                                    type="number"
+                                  <NumericFormat
                                     style={crmStyles.input}
+                                    thousandSeparator=","
+                                    decimalScale={0}
+                                    allowNegative={false}
                                     value={editLoanForm.loanAmount ?? ''}
-                                    onChange={(e) =>
+                                    onValueChange={(v, src) => {
+                                      if (src.source !== 'event') return;
                                       setEditLoanForm({
                                         ...editLoanForm,
-                                        loanAmount: e.target.value ? Number(e.target.value) : null,
-                                      })
-                                    }
+                                        loanAmount: v.floatValue !== undefined ? v.floatValue : null,
+                                      });
+                                    }}
                                   />
                                 </div>
                                 <div>
                                   <label style={crmStyles.label}>Rate (%)</label>
-                                  <input
-                                    type="number"
-                                    step="0.001"
+                                  <NumericFormat
                                     style={crmStyles.input}
+                                    decimalScale={3}
+                                    fixedDecimalScale
+                                    suffix="%"
+                                    allowNegative={false}
                                     value={editLoanForm.rate ?? ''}
-                                    onChange={(e) =>
+                                    onValueChange={(v, src) => {
+                                      if (src.source !== 'event') return;
                                       setEditLoanForm({
                                         ...editLoanForm,
-                                        rate: e.target.value ? Number(e.target.value) : null,
-                                      })
-                                    }
+                                        rate: v.floatValue !== undefined ? v.floatValue : null,
+                                      });
+                                    }}
                                   />
                                 </div>
                                 <div>
                                   <label style={crmStyles.label}>P&amp;I Payment ($)</label>
-                                  <input
-                                    type="number"
+                                  <NumericFormat
                                     style={crmStyles.input}
+                                    thousandSeparator=","
+                                    decimalScale={0}
+                                    allowNegative={false}
                                     value={editLoanForm.piPayment ?? ''}
-                                    onChange={(e) =>
+                                    onValueChange={(v, src) => {
+                                      if (src.source !== 'event') return;
                                       setEditLoanForm({
                                         ...editLoanForm,
-                                        piPayment: e.target.value ? Number(e.target.value) : null,
-                                      })
-                                    }
+                                        piPayment: v.floatValue !== undefined ? v.floatValue : null,
+                                      });
+                                    }}
                                   />
                                 </div>
                                 <div>
@@ -3600,16 +3674,19 @@ export default function ContactDetailView({
                                 </div>
                                 <div>
                                   <label style={crmStyles.label}>Appraised Value ($)</label>
-                                  <input
-                                    type="number"
+                                  <NumericFormat
                                     style={crmStyles.input}
+                                    thousandSeparator=","
+                                    decimalScale={0}
+                                    allowNegative={false}
                                     value={editLoanForm.appraisedValue ?? ''}
-                                    onChange={(e) =>
+                                    onValueChange={(v, src) => {
+                                      if (src.source !== 'event') return;
                                       setEditLoanForm({
                                         ...editLoanForm,
-                                        appraisedValue: e.target.value ? Number(e.target.value) : null,
-                                      })
-                                    }
+                                        appraisedValue: v.floatValue !== undefined ? v.floatValue : null,
+                                      });
+                                    }}
                                   />
                                 </div>
                                 <div>

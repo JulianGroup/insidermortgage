@@ -18,6 +18,7 @@ import {
   normalizeAgentName,
 } from '../crmTypes';
 import { parsePointWorkbook } from '../crmPointParser';
+import { fmtCurrency, fmtRate } from '../../admin/contacts/crmStyles';
 
 describe('crmCrypto — Zero-Knowledge AES-256-GCM SSN Vault', () => {
   it('generates a passphrase-wrapped key file, unlocks, encrypts & decrypts SSNs accurately', async () => {
@@ -100,6 +101,15 @@ describe('crmTypes — Agent Normalization & Age 55+', () => {
     expect(getHoaState({ ...empty, noHoa: true })).toBe('no_hoa');
     expect(getHoaState({ ...empty, name: 'Rancho Bernardo HOA' })).toBe('has_hoa');
     expect(getHoaState({ ...empty, monthlyDues: 275 })).toBe('has_hoa');
+  });
+
+  it('formats mortgage numbers with commas and percentages to x.xxx%', () => {
+    expect(fmtCurrency(1825000)).toBe('$1,825,000');
+    expect(fmtCurrency(976040)).toBe('$976,040');
+    expect(fmtRate(7)).toBe('7.000%');
+    expect(fmtRate(7.25)).toBe('7.250%');
+    expect(fmtRate(7.374)).toBe('7.374%');
+    expect(fmtRate(53.48)).toBe('53.480%');
   });
 });
 

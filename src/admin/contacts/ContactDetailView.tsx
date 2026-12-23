@@ -960,8 +960,11 @@ export default function ContactDetailView({
                 </span>
               )}
               {draft.trust?.hasTrust && (
-                <span style={{ ...crmStyles.badge, background: '#FEF3C7', color: '#92400E' }}>
-                  Trust: {draft.trust.trustName || 'Yes'}
+                <span
+                  title={draft.trust.vesting || draft.trust.trustName || 'Held in Trust'}
+                  style={{ ...crmStyles.badge, background: '#FEF3C7', color: '#92400E' }}
+                >
+                  Trust
                 </span>
               )}
               {(draft.reviewFlags || []).map((rf) => (
@@ -2262,7 +2265,7 @@ export default function ContactDetailView({
 
             <div style={crmStyles.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <h3 style={{ margin: 0, color: '#060A2D' }}>Family Trust</h3>
+                <h3 style={{ margin: 0, color: '#060A2D' }}>Vesting</h3>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
@@ -2270,65 +2273,82 @@ export default function ContactDetailView({
                     onChange={(e) =>
                       updateDraft((p) => ({
                         ...p,
-                        trust: { ...p.trust, hasTrust: e.target.checked },
-                      }))
-                    }
-                  />
-                  Has Trust (Y/N)
-                </label>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.6rem' }}>
-                <div>
-                  <label style={crmStyles.label}>Name of Trust</label>
-                  <input
-                    style={crmStyles.input}
-                    placeholder="e.g. The Smith Family Revocable Trust dated 04/12/2018"
-                    value={draft.trust?.trustName || ''}
-                    onChange={(e) =>
-                      updateDraft((p) => ({
-                        ...p,
                         trust: {
                           ...p.trust,
-                          trustName: e.target.value,
-                          hasTrust: e.target.value.trim() ? true : p.trust.hasTrust,
+                          hasTrust: e.target.checked,
+                          trustName: e.target.checked
+                            ? p.trust?.vesting ?? p.trust?.trustName ?? ''
+                            : '',
                         },
                       }))
                     }
                   />
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
-                  <div>
-                    <label style={crmStyles.label}>Trust Date</label>
-                    <input
-                      type="date"
-                      style={crmStyles.input}
-                      value={draft.trust?.trustDate || ''}
-                      onChange={(e) =>
-                        updateDraft((p) => ({
-                          ...p,
-                          trust: { ...p.trust, trustDate: e.target.value },
-                        }))
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label style={crmStyles.label}>Trustees</label>
-                    <input
-                      style={crmStyles.input}
-                      value={draft.trust?.trustees || ''}
-                      onChange={(e) =>
-                        updateDraft((p) => ({
-                          ...p,
-                          trust: { ...p.trust, trustees: e.target.value },
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
+                  Trust
+                </label>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.6rem' }}>
                 <div>
-                  <label style={crmStyles.label}>Trust Notes</label>
+                  <label style={crmStyles.label}>
+                    {draft.trust?.hasTrust ? 'Full Trust Vesting / Name of Trust' : 'Title Vesting'}
+                  </label>
+                  <textarea
+                    rows={3}
+                    style={{ ...crmStyles.input, fontFamily: 'inherit', resize: 'vertical', lineHeight: 1.4 }}
+                    placeholder={
+                      draft.trust?.hasTrust
+                        ? 'e.g. Jack and Jill, Trustees of The Smith Family Revocable Trust dated 04/12/2018'
+                        : 'e.g. Jack and Jill, Husband and Wife as Community Property with Right of Survivorship'
+                    }
+                    value={draft.trust?.vesting ?? draft.trust?.trustName ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateDraft((p) => ({
+                        ...p,
+                        trust: {
+                          ...p.trust,
+                          vesting: val,
+                          trustName: p.trust?.hasTrust ? val : '',
+                        },
+                      }));
+                    }}
+                  />
+                </div>
+                {draft.trust?.hasTrust && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <div>
+                      <label style={crmStyles.label}>Trust Date</label>
+                      <input
+                        type="date"
+                        style={crmStyles.input}
+                        value={draft.trust?.trustDate || ''}
+                        onChange={(e) =>
+                          updateDraft((p) => ({
+                            ...p,
+                            trust: { ...p.trust, trustDate: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label style={crmStyles.label}>Trustees</label>
+                      <input
+                        style={crmStyles.input}
+                        value={draft.trust?.trustees || ''}
+                        onChange={(e) =>
+                          updateDraft((p) => ({
+                            ...p,
+                            trust: { ...p.trust, trustees: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <label style={crmStyles.label}>Vesting Notes</label>
                   <input
                     style={crmStyles.input}
+                    placeholder="e.g. Estate attorney, separate vesting on investment properties, etc."
                     value={draft.trust?.notes || ''}
                     onChange={(e) =>
                       updateDraft((p) => ({

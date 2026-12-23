@@ -152,6 +152,7 @@ export interface CrmPerson {
 
 export interface CrmTrustInfo {
   hasTrust: boolean;
+  vesting?: string; // Full title vesting (e.g. "Jack and Jill, Husband and Wife as Community Property with Right of Survivorship" or full trust vesting)
   trustName: string;
   trustDate: string;
   trustees: string;
@@ -429,6 +430,7 @@ export function createEmptyHoa(): CrmHoaInfo {
 export function createEmptyTrust(): CrmTrustInfo {
   return {
     hasTrust: false,
+    vesting: '',
     trustName: '',
     trustDate: '',
     trustees: '',

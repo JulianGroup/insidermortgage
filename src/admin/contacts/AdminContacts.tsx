@@ -1,0 +1,1006 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import AdminGuard from '../AdminGuard';
+import { useAdminAuth } from '../AuthContext';
+import { VAULT_AUTO_LOCK_MS, type UnlockedVault } from '../../lib/crmCrypto';
+import {
+  buildSafeContactsCsv,
+  bulkSetContactStatus,
+  loadContact,
+  loadCrmMeta,
+  loadDirectoryIndex,
+  loadWebsiteLeads,
+  mergeHouseholds,
+  saveContact,
+} from '../../lib/crmService';
+import {
+  CONTACT_ROLE_OPTIONS,
+  DEFAULT_HOBBIES,
+  createEmptyContact,
+  isAge55Plus,
+  type ContactRole,
+  type CrmContact,
+  type CrmIndexEntry,
+  type CrmMetaDoc,
+  type WebsiteLead,
+} from '../../lib/crmTypes';
+import { crmStyles, fmtRate } from './crmStyles';
+import SsnVaultModal from './SsnVaultModal';
+import PointImportModal from './PointImportModal';
+import ContactDetailView from './ContactDetailView';
+import WebsiteLeadsTab from './WebsiteLeadsTab';
+import BulkCleanupTab from './BulkCleanupTab';
+
+type MainTab = 'directory' | 'leads' | 'cleanup';
+type SmartFilter =
+  | 'active'
+  | 'clients'
+  | 'partners'
+  | 'rate_watch'
+  | 'age_55'
+  | 'arm_heloc'
+  | 'ins_renewal'
+  | 'follow_ups'
+  | 'needs_review'
+  | 'archived';
+
+const PAGE_SIZE = 50;
+
+function ContactsWorkspace() {
+  const { user, profile, isOwner, logout } = useAdminAuth();
+
+  // Enforce Option 1 MFA: Google Sign-In required for Contact Database
+  // Verify actual ID token signInProvider to match firestore.rules exactly
+  const [isGoogleProvider, setIsGoogleProvider] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setIsGoogleProvider(false);
+      return;
+    }
+    if (typeof user.getIdTokenResult === 'function') {
+      user
+        .getIdTokenResult()
+        .then((res: { signInProvider?: string | null }) => {
+          if (active) setIsGoogleProvider(res?.signInProvider === 'google.com');
+        })
+        .catch(() => {
+          if (active) {
+            const providers = (user.providerData || []).map((p: { providerId?: string }) => p.providerId);
+            setIsGoogleProvider(providers.includes('google.com'));
+          }
+        });
+    } else {
+      const providers = (user.providerData || []).map((p: { providerId?: string }) => p.providerId);
+      setIsGoogleProvider(providers.includes('google.com'));
+    }
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const [mainTab, setMainTab] = useState<MainTab>('directory');
+  const [entries, setEntries] = useState<CrmIndexEntry[]>([]);
+  const [meta, setMeta] = useState<CrmMetaDoc>({ customHobbies: [], customTags: [], totalShards: 10 });
+  const [leads, setLeads] = useState<WebsiteLead[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [leadsLoading, setLeadsLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  // Selected contact detail view
+  const [selectedContact, setSelectedContact] = useState<CrmContact | null>(null);
+  const [loadingContact, setLoadingContact] = useState(false);
+
+  // Filters
+  const [smartFilter, setSmartFilter] = useState<SmartFilter>('active');
+  const [search, setSearch] = useState('');
+  const [agentFilter, setAgentFilter] = useState('all');
+  const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [hobbyFilter, setHobbyFilter] = useState('all');
+  const [minRateWatch, setMinRateWatch] = useState<number>(6.25);
+  const [includeUnfundedOnly, setIncludeUnfundedOnly] = useState(false);
+  const [page, setPage] = useState(1);
+
+  // Multi-select for quick bulk archive / merge
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  // Modals & SSN Vault (kept strictly in JS memory with idle auto-lock)
+  const [vault, setVault] = useState<UnlockedVault | null>(null);
+  const [vaultModalOpen, setVaultModalOpen] = useState(false);
+  const [vaultModalMode, setVaultModalMode] = useState<'unlock' | 'create'>('unlock');
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const lastActivityRef = useRef<number>(Date.now());
+
+  const defaultOwnerAgent = useMemo(() => {
+    const em = (profile?.email || '').toLowerCase();
+    if (em.includes('david') || em.includes('dsider')) return 'David Sider';
+    return 'Rakesh Jain';
+  }, [profile]);
+
+  // Idle auto-lock timer for SSN Vault
+  useEffect(() => {
+    if (!vault) return;
+    const touch = () => {
+      lastActivityRef.current = Date.now();
+    };
+    window.addEventListener('click', touch);
+    window.addEventListener('keydown', touch);
+    const interval = window.setInterval(() => {
+      if (Date.now() - lastActivityRef.current > VAULT_AUTO_LOCK_MS) {
+        setVault(null);
+      }
+    }, 30_000);
+    return () => {
+      window.removeEventListener('click', touch);
+      window.removeEventListener('keydown', touch);
+      window.clearInterval(interval);
+    };
+  }, [vault]);
+
+  const fetchAll = useCallback(async () => {
+    if (isGoogleProvider !== true) {
+      if (isGoogleProvider === false) setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const [idx, metaDoc] = await Promise.all([loadDirectoryIndex(), loadCrmMeta()]);
+      setEntries(idx);
+      setMeta(metaDoc);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not load Contact Database. Ensure Firestore rules are deployed and you signed in with Google.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [isGoogleProvider]);
+
+  const fetchLeads = useCallback(async () => {
+    if (isGoogleProvider !== true) return;
+    setLeadsLoading(true);
+    try {
+      const list = await loadWebsiteLeads();
+      setLeads(list);
+    } catch {
+      // ignore if leads empty
+    } finally {
+      setLeadsLoading(false);
+    }
+  }, [isGoogleProvider]);
+
+  useEffect(() => {
+    fetchAll();
+    fetchLeads();
+  }, [fetchAll, fetchLeads]);
+
+  const openContactById = async (id: string) => {
+    setLoadingContact(true);
+    setError('');
+    try {
+      const c = await loadContact(id);
+      if (c) {
+        setSelectedContact(c);
+        setMainTab('directory');
+      } else {
+        setError('Contact record could not be found.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to open contact.');
+    } finally {
+      setLoadingContact(false);
+    }
+  };
+
+  const handleCreateNewContact = async () => {
+    const blank = createEmptyContact(defaultOwnerAgent, profile.email);
+    blank.displayName = 'New Contact';
+    setSelectedContact(blank);
+    setMainTab('directory');
+  };
+
+  // Unique agent dropdown list
+  const agentOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of entries) {
+      const ag = e.primaryAgent || 'Unassigned';
+      counts.set(ag, (counts.get(ag) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [entries]);
+
+  const allHobbyOptions = useMemo(
+    () => [...new Set([...DEFAULT_HOBBIES, ...(meta.customHobbies || [])])].sort(),
+    [meta.customHobbies]
+  );
+
+  // Filtered directory list
+  const filteredEntries = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const in60Days = new Date(Date.now() + 60 * 86400 * 1000).toISOString().slice(0, 10);
+
+    return entries.filter((e) => {
+      // Smart filter bucket
+      if (smartFilter === 'archived') {
+        if (e.status !== 'archived') return false;
+      } else {
+        if (e.status === 'archived') return false;
+        if (!includeUnfundedOnly && smartFilter === 'active' && e.fundedCount === 0 && e.unfundedCount > 0 && e.roles.every((r) => r === 'client')) {
+          return false;
+        }
+        if (smartFilter === 'clients' && !e.roles.includes('client')) return false;
+        if (smartFilter === 'partners' && !e.roles.some((r) => r !== 'client')) return false;
+        if (smartFilter === 'rate_watch' && (e.maxActiveRate === null || e.maxActiveRate < minRateWatch)) {
+          return false;
+        }
+        if (smartFilter === 'age_55' && !(e.dobs || []).some((d) => isAge55Plus(d))) {
+          return false;
+        }
+        if (smartFilter === 'arm_heloc' && !e.hasActiveArmOrHeloc) return false;
+        if (
+          smartFilter === 'ins_renewal' &&
+          (!e.nextInsuranceRenewal || e.nextInsuranceRenewal > in60Days)
+        ) {
+          return false;
+        }
+        if (
+          smartFilter === 'follow_ups' &&
+          (!e.nextFollowUpDate || e.nextFollowUpDate > todayIso)
+        ) {
+          return false;
+        }
+        if (smartFilter === 'needs_review' && !(e.reviewFlags && e.reviewFlags.length > 0)) {
+          return false;
+        }
+      }
+
+      if (agentFilter !== 'all' && e.primaryAgent !== agentFilter) return false;
+      if (roleFilter !== 'all' && !e.roles.includes(roleFilter as ContactRole)) return false;
+      if (hobbyFilter !== 'all' && !(e.hobbies || []).includes(hobbyFilter)) return false;
+
+      if (q) {
+        const hay = [
+          e.displayName,
+          e.company,
+          e.primaryAgent,
+          ...(e.memberNames || []),
+          ...(e.emails || []),
+          ...(e.phones || []),
+          ...(e.addresses || []),
+          ...(e.tags || []),
+          ...(e.hobbies || []),
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+
+      return true;
+    });
+  }, [
+    entries,
+    smartFilter,
+    search,
+    agentFilter,
+    roleFilter,
+    hobbyFilter,
+    minRateWatch,
+    includeUnfundedOnly,
+  ]);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(1);
+    setSelectedIds([]);
+  }, [smartFilter, search, agentFilter, roleFilter, hobbyFilter, minRateWatch, includeUnfundedOnly]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+  const pagedEntries = useMemo(
+    () => filteredEntries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filteredEntries, page]
+  );
+
+  // Summary metrics
+  const stats = useMemo(() => {
+    let activeClients = 0;
+    let partners = 0;
+    let fundedTotal = 0;
+    let age55Count = 0;
+    let reviewCount = 0;
+    let archivedCount = 0;
+    for (const e of entries) {
+      if (e.status === 'archived') {
+        archivedCount++;
+        continue;
+      }
+      if (e.roles.includes('client')) activeClients++;
+      if (e.roles.some((r) => r !== 'client')) partners++;
+      fundedTotal += e.fundedCount || 0;
+      if ((e.dobs || []).some((d) => isAge55Plus(d))) age55Count++;
+      if (e.reviewFlags?.length) reviewCount++;
+    }
+    const newLeads = leads.filter((l) => (l.leadStatus || 'new') === 'new').length;
+    return { activeClients, partners, fundedTotal, age55Count, reviewCount, archivedCount, newLeads };
+  }, [entries, leads]);
+
+  const handleExportCsv = () => {
+    const csv = buildSafeContactsCsv(filteredEntries);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `insider-mortgage-contacts-${smartFilter}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleBulkSelectedStatus = async (targetStatus: 'archived' | 'active') => {
+    if (selectedIds.length === 0) return;
+    const ok = window.confirm(
+      `${targetStatus === 'archived' ? 'Archive' : 'Restore'} ${selectedIds.length} selected contact(s)?`
+    );
+    if (!ok) return;
+    setBulkBusy(true);
+    try {
+      await bulkSetContactStatus(selectedIds, targetStatus, profile.email);
+      setSelectedIds([]);
+      await fetchAll();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleMergeTwoSelected = async () => {
+    if (selectedIds.length !== 2) return;
+    const [aId, bId] = selectedIds;
+    const a = entries.find((e) => e.id === aId);
+    const b = entries.find((e) => e.id === bId);
+    const ok = window.confirm(
+      `Merge "${b?.displayName}" INTO "${a?.displayName}"?`
+    );
+    if (!ok) return;
+    setBulkBusy(true);
+    try {
+      await mergeHouseholds(aId, bId, profile.email);
+      setSelectedIds([]);
+      await fetchAll();
+      await openContactById(aId);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  // Google Sign-In Gate (Option 1 MFA)
+  if (isGoogleProvider === null) {
+    return (
+      <div style={{ padding: '4rem', textAlign: 'center', color: '#64748B' }}>
+        Verifying Google 2FA session…
+      </div>
+    );
+  }
+  if (!isGoogleProvider) {
+    return (
+      <div style={{ ...crmStyles.card, maxWidth: '540px', margin: '4rem auto', textAlign: 'center', padding: '2.25rem' }}>
+        <h2 style={{ marginTop: 0, color: '#060A2D' }}>Google 2FA Sign-In Required</h2>
+        <p style={{ color: '#475569', lineHeight: 1.6 }}>
+          To protect client records, the Contact Database requires signing in with your{' '}
+          <strong>Google account</strong> (with Google 2-Step Verification enabled) rather than
+          email/password.
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', marginTop: '1.25rem' }}>
+          <button
+            type="button"
+            style={crmStyles.btnPrimary}
+            onClick={async () => {
+              await logout();
+              window.location.replace('/admin/login/');
+            }}
+          >
+            Sign Out &amp; Continue with Google
+          </button>
+          <Link href="/admin/" style={{ ...crmStyles.btnSecondary, textDecoration: 'none' }}>
+            Back to Dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={crmStyles.page}>
+      {/* Top Bar */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
+        <div>
+          <Link href="/admin/" style={{ fontSize: '0.86rem', color: '#475569', textDecoration: 'none' }}>
+            ← Admin Dashboard
+          </Link>
+          <h1 style={{ margin: '0.25rem 0 0', fontSize: '1.75rem', color: '#060A2D' }}>
+            Contact Database &amp; Client Vault
+          </h1>
+          <div style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '0.2rem' }}>
+            Signed in with Google ({profile.email})
+            {meta.lastPointImportAt && (
+              <> · Last Point import: {new Date(meta.lastPointImportAt).toLocaleDateString()}</>
+            )}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          {/* SSN Vault Status Button */}
+          {vault ? (
+            <>
+              <span
+                style={{
+                  padding: '0.45rem 0.8rem',
+                  borderRadius: '8px',
+                  background: '#DCFCE7',
+                  color: '#166534',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                }}
+              >
+                SSN Vault Unlocked ({vault.keyId})
+              </span>
+              <button
+                type="button"
+                style={crmStyles.btnSecondary}
+                onClick={() => setVault(null)}
+              >
+                Lock Vault
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              style={crmStyles.btnSecondary}
+              onClick={() => {
+                setVaultModalMode('unlock');
+                setVaultModalOpen(true);
+              }}
+            >
+              🔒 Unlock SSN Vault
+            </button>
+          )}
+
+          {isOwner && (
+            <button
+              type="button"
+              style={crmStyles.btnSecondary}
+              onClick={() => setImportModalOpen(true)}
+            >
+              Import Point (.xlsx)
+            </button>
+          )}
+
+          <button type="button" style={crmStyles.btnSecondary} onClick={handleExportCsv}>
+            Export CSV (No SSN)
+          </button>
+
+          <button type="button" style={crmStyles.btnPrimary} onClick={handleCreateNewContact}>
+            + New Contact
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Strip */}
+      {!selectedContact && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          {[
+            { label: 'Active Households', value: stats.activeClients.toLocaleString(), color: '#060A2D' },
+            { label: 'Agents & Vendors', value: stats.partners.toLocaleString(), color: '#0369A1' },
+            { label: 'Funded Loans', value: stats.fundedTotal.toLocaleString(), color: '#15803D' },
+            { label: 'Age 55+ Households', value: stats.age55Count.toLocaleString(), color: '#B45309' },
+            { label: 'New Website Leads', value: stats.newLeads.toLocaleString(), color: '#7C3AED' },
+            { label: 'Archived', value: stats.archivedCount.toLocaleString(), color: '#64748B' },
+          ].map((k) => (
+            <div key={k.label} style={{ ...crmStyles.card, padding: '0.9rem 1rem' }}>
+              <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#64748B' }}>{k.label}</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 700, color: k.color, marginTop: '0.15rem' }}>
+                {k.value}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Top Navigation Tabs */}
+      {!selectedContact && (
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <button
+            type="button"
+            style={mainTab === 'directory' ? crmStyles.pillActive : crmStyles.pill}
+            onClick={() => setMainTab('directory')}
+          >
+            All Contacts &amp; Households ({entries.length.toLocaleString()})
+          </button>
+          <button
+            type="button"
+            style={mainTab === 'leads' ? crmStyles.pillActive : crmStyles.pill}
+            onClick={() => setMainTab('leads')}
+          >
+            Website Leads ({leads.length}){stats.newLeads > 0 ? ` · ${stats.newLeads} New` : ''}
+          </button>
+          {isOwner && (
+            <button
+              type="button"
+              style={mainTab === 'cleanup' ? crmStyles.pillActive : crmStyles.pill}
+              onClick={() => setMainTab('cleanup')}
+            >
+              Bulk Cleanup &amp; Mass Archive by LO
+            </button>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '10px', color: '#B91C1C', fontSize: '0.88rem' }}>
+          {error}
+        </div>
+      )}
+
+      {/* DETAIL VIEW */}
+      {loadingContact ? (
+        <div style={{ ...crmStyles.card, padding: '3rem', textAlign: 'center', color: '#64748B' }}>
+          Loading household profile…
+        </div>
+      ) : selectedContact ? (
+        <ContactDetailView
+          contact={selectedContact}
+          allEntries={entries}
+          customHobbies={meta.customHobbies || []}
+          customTags={meta.customTags || []}
+          vault={vault}
+          userEmail={profile.email}
+          userName={profile.name}
+          isOwner={isOwner}
+          onOpenVault={() => {
+            setVaultModalMode('unlock');
+            setVaultModalOpen(true);
+          }}
+          onBack={() => setSelectedContact(null)}
+          onSaved={(updated, idxEntry) => {
+            setSelectedContact(updated);
+            setEntries((prev) => {
+              const exists = prev.some((e) => e.id === idxEntry.id);
+              const next = exists
+                ? prev.map((e) => (e.id === idxEntry.id ? idxEntry : e))
+                : [idxEntry, ...prev];
+              return next.sort((a, b) => a.displayName.localeCompare(b.displayName));
+            });
+          }}
+          onDeleted={(id) => {
+            setSelectedContact(null);
+            setEntries((prev) => prev.filter((e) => e.id !== id));
+          }}
+          onNavigateContact={(id) => openContactById(id)}
+          onDirectoryRefresh={fetchAll}
+          onCustomHobbiesChange={(next) => setMeta((m) => ({ ...m, customHobbies: next }))}
+          onCustomTagsChange={(next) => setMeta((m) => ({ ...m, customTags: next }))}
+        />
+      ) : mainTab === 'leads' ? (
+        <WebsiteLeadsTab
+          leads={leads}
+          loading={leadsLoading}
+          userEmail={profile.email}
+          defaultAgent={defaultOwnerAgent}
+          onRefreshLeads={fetchLeads}
+          onLeadConverted={(contact) => {
+            fetchAll();
+            setSelectedContact(contact);
+            setMainTab('directory');
+          }}
+          onOpenContact={openContactById}
+        />
+      ) : mainTab === 'cleanup' ? (
+        <BulkCleanupTab
+          entries={entries}
+          userEmail={profile.email}
+          onChanged={fetchAll}
+        />
+      ) : (
+        /* MAIN DIRECTORY TABLE */
+        <div style={crmStyles.card}>
+          {/* Smart Filter Pills */}
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+            {(
+              [
+                ['active', 'All Active'],
+                ['clients', 'Clients'],
+                ['partners', 'Agents & Vendors'],
+                ['rate_watch', `Rate Watch ≥ ${minRateWatch}%`],
+                ['age_55', `Age 55+ (${stats.age55Count})`],
+                ['arm_heloc', 'ARM / HELOC'],
+                ['ins_renewal', 'Insurance Renewing ≤ 60d'],
+                ['follow_ups', 'Follow-Ups Due'],
+                ['needs_review', `Needs Review (${stats.reviewCount})`],
+                ['archived', `Archived (${stats.archivedCount})`],
+              ] as [SmartFilter, string][]
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                style={smartFilter === k ? crmStyles.pillActive : crmStyles.pill}
+                onClick={() => setSmartFilter(k)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Search & Dropdown Filters */}
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.9rem' }}>
+            <input
+              style={{ ...crmStyles.input, flex: '1 1 260px' }}
+              placeholder="Search name, former name, email, phone, address, company, hobby, tag…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+
+            <select
+              style={crmStyles.select}
+              value={agentFilter}
+              onChange={(e) => setAgentFilter(e.target.value)}
+            >
+              <option value="all">All Agents ({entries.length})</option>
+              {agentOptions.map(([ag, cnt]) => (
+                <option key={ag} value={ag}>
+                  {ag} ({cnt})
+                </option>
+              ))}
+            </select>
+
+            <select
+              style={crmStyles.select}
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+            >
+              <option value="all">All Roles</option>
+              {CONTACT_ROLE_OPTIONS.map((ro) => (
+                <option key={ro.value} value={ro.value}>
+                  {ro.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              style={crmStyles.select}
+              value={hobbyFilter}
+              onChange={(e) => setHobbyFilter(e.target.value)}
+            >
+              <option value="all">All Hobbies</option>
+              {allHobbyOptions.map((h) => (
+                <option key={h} value={h}>
+                  {h}
+                </option>
+              ))}
+            </select>
+
+            {smartFilter === 'rate_watch' && (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.84rem' }}>
+                <span>Min Rate %:</span>
+                <input
+                  type="number"
+                  step="0.125"
+                  style={{ ...crmStyles.input, width: '78px' }}
+                  value={minRateWatch}
+                  onChange={(e) => setMinRateWatch(Number(e.target.value) || 0)}
+                />
+              </div>
+            )}
+
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', color: '#475569', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={includeUnfundedOnly}
+                onChange={(e) => setIncludeUnfundedOnly(e.target.checked)}
+              />
+              Show Unfunded-Only
+            </label>
+          </div>
+
+          {/* Multi-select action strip */}
+          {selectedIds.length > 0 && (
+            <div style={{ marginBottom: '0.75rem', padding: '0.6rem 0.85rem', background: '#EEF2FF', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <strong style={{ fontSize: '0.86rem', color: '#1E3A8A' }}>
+                {selectedIds.length} selected
+              </strong>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {selectedIds.length === 2 && (
+                  <button
+                    type="button"
+                    style={crmStyles.btnPrimary}
+                    disabled={bulkBusy}
+                    onClick={handleMergeTwoSelected}
+                  >
+                    Merge These 2 Households
+                  </button>
+                )}
+                {smartFilter === 'archived' ? (
+                  <button
+                    type="button"
+                    style={crmStyles.btnSecondary}
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkSelectedStatus('active')}
+                  >
+                    Restore Selected
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    style={crmStyles.btnDanger}
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkSelectedStatus('archived')}
+                  >
+                    Archive Selected
+                  </button>
+                )}
+                <button
+                  type="button"
+                  style={crmStyles.btnSecondary}
+                  onClick={() => setSelectedIds([])}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Empty state / Prompt to import Point backup */}
+          {loading ? (
+            <div style={{ padding: '2.5rem', textAlign: 'center', color: '#64748B' }}>
+              Loading searchable contact directory…
+            </div>
+          ) : entries.length === 0 ? (
+            <div style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
+              <h3 style={{ marginTop: 0, color: '#060A2D' }}>Your Contact Database is ready</h3>
+              <p style={{ color: '#475569', maxWidth: '520px', margin: '0.5rem auto 1.25rem', lineHeight: 1.6 }}>
+                Step 1: Generate your local AES-256-GCM SSN Vault key file.
+                <br />
+                Step 2: Import your 9,861-row Point Excel backup (SSNs are encrypted locally in your browser before uploading).
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  style={crmStyles.btnAccent}
+                  onClick={() => {
+                    setVaultModalMode('create');
+                    setVaultModalOpen(true);
+                  }}
+                >
+                  1. Generate Local SSN Key File
+                </button>
+                <button
+                  type="button"
+                  style={crmStyles.btnPrimary}
+                  onClick={() => setImportModalOpen(true)}
+                >
+                  2. Import Point Backup (.xlsx)
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={{ fontSize: '0.82rem', color: '#64748B', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <span>
+                  Showing {pagedEntries.length} of {filteredEntries.length.toLocaleString()} matching households
+                </span>
+                <span>
+                  Page {page} of {totalPages}
+                </span>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+                  <thead>
+                    <tr style={{ background: '#060A2D', color: '#FFFFFF', textAlign: 'left' }}>
+                      <th style={{ padding: '0.6rem', width: '32px' }}></th>
+                      <th style={{ padding: '0.6rem 0.7rem' }}>Household / Contact</th>
+                      <th style={{ padding: '0.6rem 0.7rem' }}>Contact Info</th>
+                      <th style={{ padding: '0.6rem 0.7rem' }}>Property / City</th>
+                      <th style={{ padding: '0.6rem 0.7rem' }}>Loans &amp; Active Rate</th>
+                      <th style={{ padding: '0.6rem 0.7rem' }}>Lead Agent</th>
+                      <th style={{ padding: '0.6rem 0.7rem' }}>Signals</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedEntries.map((e) => {
+                      const checked = selectedIds.includes(e.id);
+                      const is55 = (e.dobs || []).some((d) => isAge55Plus(d));
+                      const isUnfundedOnly = e.fundedCount === 0 && e.unfundedCount > 0;
+                      return (
+                        <tr
+                          key={e.id}
+                          style={{
+                            borderBottom: '1px solid #E2E8F0',
+                            background: checked ? '#F8FAFC' : '#FFFFFF',
+                            opacity: isUnfundedOnly ? 0.65 : 1,
+                          }}
+                        >
+                          <td style={{ padding: '0.6rem' }}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setSelectedIds((prev) =>
+                                  prev.includes(e.id)
+                                    ? prev.filter((x) => x !== e.id)
+                                    : [...prev, e.id]
+                                )
+                              }
+                            />
+                          </td>
+                          <td style={{ padding: '0.6rem 0.7rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => openContactById(e.id)}
+                              style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: 0,
+                                textAlign: 'left',
+                                color: '#060A2D',
+                                fontWeight: 700,
+                                fontSize: '0.92rem',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {e.displayName}
+                            </button>
+                            <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                              {e.roles
+                                .filter((r) => r !== 'client')
+                                .map((r) => {
+                                  const ro = CONTACT_ROLE_OPTIONS.find((x) => x.value === r);
+                                  return (
+                                    <span
+                                      key={r}
+                                      style={{
+                                        ...crmStyles.badge,
+                                        background: '#E0F2FE',
+                                        color: '#0369A1',
+                                      }}
+                                    >
+                                      {ro?.label || r}
+                                    </span>
+                                  );
+                                })}
+                              {e.company && (
+                                <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
+                                  {e.company}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td style={{ padding: '0.6rem 0.7rem', fontSize: '0.8rem', color: '#334155' }}>
+                            {e.emails[0] && <div>{e.emails[0]}</div>}
+                            {e.phones[0] && <div style={{ color: '#475569' }}>{e.phones[0]}</div>}
+                            {!e.emails[0] && !e.phones[0] && <span style={{ color: '#94A3B8' }}>—</span>}
+                          </td>
+                          <td style={{ padding: '0.6rem 0.7rem', fontSize: '0.8rem', color: '#334155' }}>
+                            {e.addresses[0] || <span style={{ color: '#94A3B8' }}>—</span>}
+                            {e.addresses.length > 1 && (
+                              <span style={{ color: '#64748B' }}> (+{e.addresses.length - 1})</span>
+                            )}
+                          </td>
+                          <td style={{ padding: '0.6rem 0.7rem', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontWeight: 600 }}>
+                              {e.fundedCount} funded
+                              {e.maxActiveRate !== null ? ` · ${fmtRate(e.maxActiveRate)}` : ''}
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
+                              {e.lastFundDate ? `Last: ${e.lastFundDate}` : ''}
+                              {e.unfundedCount > 0 ? ` · ${e.unfundedCount} unf.` : ''}
+                            </div>
+                          </td>
+                          <td style={{ padding: '0.6rem 0.7rem', whiteSpace: 'nowrap', fontSize: '0.82rem' }}>
+                            {e.primaryAgent}
+                          </td>
+                          <td style={{ padding: '0.6rem 0.7rem' }}>
+                            <div style={{ display: 'flex', gap: '0.28rem', flexWrap: 'wrap' }}>
+                              {is55 && (
+                                <span style={{ ...crmStyles.badge, background: '#FEF3C7', color: '#92400E' }}>
+                                  55+
+                                </span>
+                              )}
+                              {e.hasTrust && (
+                                <span style={{ ...crmStyles.badge, background: '#EDE9FE', color: '#5B21B6' }}>
+                                  Trust
+                                </span>
+                              )}
+                              {e.hasActiveArmOrHeloc && (
+                                <span style={{ ...crmStyles.badge, background: '#DBEAFE', color: '#1D4ED8' }}>
+                                  ARM/HELOC
+                                </span>
+                              )}
+                              {e.referredCount > 0 && (
+                                <span style={{ ...crmStyles.badge, background: '#DCFCE7', color: '#166534' }}>
+                                  Ref: {e.referredCount}
+                                </span>
+                              )}
+                              {e.reviewFlags?.length > 0 && (
+                                <span style={{ ...crmStyles.badge, background: '#FFEDD5', color: '#9A3412' }}>
+                                  Review
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.6rem', marginTop: '1rem' }}>
+                  <button
+                    type="button"
+                    style={crmStyles.btnSecondary}
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    ← Prev
+                  </button>
+                  <span style={{ fontSize: '0.86rem', color: '#475569' }}>
+                    Page {page} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    style={crmStyles.btnSecondary}
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    Next →
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Modals */}
+      <SsnVaultModal
+        isOpen={vaultModalOpen}
+        initialMode={vaultModalMode}
+        isOwner={isOwner}
+        onClose={() => setVaultModalOpen(false)}
+        onUnlocked={(v) => {
+          lastActivityRef.current = Date.now();
+          setVault(v);
+        }}
+      />
+
+      <PointImportModal
+        isOpen={importModalOpen}
+        vault={vault}
+        userEmail={profile.email}
+        onOpenVault={() => {
+          setVaultModalMode(entries.length === 0 ? 'create' : 'unlock');
+          setVaultModalOpen(true);
+        }}
+        onClose={() => setImportModalOpen(false)}
+        onImportComplete={fetchAll}
+      />
+    </div>
+  );
+}
+
+export default function AdminContacts() {
+  return (
+    <AdminGuard moduleId="contacts">
+      <ContactsWorkspace />
+    </AdminGuard>
+  );
+}

@@ -35,6 +35,11 @@ functions-client-interview/lib
 .env*.local
 .env.*
 *.env
+*.key
+*.key.json
+insider-ssn-vault*.json
+*.xlsx
+*.csv
 
 # Local design reference bundles & scratch files
 *.zip

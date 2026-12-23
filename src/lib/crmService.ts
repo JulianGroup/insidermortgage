@@ -1,0 +1,747 @@
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  getDoc,
+  getDocs,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import { db } from './firebase';
+import {
+  INDEX_SHARD_COUNT,
+  INVERSE_CONNECTION_TYPE,
+  buildDisplayName,
+  buildIndexEntry,
+  createEmptyContact,
+  getShardId,
+  makeId,
+  type ConnectionRelationshipType,
+  type ContactStatus,
+  type CrmContact,
+  type CrmIndexEntry,
+  type CrmMetaDoc,
+  type WebsiteLead,
+} from './crmTypes';
+
+const CONTACTS_COL = 'crmContacts';
+const INDEX_COL = 'crmIndex';
+const META_COL = 'crmMeta';
+const AUDIT_COL = 'crmAuditLogs';
+const LEADS_COL = 'leads';
+
+/**
+ * Load all 10 index shards in parallel (10 Firestore reads total for 3,000+ households).
+ */
+export async function loadDirectoryIndex(): Promise<CrmIndexEntry[]> {
+  const shardPromises = Array.from({ length: INDEX_SHARD_COUNT }, (_, i) =>
+    getDoc(doc(db, INDEX_COL, `shard_${i}`))
+  );
+  const snaps = await Promise.all(shardPromises);
+  const entries: CrmIndexEntry[] = [];
+  for (const snap of snaps) {
+    if (!snap.exists()) continue;
+    const data = snap.data();
+    const map = (data?.entries || {}) as Record<string, CrmIndexEntry>;
+    for (const entry of Object.values(map)) {
+      if (entry && entry.id) entries.push(entry);
+    }
+  }
+  entries.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+  return entries;
+}
+
+export async function loadContact(id: string): Promise<CrmContact | null> {
+  const snap = await getDoc(doc(db, CONTACTS_COL, id));
+  if (!snap.exists()) return null;
+  return { ...(snap.data() as CrmContact), id: snap.id };
+}
+
+/**
+ * Save a full contact record AND update its lightweight search index shard atomically.
+ */
+export async function saveContact(contact: CrmContact, userEmail: string): Promise<CrmIndexEntry> {
+  const now = new Date().toISOString();
+  const displayName =
+    contact.displayName?.trim() ||
+    buildDisplayName(contact.members, contact.vendorProfile?.company);
+
+  const normalized: CrmContact = {
+    ...contact,
+    displayName,
+    updatedAt: now,
+    updatedBy: userEmail,
+    createdAt: contact.createdAt || now,
+  };
+
+  const indexEntry = buildIndexEntry(normalized);
+  const shardId = getShardId(normalized.id);
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, CONTACTS_COL, normalized.id), normalized);
+  batch.set(
+    doc(db, INDEX_COL, shardId),
+    { entries: { [normalized.id]: indexEntry }, updatedAt: now },
+    { merge: true }
+  );
+  await batch.commit();
+  return indexEntry;
+}
+
+export async function deleteContact(id: string): Promise<void> {
+  const existing = await loadContact(id);
+  const shardId = getShardId(id);
+
+  const batch = writeBatch(db);
+  batch.delete(doc(db, CONTACTS_COL, id));
+  batch.set(
+    doc(db, INDEX_COL, shardId),
+    { entries: { [id]: deleteField() }, updatedAt: new Date().toISOString() },
+    { merge: true }
+  );
+  await batch.commit();
+
+  // Clean up reciprocal connections on linked contacts (best-effort)
+  if (existing?.connections?.length) {
+    for (const conn of existing.connections) {
+      try {
+        const target = await loadContact(conn.targetContactId);
+        if (!target) continue;
+        const filtered = (target.connections || []).filter((c) => c.targetContactId !== id);
+        if (filtered.length !== (target.connections || []).length) {
+          await saveContact({ ...target, connections: filtered }, 'system-cleanup');
+        }
+      } catch {
+        // ignore missing target
+      }
+    }
+  }
+}
+
+/**
+ * Bulk-import contacts from Point into Firestore in safe batches (400 docs/batch)
+ * and write all 10 index shards.
+ */
+export async function bulkImportContacts(
+  contacts: CrmContact[],
+  metaStats: { totalRows: number; totalHouseholds: number },
+  userEmail: string,
+  onProgress?: (msg: string, pct: number) => void
+): Promise<void> {
+  const progress = onProgress || (() => {});
+  const now = new Date().toISOString();
+
+  // Group index entries into 10 shards
+  const shards: Record<string, Record<string, CrmIndexEntry>> = {};
+  for (let i = 0; i < INDEX_SHARD_COUNT; i++) {
+    shards[`shard_${i}`] = {};
+  }
+
+  const BATCH_SIZE = 350;
+  const totalBatches = Math.ceil(contacts.length / BATCH_SIZE);
+
+  for (let b = 0; b < totalBatches; b++) {
+    const slice = contacts.slice(b * BATCH_SIZE, (b + 1) * BATCH_SIZE);
+    const batch = writeBatch(db);
+    for (const c of slice) {
+      const normalized = { ...c, updatedAt: now, updatedBy: userEmail };
+      batch.set(doc(db, CONTACTS_COL, normalized.id), normalized, { merge: false });
+      const entry = buildIndexEntry(normalized);
+      shards[getShardId(normalized.id)][normalized.id] = entry;
+    }
+    await batch.commit();
+    const pct = Math.round(((b + 1) / (totalBatches + 2)) * 100);
+    progress(
+      `Uploaded ${Math.min((b + 1) * BATCH_SIZE, contacts.length).toLocaleString()} / ${contacts.length.toLocaleString()} households…`,
+      pct
+    );
+  }
+
+  // Write index shards (merge: true so manually created contacts aren't wiped)
+  progress('Updating fast search index shards…', 92);
+  for (let i = 0; i < INDEX_SHARD_COUNT; i++) {
+    const shardId = `shard_${i}`;
+    if (Object.keys(shards[shardId]).length > 0) {
+      await setDoc(
+        doc(db, INDEX_COL, shardId),
+        { entries: shards[shardId], updatedAt: now },
+        { merge: true }
+      );
+    }
+  }
+
+  await setDoc(
+    doc(db, META_COL, 'summary'),
+    {
+      lastPointImportAt: now,
+      lastPointImportRows: metaStats.totalRows,
+      lastPointImportHouseholds: metaStats.totalHouseholds,
+      totalShards: INDEX_SHARD_COUNT,
+      updatedBy: userEmail,
+    },
+    { merge: true }
+  );
+
+  await logAuditEvent(
+    'point_bulk_import',
+    'bulk',
+    `${metaStats.totalRows} rows -> ${metaStats.totalHouseholds} households`,
+    userEmail
+  );
+
+  progress('Import complete!', 100);
+}
+
+/**
+ * Mass-archive or unarchive a list of contact IDs (used for bulk LO cleanup).
+ */
+export async function bulkSetContactStatus(
+  contactIds: string[],
+  status: ContactStatus,
+  userEmail: string,
+  onProgress?: (pct: number) => void
+): Promise<void> {
+  if (contactIds.length === 0) return;
+  const now = new Date().toISOString();
+  const BATCH_SIZE = 300;
+  const shardUpdates: Record<string, Record<string, unknown>> = {};
+
+  for (let i = 0; i < contactIds.length; i += BATCH_SIZE) {
+    const slice = contactIds.slice(i, i + BATCH_SIZE);
+    const batch = writeBatch(db);
+    for (const id of slice) {
+      batch.update(doc(db, CONTACTS_COL, id), {
+        status,
+        updatedAt: now,
+        updatedBy: userEmail,
+      });
+      const shardId = getShardId(id);
+      if (!shardUpdates[shardId]) shardUpdates[shardId] = {};
+      shardUpdates[shardId][`entries.${id}.status`] = status;
+      shardUpdates[shardId][`entries.${id}.updatedAt`] = now;
+    }
+    await batch.commit();
+    onProgress?.(Math.round(((i + slice.length) / (contactIds.length + 50)) * 100));
+  }
+
+  // Apply dot-notation updates per shard
+  for (const [shardId, fields] of Object.entries(shardUpdates)) {
+    await updateDoc(doc(db, INDEX_COL, shardId), { ...fields, updatedAt: now });
+  }
+
+  await logAuditEvent(
+    status === 'archived' ? 'bulk_archive' : 'bulk_unarchive',
+    'bulk',
+    `${contactIds.length} households -> ${status}`,
+    userEmail
+  );
+  onProgress?.(100);
+}
+
+/**
+ * Add a reciprocal connection between two contacts atomically.
+ */
+export async function addReciprocalConnection(
+  sourceId: string,
+  targetId: string,
+  relationshipType: ConnectionRelationshipType,
+  note: string,
+  userEmail: string
+): Promise<{ source: CrmContact; target: CrmContact }> {
+  if (sourceId === targetId) {
+    throw new Error('Cannot connect a contact to itself.');
+  }
+  const [source, target] = await Promise.all([loadContact(sourceId), loadContact(targetId)]);
+  if (!source || !target) {
+    throw new Error('One of the contacts could not be found.');
+  }
+  const now = new Date().toISOString();
+  const connId = makeId('conn');
+  const inverseType = INVERSE_CONNECTION_TYPE[relationshipType] || 'other';
+
+  const updatedSource: CrmContact = {
+    ...source,
+    connections: [
+      ...(source.connections || []),
+      {
+        id: connId,
+        targetContactId: target.id,
+        targetDisplayName: target.displayName,
+        relationshipType,
+        note: note.trim(),
+        createdAt: now,
+      },
+    ],
+    updatedAt: now,
+    updatedBy: userEmail,
+  };
+
+  const updatedTarget: CrmContact = {
+    ...target,
+    connections: [
+      ...(target.connections || []),
+      {
+        id: connId,
+        targetContactId: source.id,
+        targetDisplayName: source.displayName,
+        relationshipType: inverseType,
+        note: note.trim(),
+        createdAt: now,
+      },
+    ],
+    updatedAt: now,
+    updatedBy: userEmail,
+  };
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, CONTACTS_COL, updatedSource.id), updatedSource);
+  batch.set(doc(db, CONTACTS_COL, updatedTarget.id), updatedTarget);
+  batch.set(
+    doc(db, INDEX_COL, getShardId(updatedSource.id)),
+    { entries: { [updatedSource.id]: buildIndexEntry(updatedSource) }, updatedAt: now },
+    { merge: true }
+  );
+  batch.set(
+    doc(db, INDEX_COL, getShardId(updatedTarget.id)),
+    { entries: { [updatedTarget.id]: buildIndexEntry(updatedTarget) }, updatedAt: now },
+    { merge: true }
+  );
+  await batch.commit();
+
+  return { source: updatedSource, target: updatedTarget };
+}
+
+export async function removeReciprocalConnection(
+  sourceId: string,
+  connectionId: string,
+  targetId: string,
+  userEmail: string
+): Promise<CrmContact> {
+  const [source, target] = await Promise.all([loadContact(sourceId), loadContact(targetId)]);
+  if (!source) throw new Error('Contact not found.');
+
+  const now = new Date().toISOString();
+  const updatedSource: CrmContact = {
+    ...source,
+    connections: (source.connections || []).filter((c) => c.id !== connectionId),
+    updatedAt: now,
+    updatedBy: userEmail,
+  };
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, CONTACTS_COL, updatedSource.id), updatedSource);
+  batch.set(
+    doc(db, INDEX_COL, getShardId(updatedSource.id)),
+    { entries: { [updatedSource.id]: buildIndexEntry(updatedSource) }, updatedAt: now },
+    { merge: true }
+  );
+
+  if (target) {
+    const updatedTarget: CrmContact = {
+      ...target,
+      connections: (target.connections || []).filter(
+        (c) => c.id !== connectionId && !(c.targetContactId === sourceId && c.id === connectionId)
+      ),
+      updatedAt: now,
+      updatedBy: userEmail,
+    };
+    batch.set(doc(db, CONTACTS_COL, updatedTarget.id), updatedTarget);
+    batch.set(
+      doc(db, INDEX_COL, getShardId(updatedTarget.id)),
+      { entries: { [updatedTarget.id]: buildIndexEntry(updatedTarget) }, updatedAt: now },
+      { merge: true }
+    );
+  }
+  await batch.commit();
+  return updatedSource;
+}
+
+/**
+ * Merge a secondary household into a primary household, deduplicating members,
+ * properties, transactions, tags, and connections, then removing the secondary record.
+ */
+export async function mergeHouseholds(
+  primaryId: string,
+  secondaryId: string,
+  userEmail: string
+): Promise<CrmContact> {
+  if (primaryId === secondaryId) throw new Error('Cannot merge a household with itself.');
+  const [primary, secondary] = await Promise.all([
+    loadContact(primaryId),
+    loadContact(secondaryId),
+  ]);
+  if (!primary || !secondary) throw new Error('Both households must exist to merge.');
+
+  // Merge members (dedup by ssnVault.hmac or normalized full name)
+  const mergedMembers = [...(primary.members || [])];
+  for (const sm of secondary.members || []) {
+    const match = mergedMembers.find(
+      (pm) =>
+        (sm.ssnVault?.hmac && pm.ssnVault?.hmac && sm.ssnVault.hmac === pm.ssnVault.hmac) ||
+        (sm.firstName.toLowerCase() === pm.firstName.toLowerCase() &&
+          sm.lastName.toLowerCase() === pm.lastName.toLowerCase() &&
+          (!sm.dob || !pm.dob || sm.dob === pm.dob))
+    );
+    if (match) {
+      match.emails = [...new Set([...(match.emails || []), ...(sm.emails || [])])];
+      match.phones = [...new Set([...(match.phones || []), ...(sm.phones || [])])];
+      match.hobbies = [...new Set([...(match.hobbies || []), ...(sm.hobbies || [])])];
+      match.formerNames = [...new Set([...(match.formerNames || []), ...(sm.formerNames || [])])];
+      if (!match.dob && sm.dob) match.dob = sm.dob;
+      if (!match.ssnVault && sm.ssnVault) match.ssnVault = sm.ssnVault;
+      match.employmentHistory = [
+        ...(match.employmentHistory || []),
+        ...(sm.employmentHistory || []),
+      ];
+    } else {
+      mergedMembers.push({ ...sm, role: mergedMembers.length === 1 ? 'co_borrower' : 'other' });
+    }
+  }
+
+  // Merge properties (dedup by normalizedKey)
+  const mergedProps = [...(primary.properties || [])];
+  const propIdRemap = new Map<string, string>();
+  for (const sp of secondary.properties || []) {
+    const match = sp.normalizedKey
+      ? mergedProps.find((pp) => pp.normalizedKey && pp.normalizedKey === sp.normalizedKey)
+      : undefined;
+    if (match) {
+      propIdRemap.set(sp.id, match.id);
+      if (!match.lastAppraisedValue && sp.lastAppraisedValue) {
+        match.lastAppraisedValue = sp.lastAppraisedValue;
+      }
+      if (sp.solar?.status && sp.solar.status !== 'none' && match.solar?.status === 'none') {
+        match.solar = sp.solar;
+      }
+      if (sp.insurance?.carrier && !match.insurance?.carrier) {
+        match.insurance = sp.insurance;
+      }
+      if (sp.hoa?.hasHoa && !match.hoa?.hasHoa) {
+        match.hoa = sp.hoa;
+      }
+    } else {
+      mergedProps.push(sp);
+    }
+  }
+
+  // Merge transactions
+  const mergedTx = [...(primary.transactions || [])];
+  for (const st of secondary.transactions || []) {
+    const remapped = { ...st, propertyId: propIdRemap.get(st.propertyId) || st.propertyId };
+    const dup = mergedTx.some(
+      (pt) =>
+        pt.sourceFilename &&
+        remapped.sourceFilename &&
+        pt.sourceFilename === remapped.sourceFilename &&
+        pt.fundDate === remapped.fundDate &&
+        pt.loanAmount === remapped.loanAmount
+    );
+    if (!dup) mergedTx.push(remapped);
+  }
+  mergedTx.sort((a, b) =>
+    (b.fundDate || b.applicationDate || '').localeCompare(a.fundDate || a.applicationDate || '')
+  );
+
+  // Merge connections (drop self-links)
+  const mergedConns = [...(primary.connections || [])];
+  for (const sc of secondary.connections || []) {
+    if (sc.targetContactId === primary.id) continue;
+    if (!mergedConns.some((pc) => pc.targetContactId === sc.targetContactId && pc.relationshipType === sc.relationshipType)) {
+      mergedConns.push(sc);
+    }
+  }
+
+  const now = new Date().toISOString();
+  const merged: CrmContact = {
+    ...primary,
+    displayName: buildDisplayName(mergedMembers, primary.vendorProfile?.company || secondary.vendorProfile?.company),
+    roles: [...new Set([...(primary.roles || []), ...(secondary.roles || [])])],
+    agents: [...new Set([...(primary.agents || []), ...(secondary.agents || [])])],
+    members: mergedMembers,
+    properties: mergedProps,
+    transactions: mergedTx,
+    connections: mergedConns,
+    notes: [
+      {
+        id: makeId('note'),
+        text: `Merged household "${secondary.displayName}" into this record.`,
+        authorEmail: userEmail,
+        authorName: userEmail,
+        createdAt: now,
+      },
+      ...(primary.notes || []),
+      ...(secondary.notes || []),
+    ],
+    tags: [...new Set([...(primary.tags || []), ...(secondary.tags || [])])],
+    trust: primary.trust?.hasTrust ? primary.trust : secondary.trust,
+    reviewFlags: (primary.reviewFlags || []).filter((f) => f !== 'No SSN in Point'),
+    updatedAt: now,
+    updatedBy: userEmail,
+  };
+
+  await saveContact(merged, userEmail);
+  await deleteContact(secondary.id);
+  await logAuditEvent('merge_households', merged.id, `${secondary.displayName} -> ${merged.displayName}`, userEmail);
+  return merged;
+}
+
+/**
+ * Split a member (and optionally selected properties + their transactions) out of
+ * an existing household into a brand-new standalone household.
+ */
+export async function splitMemberToNewHousehold(
+  sourceId: string,
+  memberId: string,
+  movePropertyIds: string[],
+  userEmail: string
+): Promise<{ updatedSource: CrmContact; newHousehold: CrmContact }> {
+  const source = await loadContact(sourceId);
+  if (!source) throw new Error('Source household not found.');
+  if ((source.members || []).length < 2) {
+    throw new Error('A household needs at least 2 members before splitting.');
+  }
+
+  const member = source.members.find((m) => m.id === memberId);
+  if (!member) throw new Error('Member not found.');
+
+  const remainingMembers = source.members.filter((m) => m.id !== memberId);
+  const propSet = new Set(movePropertyIds);
+  const movedProps = (source.properties || []).filter((p) => propSet.has(p.id));
+  const remainingProps = (source.properties || []).filter((p) => !propSet.has(p.id));
+  const movedTx = (source.transactions || []).filter((t) => t.propertyId && propSet.has(t.propertyId));
+  const remainingTx = (source.transactions || []).filter(
+    (t) => !(t.propertyId && propSet.has(t.propertyId))
+  );
+
+  const now = new Date().toISOString();
+  const newHousehold: CrmContact = {
+    ...createEmptyContact(source.primaryAgent, userEmail),
+    displayName: buildDisplayName([{ ...member, role: 'primary' }]),
+    roles: [...(source.roles || ['client'])],
+    mailingAddress: { ...source.mailingAddress },
+    members: [{ ...member, role: 'primary' }],
+    properties: movedProps,
+    transactions: movedTx,
+    notes: [
+      {
+        id: makeId('note'),
+        text: `Split from household "${source.displayName}".`,
+        authorEmail: userEmail,
+        authorName: userEmail,
+        createdAt: now,
+      },
+    ],
+  };
+
+  const updatedSource: CrmContact = {
+    ...source,
+    displayName: buildDisplayName(remainingMembers, source.vendorProfile?.company),
+    members: remainingMembers.map((m, idx) => ({
+      ...m,
+      role: idx === 0 ? 'primary' : idx === 1 ? 'co_borrower' : 'other',
+    })),
+    properties: remainingProps,
+    transactions: remainingTx,
+    reviewFlags: (source.reviewFlags || []).filter((f) => f !== '3+ SSNs in cluster'),
+    notes: [
+      {
+        id: makeId('note'),
+        text: `Split "${member.firstName} ${member.lastName}" into a separate household.`,
+        authorEmail: userEmail,
+        authorName: userEmail,
+        createdAt: now,
+      },
+      ...(source.notes || []),
+    ],
+  };
+
+  await saveContact(updatedSource, userEmail);
+  await saveContact(newHousehold, userEmail);
+  await logAuditEvent(
+    'split_household',
+    source.id,
+    `Split ${member.firstName} ${member.lastName} -> ${newHousehold.id}`,
+    userEmail
+  );
+
+  return { updatedSource, newHousehold };
+}
+
+/**
+ * Website Leads (`leads` collection) management.
+ */
+export async function loadWebsiteLeads(): Promise<WebsiteLead[]> {
+  let snap;
+  try {
+    snap = await getDocs(query(collection(db, LEADS_COL), orderBy('submittedAtIso', 'desc')));
+  } catch {
+    snap = await getDocs(collection(db, LEADS_COL));
+  }
+  const leads = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WebsiteLead, 'id'>) }));
+  leads.sort((a, b) => String(b.submittedAtIso || '').localeCompare(String(a.submittedAtIso || '')));
+  return leads;
+}
+
+export async function updateWebsiteLead(
+  leadId: string,
+  patch: Partial<WebsiteLead>
+): Promise<void> {
+  await updateDoc(doc(db, LEADS_COL, leadId), patch);
+}
+
+export async function convertLeadToContact(
+  lead: WebsiteLead,
+  agent: string,
+  userEmail: string
+): Promise<CrmContact> {
+  const parts = String(lead.name || '').trim().split(/\s+/);
+  const firstName = parts[0] || '';
+  const lastName = parts.slice(1).join(' ');
+  const now = new Date().toISOString();
+
+  const contact = createEmptyContact(agent, userEmail);
+  contact.displayName = lead.name || lead.email || 'Website Lead';
+  contact.status = 'prospect';
+  contact.tags = ['Website Lead'];
+  contact.members[0].firstName = firstName;
+  contact.members[0].lastName = lastName;
+  if (lead.email) contact.members[0].emails = [lead.email.trim().toLowerCase()];
+  if (lead.phone) contact.members[0].phones = [lead.phone.trim()];
+
+  const noteLines = [
+    `Converted from Website Lead (${lead.pageName || lead.source || 'Website'})`,
+    lead.category ? `Category: ${lead.category}` : '',
+    lead.preferredDay || lead.preferredTime
+      ? `Preferred Call: ${lead.preferredDay || ''} ${lead.preferredTime || ''}`.trim()
+      : '',
+    lead.referralAndNotes ? `Referral/Notes: ${lead.referralAndNotes}` : '',
+    lead.notes || lead.message ? `Details: ${lead.notes || lead.message}` : '',
+  ].filter(Boolean);
+
+  contact.notes = [
+    {
+      id: makeId('note'),
+      text: noteLines.join('\n'),
+      authorEmail: userEmail,
+      authorName: userEmail,
+      createdAt: now,
+    },
+  ];
+
+  await saveContact(contact, userEmail);
+  await updateWebsiteLead(lead.id, {
+    leadStatus: 'converted',
+    convertedContactId: contact.id,
+  });
+  return contact;
+}
+
+export async function loadCrmMeta(): Promise<CrmMetaDoc> {
+  const snap = await getDoc(doc(db, META_COL, 'summary'));
+  if (!snap.exists()) {
+    return { customHobbies: [], customTags: [], totalShards: INDEX_SHARD_COUNT };
+  }
+  const d = snap.data();
+  return {
+    customHobbies: Array.isArray(d.customHobbies) ? d.customHobbies : [],
+    customTags: Array.isArray(d.customTags) ? d.customTags : [],
+    lastPointImportAt: d.lastPointImportAt,
+    lastPointImportRows: d.lastPointImportRows,
+    lastPointImportHouseholds: d.lastPointImportHouseholds,
+    totalShards: d.totalShards || INDEX_SHARD_COUNT,
+  };
+}
+
+export async function saveCustomHobbies(hobbies: string[]): Promise<void> {
+  await setDoc(doc(db, META_COL, 'summary'), { customHobbies: hobbies }, { merge: true });
+}
+
+export async function saveCustomTags(tags: string[]): Promise<void> {
+  await setDoc(doc(db, META_COL, 'summary'), { customTags: tags }, { merge: true });
+}
+
+/**
+ * Append-only audit log for SSN reveals, bulk actions, merges, and splits (GLBA hygiene).
+ */
+export async function logAuditEvent(
+  action: string,
+  contactId: string,
+  detail: string,
+  userEmail: string
+): Promise<void> {
+  try {
+    await addDoc(collection(db, AUDIT_COL), {
+      action,
+      contactId,
+      detail,
+      userEmail,
+      timestamp: serverTimestamp(),
+      timestampIso: new Date().toISOString(),
+    });
+  } catch {
+    // Non-blocking audit write
+  }
+}
+
+/**
+ * Export filtered directory entries to a safe CSV (STRICTLY excludes SSNs).
+ */
+export function buildSafeContactsCsv(entries: CrmIndexEntry[]): string {
+  const esc = (v: unknown) => {
+    const s = String(v ?? '');
+    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  };
+  const headers = [
+    'Display Name',
+    'Roles',
+    'Status',
+    'Lead Agent',
+    'Company',
+    'Members',
+    'Emails',
+    'Phones',
+    'Addresses',
+    'Funded Loans',
+    'Last Fund Date',
+    'Max Active Rate %',
+    'Has Trust',
+    'Hobbies',
+    'Tags',
+    'Next Follow-Up',
+  ];
+  const lines = [headers.join(',')];
+  for (const e of entries) {
+    lines.push(
+      [
+        e.displayName,
+        (e.roles || []).join('; '),
+        e.status,
+        e.primaryAgent,
+        e.company,
+        (e.memberNames || []).join('; '),
+        (e.emails || []).join('; '),
+        (e.phones || []).join('; '),
+        (e.addresses || []).join(' | '),
+        e.fundedCount,
+        e.lastFundDate,
+        e.maxActiveRate !== null ? e.maxActiveRate : '',
+        e.hasTrust ? 'Yes' : 'No',
+        (e.hobbies || []).join('; '),
+        (e.tags || []).join('; '),
+        e.nextFollowUpDate,
+      ]
+        .map(esc)
+        .join(',')
+    );
+  }
+  return lines.join('\r\n');
+}

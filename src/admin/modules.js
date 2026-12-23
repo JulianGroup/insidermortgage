@@ -43,11 +43,11 @@ export const ADMIN_MODULES = [
   {
     id: 'contacts',
     title: 'Contact Database',
-    description: 'Leads and client contacts from the website forms (design coming soon).',
+    description: 'Client address book, refinance history, real estate holdings (trust, solar, insurance, HOA), agents/vendors, referral tree, and website leads.',
     icon: '👥',
     route: '/admin/contacts',
     permission: 'contacts',
-    status: 'soon',
+    status: 'live',
   },
   {
     id: 'mbs-desk',

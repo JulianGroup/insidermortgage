@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest';
+import * as XLSX from 'xlsx';
+import {
+  computeSsnHmac,
+  createVaultKeyFile,
+  decryptSsn,
+  encryptSsn,
+  formatSsn,
+  maskSsn,
+  unlockVaultKeyFile,
+} from '../crmCrypto';
+import {
+  buildIndexEntry,
+  computeAge,
+  isAge55Plus,
+  normalizeAgentName,
+} from '../crmTypes';
+import { parsePointWorkbook } from '../crmPointParser';
+
+describe('crmCrypto — Zero-Knowledge AES-256-GCM SSN Vault', () => {
+  it('generates a passphrase-wrapped key file, unlocks, encrypts & decrypts SSNs accurately', async () => {
+    const pass = 'Correct-Horse-Battery-Staple-2026!';
+    const { keyFile, unlocked } = await createVaultKeyFile(pass, 'test-v1');
+
+    expect(keyFile.app).toBe('insider-mortgage-ssn-vault');
+    expect(keyFile.cipher.alg).toBe('AES-256-GCM');
+    expect(keyFile.kdf.iterations).toBe(600_000);
+
+    // Unlock from serialized JSON (simulating reload on David's computer)
+    const reloaded = await unlockVaultKeyFile(JSON.parse(JSON.stringify(keyFile)), pass);
+    expect(reloaded.keyId).toBe('test-v1');
+
+    // Encrypt the same SSN twice -> unique IVs/ciphertexts, identical HMAC
+    const blob1 = await encryptSsn('123-45-6789', unlocked);
+    const blob2 = await encryptSsn('123456789', reloaded);
+
+    expect(blob1.iv).not.toBe(blob2.iv);
+    expect(blob1.ct).not.toBe(blob2.ct);
+    expect(blob1.hmac).toBe(blob2.hmac);
+    expect(blob1.hmac).toBe(await computeSsnHmac('123-45-6789', reloaded));
+
+    // Decrypt back to 9 digits
+    const dec = await decryptSsn(blob1, reloaded);
+    expect(dec).toBe('123456789');
+    expect(formatSsn(dec)).toBe('123-45-6789');
+    expect(maskSsn(dec)).toBe('XXX-XX-6789');
+
+    // Wrong passphrase must fail
+    await expect(unlockVaultKeyFile(keyFile, 'wrong-passphrase-1234')).rejects.toThrow(
+      /Incorrect passphrase/i
+    );
+  }, 15_000);
+});
+
+describe('crmTypes — Agent Normalization & Age 55+', () => {
+  it('assigns all /DS and /DRN LOA combinations to David Sider', () => {
+    expect(normalizeAgentName('RAKESH JAIN/DS')).toBe('David Sider');
+    expect(normalizeAgentName('Rakesh Jain/DS')).toBe('David Sider');
+    expect(normalizeAgentName('RAKESH JAIN\\DS')).toBe('David Sider');
+    expect(normalizeAgentName('MIKE DALE/DS')).toBe('David Sider');
+    expect(normalizeAgentName('MIKE DALE/ds')).toBe('David Sider');
+    expect(normalizeAgentName('Mike Dale/ DS')).toBe('David Sider');
+    expect(normalizeAgentName('CW/DS')).toBe('David Sider');
+    expect(normalizeAgentName('MD/DRN')).toBe('David Sider');
+    expect(normalizeAgentName('MD/DS')).toBe('David Sider');
+    expect(normalizeAgentName('RJ/DS')).toBe('David Sider');
+    expect(normalizeAgentName('RK/DS')).toBe('David Sider');
+    expect(normalizeAgentName('RK/DRN')).toBe('David Sider');
+    expect(normalizeAgentName('DS/DRN')).toBe('David Sider');
+    expect(normalizeAgentName('YF/DS')).toBe('David Sider');
+    expect(normalizeAgentName('DAVID SIDER')).toBe('David Sider');
+    expect(normalizeAgentName('David Sterling Sider')).toBe('David Sider');
+  });
+
+  it('normalizes Rakesh Jain and other historical LO variants cleanly', () => {
+    expect(normalizeAgentName('Rakesh Kumar Jain')).toBe('Rakesh Jain');
+    expect(normalizeAgentName('RAKESH JAIN')).toBe('Rakesh Jain');
+    expect(normalizeAgentName('Rakesh K Jain')).toBe('Rakesh Jain');
+    expect(normalizeAgentName('Chris Wood / RJ')).toBe('Rakesh Jain');
+    expect(normalizeAgentName('Michael David Dale')).toBe('Mike Dale');
+    expect(normalizeAgentName('MIKE DALE')).toBe('Mike Dale');
+    expect(normalizeAgentName('Yale Richard Fowler')).toBe('Yale Fowler');
+    expect(normalizeAgentName('RON KAUFMAN')).toBe('Ron Kaufmann');
+    expect(normalizeAgentName('')).toBe('Unassigned');
+  });
+
+  it('accurately computes age and 55+ Reverse HELOC eligibility', () => {
+    const ref = new Date('2026-12-22T12:00:00Z');
+    expect(computeAge('1970-06-15', ref)).toBe(56);
+    expect(isAge55Plus('1970-06-15', ref)).toBe(true);
+    expect(computeAge('1980-01-01', ref)).toBe(46);
+    expect(isAge55Plus('1980-01-01', ref)).toBe(false);
+  });
+});
+
+describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active Loans', () => {
+  it('groups couples across maiden name changes, LOA agent attribution, and unfunded rows', async () => {
+    const sampleRows = [
+      {
+        Filename: 'Smith, John (1)',
+        Agent: 'RAKESH JAIN/DS',
+        'Borrower First Name': 'John',
+        'Borrower Last Name': 'Smith',
+        'Borrower SSN': '111-22-3333',
+        'Borrower DOB': '05/05/1965',
+        'Borrower Email': 'cell 858-555-0101',
+        'Present Address': '100 Main St',
+        'Present Address City': 'San Diego',
+        'Present Address State': 'CA',
+        'Present Address Zip Code': '92130',
+        'Co-Borrower First Name': 'Jane',
+        'Co-Borrower Last Name': 'Doe',
+        'Co-Borrower SSN': '444-55-6666',
+        'Subject Property Address': '100 Main St',
+        'Subject Property City': 'San Diego',
+        'Subject Property State': 'CA',
+        'Subject Property Zip Code': '92130',
+        'Loan Amount': 500000,
+        Rate: 6.5,
+        Program: '30 Year Fix Conforming',
+        'A/V Value': 750000,
+        LTV: 66.67,
+        'Fund Date': '4/15/2010 7:00',
+        'Impounds (y/n)': 'X',
+      },
+      {
+        Filename: 'Smith, John (2)',
+        Agent: 'Rakesh Kumar Jain',
+        'Borrower First Name': 'John',
+        'Borrower Last Name': 'Smith',
+        'Borrower SSN': '111-22-3333',
+        'Borrower DOB': '05/05/1965',
+        'Borrower Email': 'john.smith@example.com',
+        'Co-Borrower First Name': 'Jane',
+        'Co-Borrower Last Name': 'Smith',
+        'Co-Borrower SSN': '444-55-6666',
+        'Subject Property Address': '100 Main Street',
+        'Subject Property City': 'San Diego',
+        'Subject Property State': 'CA',
+        'Subject Property Zip Code': '92130',
+        'Loan Amount': 480000,
+        Rate: 3.75,
+        Program: '30 Year Fix Conforming',
+        'A/V Value': 900000,
+        'Fund Date': '6/1/2020 7:00',
+      },
+      {
+        Filename: 'Smith, John (Cancelled)',
+        Agent: 'Rakesh Kumar Jain',
+        'Borrower First Name': 'John',
+        'Borrower Last Name': 'Smith',
+        'Borrower SSN': '111-22-3333',
+        'Subject Property Address': '100 Main St',
+        'Subject Property City': 'San Diego',
+        'Subject Property State': 'CA',
+        'Subject Property Zip Code': '92130',
+        'Loan Amount': 520000,
+        Rate: 7.25,
+        Program: 'HELOC: P+0 (Chase)',
+        'Fund Date': '',
+        'Application Date': '2/1/2024 8:00',
+      },
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(sampleRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Data');
+    const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+
+    const { unlocked } = await createVaultKeyFile('UnitTest-Passphrase-999!', 'ut-v1');
+    const result = await parsePointWorkbook(buf, unlocked);
+
+    expect(result.contacts).toHaveLength(1);
+    const hh = result.contacts[0];
+    expect(hh.displayName).toBe('John & Jane Smith');
+    expect(hh.members).toHaveLength(2);
+    expect(hh.properties).toHaveLength(1);
+    expect(hh.transactions).toHaveLength(3);
+
+    // Check maiden name capture on Jane
+    const jane = hh.members.find((m) => m.firstName === 'Jane')!;
+    expect(jane.formerNames).toContain('Jane Doe');
+
+    // Check phone-in-email cleanup on John
+    const john = hh.members.find((m) => m.firstName === 'John')!;
+    expect(john.phones).toContain('858-555-0101');
+    expect(john.emails).toContain('john.smith@example.com');
+
+    // Check SSNs encrypted (and decryptable!)
+    expect(john.ssnVault?.alg).toBe('AES-256-GCM');
+    expect(await decryptSsn(john.ssnVault!, unlocked)).toBe('111223333');
+
+    // Check agent attribution on oldest loan (`RAKESH JAIN/DS` -> David Sider)
+    const oldLoan = hh.transactions.find((t) => t.sourceFilename === 'Smith, John (1)')!;
+    expect(oldLoan.agent).toBe('David Sider');
+    expect(oldLoan.isActiveLoan).toBe(false);
+
+    // Most recent funded loan is active; cancelled row is unfunded_cancelled
+    const newestFunded = hh.transactions.find((t) => t.sourceFilename === 'Smith, John (2)')!;
+    expect(newestFunded.isActiveLoan).toBe(true);
+    expect(newestFunded.agent).toBe('Rakesh Jain');
+
+    const cancelled = hh.transactions.find((t) => t.sourceFilename === 'Smith, John (Cancelled)')!;
+    expect(cancelled.status).toBe('unfunded_cancelled');
+    expect(cancelled.isActiveLoan).toBe(false);
+
+    // Index entry reflects active rate 3.75% (not 7.25% cancelled or 6.5% paid-off)
+    const idx = buildIndexEntry(hh);
+    expect(idx.fundedCount).toBe(2);
+    expect(idx.unfundedCount).toBe(1);
+    expect(idx.maxActiveRate).toBe(3.75);
+  }, 15_000);
+});

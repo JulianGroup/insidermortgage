@@ -6,16 +6,20 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isOwner();
     }
-    // Allow visitors to submit consultation / lead capture forms directly into Firestore
+    // Allow visitors to submit consultation / lead capture forms directly into Firestore.
+    // Verified Google-signed-in owners (and authorized contacts staff) can read & manage leads.
     match /leads/{leadId} {
       allow create: if true;
-      allow read, update, delete: if false;
+      allow read, update, delete: if canAccessContacts();
     }
 
     // ---------- Admin Portal (Phase 3) ----------
     // Owners are bootstrapped by verified email (keep in sync with ADMIN_EMAIL_WHITELIST in src/data/taxonomy.js).
     function verified() {
       return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isGoogleVerified() {
+      return verified() && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
     function isOwner() {
       return verified() && request.auth.token.email.lower() in [
@@ -35,6 +39,9 @@ service cloud.firestore {
     }
     function hasPermission(p) {
       return isOwner() || (isActiveStaff() && p in staffDoc().permissions);
+    }
+    function canAccessContacts() {
+      return isGoogleVerified() && hasPermission('contacts');
     }
 
     // Staff profiles: owners manage; each person may read only their own profile.
@@ -84,6 +91,24 @@ service cloud.firestore {
     match /client_interviews/{interviewId} {
       allow read: if isOwner() || hasPermission('client-interviews');
       allow create, update, delete: if false;
+    }
+
+    // ---------- Contact Database & Client Vault (/admin/contacts/) ----------
+    // Strictly requires Google Sign-In (2FA-backed) + Owner or explicit 'contacts' staff permission.
+    // SSNs stored inside crmContacts are client-side AES-256-GCM encrypted with a local owner-only key.
+    match /crmContacts/{contactId} {
+      allow read, write: if canAccessContacts();
+    }
+    match /crmIndex/{shardId} {
+      allow read, write: if canAccessContacts();
+    }
+    match /crmMeta/{docId} {
+      allow read, write: if canAccessContacts();
+    }
+    match /crmAuditLogs/{logId} {
+      allow create: if canAccessContacts();
+      allow read: if isGoogleVerified() && isOwner();
+      allow update, delete: if false;
     }
   }
 }

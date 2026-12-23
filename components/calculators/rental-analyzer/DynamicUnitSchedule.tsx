@@ -17,6 +17,8 @@ interface DynamicUnitScheduleProps {
   units: UnitInput[];
   onUnitChange: (index: number, updated: Partial<UnitInput>) => void;
   totalMonthlyRent: number;
+  isCuratedDeal?: boolean;
+  onResetCuratedDeal?: () => void;
   onClearProperty?: () => void;
   onSaveScenario?: () => void;
   saveFeedback?: boolean;
@@ -47,6 +49,8 @@ export default function DynamicUnitSchedule({
   units,
   onUnitChange,
   totalMonthlyRent,
+  isCuratedDeal = false,
+  onResetCuratedDeal,
   onClearProperty,
   onSaveScenario,
   saveFeedback = false,
@@ -84,7 +88,7 @@ export default function DynamicUnitSchedule({
           marginBottom: '1rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
           <span
             style={{
               display: 'inline-flex',
@@ -105,6 +109,26 @@ export default function DynamicUnitSchedule({
           <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#060A2D', margin: 0 }}>
             Property Details &amp; Unit Rents
           </h2>
+          {isCuratedDeal && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                padding: '0.2rem 0.6rem',
+                borderRadius: '999px',
+                backgroundColor: '#FEF3C7',
+                color: '#92400E',
+                border: '1px solid #F59E0B',
+                letterSpacing: '0.02em',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              ★ Curated Deal
+            </span>
+          )}
         </div>
 
         <div
@@ -142,30 +166,88 @@ export default function DynamicUnitSchedule({
             </button>
           )}
 
-          {onClearProperty && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsEditingListingUrl(false);
-                setListingUrlError(false);
-                onClearProperty();
-              }}
-              style={{
-                marginLeft: 'auto',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                padding: '0.3rem 0.72rem',
-                borderRadius: '999px',
-                backgroundColor: '#FEE2E2',
-                color: '#B91C1C',
-                border: '1px solid #FECACA',
-                cursor: 'pointer',
-              }}
-              title="Reset all inputs to a blank scenario"
-            >
-              ✕ Reset Inputs
-            </button>
-          )}
+          <div
+            style={{
+              marginLeft: 'auto',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              flexWrap: 'wrap',
+            }}
+          >
+            {isCuratedDeal && onResetCuratedDeal ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditingListingUrl(false);
+                    setListingUrlError(false);
+                    onResetCuratedDeal();
+                  }}
+                  style={{
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    padding: '0.3rem 0.72rem',
+                    borderRadius: '999px',
+                    backgroundColor: '#FEF3C7',
+                    color: '#92400E',
+                    border: '1px solid #F59E0B',
+                    cursor: 'pointer',
+                  }}
+                  title="Restore all inputs back to this Curated Deal's original numbers"
+                >
+                  ↺ Reset Inputs
+                </button>
+                {onClearProperty && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditingListingUrl(false);
+                      setListingUrlError(false);
+                      onClearProperty();
+                    }}
+                    style={{
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      padding: '0.3rem 0.72rem',
+                      borderRadius: '999px',
+                      backgroundColor: '#FEE2E2',
+                      color: '#B91C1C',
+                      border: '1px solid #FECACA',
+                      cursor: 'pointer',
+                    }}
+                    title="Clear all inputs to start a brand-new blank property"
+                  >
+                    ✕ Clear Blank
+                  </button>
+                )}
+              </>
+            ) : (
+              onClearProperty && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditingListingUrl(false);
+                    setListingUrlError(false);
+                    onClearProperty();
+                  }}
+                  style={{
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    padding: '0.3rem 0.72rem',
+                    borderRadius: '999px',
+                    backgroundColor: '#FEE2E2',
+                    color: '#B91C1C',
+                    border: '1px solid #FECACA',
+                    cursor: 'pointer',
+                  }}
+                  title="Reset all inputs to a blank scenario"
+                >
+                  ✕ Reset Inputs
+                </button>
+              )
+            )}
+          </div>
         </div>
       </div>
 

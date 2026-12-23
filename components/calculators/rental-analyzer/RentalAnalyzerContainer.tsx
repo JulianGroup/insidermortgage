@@ -343,7 +343,7 @@ export default function RentalAnalyzerContainer({
     });
   };
 
-  const loadFeaturedDeal = (deal: FeaturedDeal) => {
+  const loadFeaturedDeal = (deal: FeaturedDeal, options?: { reveal?: boolean }) => {
     const merged: UnderwriteInputs = {
       ...INITIAL_DUPLEX_INPUTS,
       ...deal.inputs,
@@ -359,7 +359,9 @@ export default function RentalAnalyzerContainer({
       ...merged,
       units: nextUnits.slice(0, merged.unitCount || 1),
     });
-    triggerResultsReveal();
+    if (options?.reveal !== false) {
+      triggerResultsReveal();
+    }
   };
 
   const summary = useMemo(() => runUnderwriteModel(inputs), [inputs]);
@@ -1048,12 +1050,10 @@ export default function RentalAnalyzerContainer({
               }}
               listingUrl={inputs.listingUrl ?? ''}
               onListingUrlChange={(listingUrl) => {
-                setActivePreset('custom');
                 handlePatchInputs({ listingUrl });
               }}
               propertyNotes={inputs.propertyNotes ?? ''}
               onPropertyNotesChange={(propertyNotes) => {
-                setActivePreset('custom');
                 handlePatchInputs({ propertyNotes });
               }}
               unitCount={inputs.unitCount}
@@ -1061,6 +1061,12 @@ export default function RentalAnalyzerContainer({
               units={inputs.units}
               onUnitChange={handleUnitChange}
               totalMonthlyRent={summary.totalMonthlyRent}
+              isCuratedDeal={Boolean(activeFeaturedDeal)}
+              onResetCuratedDeal={
+                activeFeaturedDeal
+                  ? () => loadFeaturedDeal(activeFeaturedDeal, { reveal: false })
+                  : undefined
+              }
               onClearProperty={clearPropertyOptions}
               onSaveScenario={handleSaveScenario}
               saveFeedback={saveFeedback}

@@ -115,17 +115,14 @@ export default function DynamicUnitSchedule({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.25rem',
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                padding: '0.2rem 0.6rem',
-                borderRadius: '999px',
-                backgroundColor: '#FEF3C7',
-                color: '#92400E',
-                border: '1px solid #F59E0B',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                color: '#B45309',
                 letterSpacing: '0.02em',
                 whiteSpace: 'nowrap',
               }}
             >
+              <span style={{ color: '#CBD5E1', marginRight: '0.15rem' }}>|</span>
               ★ Curated Deal
             </span>
           )}

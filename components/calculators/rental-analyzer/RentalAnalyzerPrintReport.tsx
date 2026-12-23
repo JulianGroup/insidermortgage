@@ -360,15 +360,6 @@ export default function RentalAnalyzerPrintReport({
         <div className="ra-print-hero-card light">
           <div className="ra-print-hero-header light">
             <div className="ra-print-hero-badge dark">FINANCIAL SNAPSHOT</div>
-            <div className="ra-print-hero-ratios dark">
-              <span>
-                Total Initial PITIA: <strong>{currencyFmt.format(Math.round(totalMonthlyPitia))}/mo</strong>
-              </span>
-              <span className="ra-print-dot-sep">·</span>
-              <span>
-                Initial Capital Outlay: <strong>{currencyFmt.format(summary.initialCashInvested)}</strong>
-              </span>
-            </div>
           </div>
 
           {/* 2-Column (2x3) Grid Design: Rent Factor | DSCR / NOI | CAP Rate / Cash on Cash | 10yr ROI */}

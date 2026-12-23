@@ -206,6 +206,19 @@ export default function CompareScenariosModal({
       .map(computeScenarioMetrics);
   }, [availableScenarios, selectedIds]);
 
+  const { deviceScenarios, featuredScenarios } = useMemo(() => {
+    const device: ComparableScenarioItem[] = [];
+    const featured: ComparableScenarioItem[] = [];
+    for (const item of availableScenarios) {
+      if (item.sourceLabel === 'Featured Deal' || item.id.startsWith('featured:')) {
+        featured.push(item);
+      } else {
+        device.push(item);
+      }
+    }
+    return { deviceScenarios: device, featuredScenarios: featured };
+  }, [availableScenarios]);
+
   if (!isOpen) return null;
 
   const handleToggleScenario = (id: string) => {
@@ -861,8 +874,8 @@ export default function CompareScenariosModal({
               </div>
             )}
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-              {availableScenarios.map((item) => {
+            {(() => {
+              const renderScenarioPill = (item: ComparableScenarioItem) => {
                 const isSelected = selectedIds.includes(item.id);
                 const isDisabled = !isSelected && selectedIds.length >= 4;
                 return (
@@ -903,19 +916,62 @@ export default function CompareScenariosModal({
                       }}
                     />
                     <span>{item.name}</span>
-                    <span
-                      style={{
-                        fontSize: '0.66rem',
-                        opacity: isSelected ? 0.8 : 0.7,
-                        fontWeight: 600,
-                      }}
-                    >
-                      ({item.sourceLabel})
-                    </span>
+                    {item.sourceLabel === 'Current' && (
+                      <span
+                        style={{
+                          fontSize: '0.66rem',
+                          opacity: isSelected ? 0.8 : 0.7,
+                          fontWeight: 600,
+                        }}
+                      >
+                        (Current)
+                      </span>
+                    )}
                   </label>
                 );
-              })}
-            </div>
+              };
+
+              const sectionHeadingStyle: React.CSSProperties = {
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: '#EFB51E',
+                marginBottom: '0.45rem',
+              };
+
+              return (
+                <div style={{ maxHeight: '42vh', overflowY: 'auto', paddingRight: '0.2rem' }}>
+                  {deviceScenarios.length > 0 && (
+                    <div>
+                      <div style={sectionHeadingStyle}>Properties Saved on Device</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                        {deviceScenarios.map(renderScenarioPill)}
+                      </div>
+                    </div>
+                  )}
+
+                  {featuredScenarios.length > 0 && (
+                    <div
+                      style={
+                        deviceScenarios.length > 0
+                          ? {
+                              marginTop: '0.7rem',
+                              paddingTop: '0.65rem',
+                              borderTop: '1px solid rgba(255,255,255,0.12)',
+                            }
+                          : undefined
+                      }
+                    >
+                      <div style={sectionHeadingStyle}>Curated / Featured Properties</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                        {featuredScenarios.map(renderScenarioPill)}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Action Buttons Below Saved Scenarios */}
             <div

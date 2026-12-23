@@ -194,12 +194,30 @@ export interface CrmInsuranceInfo {
 
 export interface CrmHoaInfo {
   hasHoa: boolean;
+  noHoa?: boolean; // Explicitly confirmed "No HOA" (unchecked + blank fields = Unknown)
   name: string;
   managementCompany: string;
   monthlyDues: number | null;
   contactInfo: string;
   website: string;
   notes: string;
+}
+
+export type HoaVerificationState = 'no_hoa' | 'has_hoa' | 'unknown';
+
+export function getHoaState(hoa?: CrmHoaInfo | null): HoaVerificationState {
+  if (!hoa) return 'unknown';
+  if (hoa.noHoa) return 'no_hoa';
+  const hasDetails = Boolean(
+    hoa.hasHoa ||
+      hoa.name?.trim() ||
+      hoa.managementCompany?.trim() ||
+      (hoa.monthlyDues !== null && hoa.monthlyDues !== undefined) ||
+      hoa.contactInfo?.trim() ||
+      hoa.website?.trim() ||
+      hoa.notes?.trim()
+  );
+  return hasDetails ? 'has_hoa' : 'unknown';
 }
 
 export interface CrmProperty {
@@ -398,6 +416,7 @@ export function createEmptyInsurance(): CrmInsuranceInfo {
 export function createEmptyHoa(): CrmHoaInfo {
   return {
     hasHoa: false,
+    noHoa: false,
     name: '',
     managementCompany: '',
     monthlyDues: null,

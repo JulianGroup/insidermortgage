@@ -201,7 +201,15 @@ function ContactsWorkspace() {
 
   const handleCreateNewContact = async () => {
     const blank = createEmptyContact(defaultOwnerAgent, profile.email);
-    blank.displayName = 'New Contact';
+    blank.displayName = 'New Client';
+    setSelectedContact(blank);
+    setMainTab('directory');
+  };
+
+  const handleCreateNewVendor = async () => {
+    const blank = createEmptyContact(defaultOwnerAgent, profile.email);
+    blank.displayName = 'New Vendor / Partner';
+    blank.roles = ['insurance_agent'];
     setSelectedContact(blank);
     setMainTab('directory');
   };
@@ -486,8 +494,12 @@ function ContactsWorkspace() {
             Export CSV (No SSN)
           </button>
 
+          <button type="button" style={crmStyles.btnSecondary} onClick={handleCreateNewVendor}>
+            + New Vendor
+          </button>
+
           <button type="button" style={crmStyles.btnPrimary} onClick={handleCreateNewContact}>
-            + New Contact
+            + New Client
           </button>
         </div>
       </div>

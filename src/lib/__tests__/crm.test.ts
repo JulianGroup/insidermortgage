@@ -12,6 +12,8 @@ import {
 import {
   buildIndexEntry,
   computeAge,
+  createEmptyHoa,
+  getHoaState,
   isAge55Plus,
   normalizeAgentName,
 } from '../crmTypes';
@@ -90,6 +92,14 @@ describe('crmTypes — Agent Normalization & Age 55+', () => {
     expect(isAge55Plus('1970-06-15', ref)).toBe(true);
     expect(computeAge('1980-01-01', ref)).toBe(46);
     expect(isAge55Plus('1980-01-01', ref)).toBe(false);
+  });
+
+  it('distinguishes Unknown, Confirmed No HOA, and Has HOA states', () => {
+    const empty = createEmptyHoa();
+    expect(getHoaState(empty)).toBe('unknown');
+    expect(getHoaState({ ...empty, noHoa: true })).toBe('no_hoa');
+    expect(getHoaState({ ...empty, name: 'Rancho Bernardo HOA' })).toBe('has_hoa');
+    expect(getHoaState({ ...empty, monthlyDues: 275 })).toBe('has_hoa');
   });
 });
 

@@ -26,9 +26,11 @@ import {
   DEFAULT_HOBBIES,
   DEFAULT_TAGS,
   computeAge,
+  createEmptyContact,
   createEmptyEmployment,
   createEmptyPerson,
   createEmptyProperty,
+  getHoaState,
   makeId,
   type ConnectionRelationshipType,
   type ContactRole,
@@ -86,6 +88,10 @@ export default function ContactDetailView({
 }: ContactDetailViewProps) {
   const [draft, setDraft] = useState<CrmContact>(initialContact);
   const [dirty, setDirty] = useState(false);
+  const [viewMode, setViewMode] = useState<'client' | 'vendor'>(() => {
+    const roles = initialContact.roles || [];
+    return !roles.includes('client') && roles.some((r) => r !== 'client') ? 'vendor' : 'client';
+  });
   const [tab, setTab] = useState<DetailTab>('people');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -103,12 +109,27 @@ export default function ContactDetailView({
   // Loans tab state
   const [showUnfunded, setShowUnfunded] = useState(false);
   const [addingLoan, setAddingLoan] = useState(false);
+  const [editingLoanId, setEditingLoanId] = useState<string | null>(null);
+  const [editLoanForm, setEditLoanForm] = useState<Partial<CrmTransaction>>({});
   const [loanForm, setLoanForm] = useState<Partial<CrmTransaction>>({
     status: 'funded',
     agent: initialContact.primaryAgent || 'Rakesh Jain',
     loanCategory: 'Fixed',
     isActiveLoan: true,
     impounds: false,
+  });
+
+  // Insurance Agent Contact Picker / Inline Creator state (keyed by property id)
+  const [insPickerPropId, setInsPickerPropId] = useState<string | null>(null);
+  const [insSearch, setInsSearch] = useState('');
+  const [insCreating, setInsCreating] = useState(false);
+  const [insBusy, setInsBusy] = useState(false);
+  const [insNewForm, setInsNewForm] = useState({
+    firstName: '',
+    lastName: '',
+    company: '',
+    phone: '',
+    email: '',
   });
 
   // Connections tab state
@@ -136,8 +157,13 @@ export default function ContactDetailView({
   React.useEffect(() => {
     setDraft(initialContact);
     setDirty(false);
+    const roles = initialContact.roles || [];
+    setViewMode(!roles.includes('client') && roles.some((r) => r !== 'client') ? 'vendor' : 'client');
     setRevealedSsns({});
     setEditingSsnFor(null);
+    setEditingLoanId(null);
+    setInsPickerPropId(null);
+    setInsCreating(false);
     setFeedback('');
     setError('');
   }, [initialContact]);
@@ -378,10 +404,20 @@ export default function ContactDetailView({
       isActiveLoan: Boolean(loanForm.isActiveLoan),
       notes: loanForm.notes || '',
     };
-    updateDraft((prev) => ({
-      ...prev,
-      transactions: [newTx, ...(prev.transactions || [])],
-    }));
+    updateDraft((prev) => {
+      const nextTxs = [newTx, ...(prev.transactions || [])];
+      const hasFunded = nextTxs.some((t) => t.status === 'funded');
+      let nextTags = [...(prev.tags || [])];
+      if (hasFunded) {
+        nextTags = nextTags.filter((t) => t !== 'Unfunded Only');
+        if (!nextTags.includes('Past Client')) nextTags.push('Past Client');
+      }
+      return {
+        ...prev,
+        transactions: nextTxs,
+        tags: nextTags,
+      };
+    });
     setAddingLoan(false);
     setLoanForm({
       status: 'funded',
@@ -389,6 +425,282 @@ export default function ContactDetailView({
       loanCategory: 'Fixed',
       isActiveLoan: true,
       impounds: false,
+    });
+  };
+
+  const startEditLoan = (tx: CrmTransaction, presetFunded = false) => {
+    setEditingLoanId(tx.id);
+    setEditLoanForm({
+      ...tx,
+      ...(presetFunded
+        ? {
+            status: 'funded',
+            isActiveLoan: true,
+          }
+        : {}),
+    });
+  };
+
+  const handleSaveLoanEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingLoanId) return;
+    const chosenProp = draft.properties.find((p) => p.id === editLoanForm.propertyId);
+    const resolvedStatus: CrmTransaction['status'] = editLoanForm.status || 'funded';
+    const resolvedAmount = editLoanForm.loanAmount ?? null;
+    const resolvedAv = editLoanForm.appraisedValue ?? null;
+    const computedLtv =
+      editLoanForm.ltv !== undefined && editLoanForm.ltv !== null
+        ? editLoanForm.ltv
+        : resolvedAmount && resolvedAv
+        ? Math.round((resolvedAmount / resolvedAv) * 10000) / 100
+        : null;
+
+    updateDraft((prev) => {
+      const nextTxs = (prev.transactions || []).map((tx) => {
+        if (tx.id !== editingLoanId) return tx;
+        return {
+          ...tx,
+          status: resolvedStatus,
+          fundDate: resolvedStatus === 'funded' ? editLoanForm.fundDate || '' : '',
+          applicationDate: editLoanForm.applicationDate || '',
+          loanAmount: resolvedAmount,
+          rate: editLoanForm.rate ?? null,
+          piPayment: editLoanForm.piPayment ?? null,
+          program: editLoanForm.program || '',
+          loanCategory: (editLoanForm.loanCategory as LoanCategory) || tx.loanCategory || 'Fixed',
+          lender: editLoanForm.lender || '',
+          agent: editLoanForm.agent || tx.agent || prev.primaryAgent || 'Rakesh Jain',
+          propertyId: editLoanForm.propertyId ?? tx.propertyId,
+          propertyAddress:
+            chosenProp
+              ? [chosenProp.street, chosenProp.city, chosenProp.state, chosenProp.zip]
+                  .filter(Boolean)
+                  .join(', ')
+              : editLoanForm.propertyAddress ?? tx.propertyAddress,
+          appraisedValue: resolvedAv,
+          ltv: computedLtv,
+          impounds: Boolean(editLoanForm.impounds),
+          isActiveLoan: resolvedStatus === 'funded' ? Boolean(editLoanForm.isActiveLoan) : false,
+          notes: editLoanForm.notes || '',
+        };
+      });
+
+      nextTxs.sort((a, b) => {
+        const da = a.fundDate || a.applicationDate || '0000-00-00';
+        const db = b.fundDate || b.applicationDate || '0000-00-00';
+        return db.localeCompare(da);
+      });
+
+      const hasFunded = nextTxs.some((t) => t.status === 'funded');
+      let nextTags = [...(prev.tags || [])];
+      if (hasFunded) {
+        nextTags = nextTags.filter((t) => t !== 'Unfunded Only');
+        if (!nextTags.includes('Past Client')) nextTags.push('Past Client');
+      }
+      const nextAgents = [...new Set([...(prev.agents || []), editLoanForm.agent || ''].filter(Boolean))];
+      return {
+        ...prev,
+        transactions: nextTxs,
+        tags: nextTags,
+        agents: nextAgents,
+      };
+    });
+
+    setEditingLoanId(null);
+    setEditLoanForm({});
+    setFeedback('Loan updated — click "Save Changes *" at the top to save to database.');
+  };
+
+  const handleDeleteLoan = (txId: string) => {
+    if (!window.confirm('Delete this loan entry from history?')) return;
+    updateDraft((prev) => ({
+      ...prev,
+      transactions: (prev.transactions || []).filter((x) => x.id !== txId),
+    }));
+    if (editingLoanId === txId) {
+      setEditingLoanId(null);
+      setEditLoanForm({});
+    }
+  };
+
+  // Insurance Agent Contact Picker candidates (prioritize contacts with insurance_agent role)
+  const insAgentCandidates = useMemo(() => {
+    const q = insSearch.trim().toLowerCase();
+    const list = allEntries.filter((e) => {
+      if (e.id === draft.id) return false;
+      if (!q) return true;
+      const hay = `${e.displayName} ${e.company} ${e.memberNames.join(' ')} ${e.emails.join(' ')} ${e.phones.join(' ')} ${e.roles.join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+    list.sort((a, b) => {
+      const aIns = a.roles.includes('insurance_agent') ? 0 : a.roles.some((r) => r !== 'client') ? 1 : 2;
+      const bIns = b.roles.includes('insurance_agent') ? 0 : b.roles.some((r) => r !== 'client') ? 1 : 2;
+      if (aIns !== bIns) return aIns - bIns;
+      return a.displayName.localeCompare(b.displayName);
+    });
+    return list.slice(0, 20);
+  }, [allEntries, insSearch, draft.id]);
+
+  const openInsPickerForProperty = (prop: CrmProperty, startCreating = false) => {
+    setInsPickerPropId(prop.id);
+    setInsSearch('');
+    setInsCreating(startCreating);
+    if (startCreating) {
+      const existingName = (prop.insurance?.agentName || '').trim();
+      const parts = existingName.split(/\s+/).filter(Boolean);
+      setInsNewForm({
+        firstName: parts[0] || '',
+        lastName: parts.slice(1).join(' '),
+        company: prop.insurance?.carrier || '',
+        phone: '',
+        email: '',
+      });
+    }
+  };
+
+  const handleLinkExistingInsuranceAgent = async (propId: string, target: CrmIndexEntry) => {
+    setInsBusy(true);
+    setError('');
+    try {
+      const updatedDraft: CrmContact = {
+        ...draft,
+        properties: draft.properties.map((p) =>
+          p.id === propId
+            ? {
+                ...p,
+                insurance: {
+                  ...p.insurance,
+                  agentContactId: target.id,
+                  agentName: target.displayName,
+                },
+              }
+            : p
+        ),
+      };
+      const savedIdx = await saveContact(updatedDraft, userEmail);
+      onSaved(updatedDraft, savedIdx);
+
+      // Ensure reciprocal insurance_agent connection exists on both profiles
+      const alreadyLinked = (updatedDraft.connections || []).some(
+        (c) => c.targetContactId === target.id && c.relationshipType === 'insurance_agent'
+      );
+      if (!alreadyLinked) {
+        const { source } = await addReciprocalConnection(
+          updatedDraft.id,
+          target.id,
+          'insurance_agent',
+          'Homeowners Insurance Agent',
+          userEmail
+        );
+        setDraft(source);
+      } else {
+        setDraft(updatedDraft);
+      }
+      setDirty(false);
+      setInsPickerPropId(null);
+      setInsCreating(false);
+      setInsSearch('');
+      setFeedback(`Linked insurance agent "${target.displayName}" to this property and Connections.`);
+      onDirectoryRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to link insurance agent.');
+    } finally {
+      setInsBusy(false);
+    }
+  };
+
+  const handleCreateAndLinkInsuranceAgent = async (propId: string) => {
+    const first = insNewForm.firstName.trim();
+    const last = insNewForm.lastName.trim();
+    const company = insNewForm.company.trim();
+    const fullName = [first, last].filter(Boolean).join(' ') || company;
+    if (!fullName) {
+      setError('Enter at least a name or agency/company for the new Insurance Agent.');
+      return;
+    }
+
+    setInsBusy(true);
+    setError('');
+    try {
+      // 1. Create the new Insurance Agent vendor contact in Firestore
+      const vendor = createEmptyContact(draft.primaryAgent || 'Rakesh Jain', userEmail);
+      vendor.roles = ['insurance_agent'];
+      vendor.displayName = fullName;
+      vendor.vendorProfile = {
+        ...vendor.vendorProfile,
+        company,
+        specialty: 'Homeowners Insurance Agent',
+      };
+      vendor.members = [
+        {
+          ...createEmptyPerson('primary'),
+          firstName: first || fullName,
+          lastName: last,
+          phones: insNewForm.phone.trim() ? [insNewForm.phone.trim()] : [],
+          emails: insNewForm.email.trim() ? [insNewForm.email.trim()] : [],
+        },
+      ];
+      await saveContact(vendor, userEmail);
+
+      // 2. Link on this client's property & save
+      const updatedDraft: CrmContact = {
+        ...draft,
+        properties: draft.properties.map((p) =>
+          p.id === propId
+            ? {
+                ...p,
+                insurance: {
+                  ...p.insurance,
+                  agentContactId: vendor.id,
+                  agentName: vendor.displayName,
+                },
+              }
+            : p
+        ),
+      };
+      const savedIdx = await saveContact(updatedDraft, userEmail);
+      onSaved(updatedDraft, savedIdx);
+
+      // 3. Create reciprocal connection so the agent's Vendor Screen lists this client
+      const { source } = await addReciprocalConnection(
+        updatedDraft.id,
+        vendor.id,
+        'insurance_agent',
+        'Homeowners Insurance Agent',
+        userEmail
+      );
+      setDraft(source);
+      setDirty(false);
+      setInsPickerPropId(null);
+      setInsCreating(false);
+      setInsNewForm({ firstName: '', lastName: '', company: '', phone: '', email: '' });
+      setFeedback(`Created & linked Insurance Agent "${vendor.displayName}".`);
+      onDirectoryRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create insurance agent contact.');
+    } finally {
+      setInsBusy(false);
+    }
+  };
+
+  const handleUnlinkInsuranceAgent = (propId: string) => {
+    updateProperty(propId, {
+      insurance: {
+        ...(draft.properties.find((p) => p.id === propId)?.insurance || {
+          carrier: '',
+          agentName: '',
+          agentContactId: '',
+          policyNumber: '',
+          annualPremium: null,
+          renewalDate: '',
+          impounded: false,
+          fairPlan: false,
+          umbrellaNotes: '',
+          notes: '',
+        }),
+        agentContactId: '',
+        agentName: '',
+      },
     });
   };
 
@@ -543,16 +855,62 @@ export default function ContactDetailView({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
           <div style={{ flex: '1 1 320px' }}>
-            <button
-              type="button"
-              onClick={() => {
-                if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                onBack();
-              }}
-              style={{ ...crmStyles.btnSecondary, padding: '0.35rem 0.7rem', fontSize: '0.82rem', marginBottom: '0.6rem' }}
-            >
-              ← Back to Directory
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
+                  onBack();
+                }}
+                style={{ ...crmStyles.btnSecondary, padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
+              >
+                ← Back to Directory
+              </button>
+
+              {/* Manual Screen Toggle: Client Screen vs. Vendor / Partner Screen */}
+              <div
+                style={{
+                  display: 'inline-flex',
+                  background: '#F1F5F9',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '999px',
+                  padding: '0.16rem',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewMode('client')}
+                  style={{
+                    padding: '0.26rem 0.75rem',
+                    borderRadius: '999px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    background: viewMode === 'client' ? '#060A2D' : 'transparent',
+                    color: viewMode === 'client' ? '#FFFFFF' : '#475569',
+                  }}
+                >
+                  Client Screen
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('vendor')}
+                  style={{
+                    padding: '0.26rem 0.75rem',
+                    borderRadius: '999px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    background: viewMode === 'vendor' ? '#0369A1' : 'transparent',
+                    color: viewMode === 'vendor' ? '#FFFFFF' : '#475569',
+                  }}
+                >
+                  Vendor / Partner Screen
+                </button>
+              </div>
+            </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <input
@@ -758,7 +1116,422 @@ export default function ContactDetailView({
         )}
       </div>
 
-      {/* Sub-navigation Tabs */}
+      {/* DEDICATED VENDOR / SERVICE PROVIDER SCREEN */}
+      {viewMode === 'vendor' && (() => {
+        const primaryPerson = draft.members[0] || createEmptyPerson('primary');
+        const ensurePrimaryMember = (patch: Partial<CrmPerson>) => {
+          updateDraft((prev) => {
+            if (prev.members.length === 0) {
+              return { ...prev, members: [{ ...createEmptyPerson('primary'), ...patch }] };
+            }
+            return {
+              ...prev,
+              members: prev.members.map((m, idx) => (idx === 0 ? { ...m, ...patch } : m)),
+            };
+          });
+        };
+        const isClientAlready = (draft.roles || []).includes('client');
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {!hasNonClientRole && (
+              <div
+                style={{
+                  ...crmStyles.card,
+                  background: '#EFF6FF',
+                  border: '1px solid #BFDBFE',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem',
+                  padding: '0.8rem 1rem',
+                }}
+              >
+                <div style={{ fontSize: '0.86rem', color: '#1E3A8A' }}>
+                  <strong>Vendor / Service Provider Screen:</strong> Select one or more partner roles above (e.g., Insurance Agent, Real Estate Agent, CPA) so this contact appears in your Vendor directory.
+                </div>
+              </div>
+            )}
+
+            {/* 1. Business / Service Provider Profile */}
+            <div style={{ ...crmStyles.card, borderLeft: '4px solid #0369A1' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+                <div>
+                  <h3 style={{ margin: 0, color: '#0369A1' }}>Vendor / Service Provider Profile</h3>
+                  <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '0.15rem' }}>
+                    Stored in the same unified contact database — toggle to Client Screen anytime if this partner becomes a borrower.
+                  </div>
+                </div>
+                {!isClientAlready ? (
+                  <button
+                    type="button"
+                    style={crmStyles.btnAccent}
+                    onClick={() => {
+                      updateDraft((p) => ({
+                        ...p,
+                        roles: p.roles.includes('client') ? p.roles : ['client', ...p.roles],
+                      }));
+                      setViewMode('client');
+                    }}
+                  >
+                    + Also a Client? Switch to Client Screen
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    style={crmStyles.btnSecondary}
+                    onClick={() => setViewMode('client')}
+                  >
+                    View Client Loans &amp; Properties →
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+                <div>
+                  <label style={crmStyles.label}>Company / Agency / Brokerage</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="e.g. Farmers Insurance, Compass, Smith CPA"
+                    value={draft.vendorProfile?.company || ''}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        vendorProfile: { ...p.vendorProfile, company: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <label style={crmStyles.label}>Title / Specialty</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="e.g. Homeowners & Umbrella Insurance, Listing Agent"
+                    value={draft.vendorProfile?.specialty || ''}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        vendorProfile: { ...p.vendorProfile, specialty: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <label style={crmStyles.label}>License / Insurance / DRE / Bar #</label>
+                  <input
+                    style={crmStyles.input}
+                    value={draft.vendorProfile?.licenseNumber || ''}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        vendorProfile: { ...p.vendorProfile, licenseNumber: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <label style={crmStyles.label}>Website</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="https://…"
+                    value={draft.vendorProfile?.website || ''}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        vendorProfile: { ...p.vendorProfile, website: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.75rem', marginTop: '0.75rem' }}>
+                <div>
+                  <label style={crmStyles.label}>Office Address</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="Street, City, State, Zip"
+                    value={draft.vendorProfile?.officeAddress || ''}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        vendorProfile: { ...p.vendorProfile, officeAddress: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <label style={crmStyles.label}>Service &amp; Coverage Notes</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="e.g. Writes high-fire-zone CA policies, fast binders, referral notes"
+                    value={draft.vendorProfile?.notes || ''}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        vendorProfile: { ...p.vendorProfile, notes: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Primary Contact Info (synced directly with members[0]) */}
+            <div style={crmStyles.card}>
+              <h3 style={{ margin: '0 0 0.75rem', color: '#060A2D' }}>Contact Information</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.65rem' }}>
+                <div>
+                  <label style={crmStyles.label}>First Name</label>
+                  <input
+                    style={crmStyles.input}
+                    value={primaryPerson.firstName || ''}
+                    onChange={(e) => ensurePrimaryMember({ firstName: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label style={crmStyles.label}>Last Name</label>
+                  <input
+                    style={crmStyles.input}
+                    value={primaryPerson.lastName || ''}
+                    onChange={(e) => ensurePrimaryMember({ lastName: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label style={crmStyles.label}>Phone Numbers (comma-separated)</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="(858) 555-0199"
+                    value={(primaryPerson.phones || []).join(', ')}
+                    onChange={(e) =>
+                      ensurePrimaryMember({
+                        phones: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label style={crmStyles.label}>Email Addresses (comma-separated)</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="agent@agency.com"
+                    value={(primaryPerson.emails || []).join(', ')}
+                    onChange={(e) =>
+                      ensurePrimaryMember({
+                        emails: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Linked Clients & Referral Rollup */}
+            <div style={crmStyles.card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                <div>
+                  <h3 style={{ margin: 0, color: '#060A2D' }}>
+                    Linked Clients &amp; Referrals ({(draft.connections || []).length})
+                  </h3>
+                  <div style={{ fontSize: '0.84rem', color: '#475569', marginTop: '0.2rem' }}>
+                    Partner on <strong>{referralRollup.partnerClients}</strong> client{referralRollup.partnerClients === 1 ? '' : 's'} ({referralRollup.partnerFundedLoans} funded) · Referred <strong>{referralRollup.referredHouseholds}</strong> household{referralRollup.referredHouseholds === 1 ? '' : 's'} ({referralRollup.referredFundedLoans} funded)
+                  </div>
+                </div>
+              </div>
+
+              {(draft.connections || []).length === 0 ? (
+                <div style={{ color: '#64748B', fontSize: '0.86rem', marginBottom: '0.85rem' }}>
+                  No linked clients yet. Link this vendor from any client&apos;s property Insurance box, or add a connection below.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '1rem' }}>
+                  {draft.connections.map((conn) => {
+                    const target = entryMap.get(conn.targetContactId);
+                    const relLabel =
+                      CONNECTION_TYPE_OPTIONS.find((o) => o.value === conn.relationshipType)?.label ||
+                      conn.relationshipType;
+                    return (
+                      <div
+                        key={conn.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '0.5rem',
+                          padding: '0.6rem 0.8rem',
+                          border: '1px solid #E2E8F0',
+                          borderRadius: '8px',
+                        }}
+                      >
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => onNavigateContact(conn.targetContactId)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              color: '#0369A1',
+                              fontWeight: 700,
+                              fontSize: '0.94rem',
+                              cursor: 'pointer',
+                              textDecoration: 'underline',
+                            }}
+                          >
+                            {target?.displayName || conn.targetDisplayName}
+                          </button>{' '}
+                          <span style={{ ...crmStyles.badge, background: '#EEF2FF', color: '#1E3A8A', marginLeft: '0.35rem' }}>
+                            {relLabel}
+                          </span>
+                          {target && (
+                            <span style={{ fontSize: '0.8rem', color: '#64748B', marginLeft: '0.5rem' }}>
+                              ({target.fundedCount} funded loans)
+                            </span>
+                          )}
+                          {conn.note && (
+                            <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.15rem' }}>
+                              {conn.note}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          style={{ ...crmStyles.btnDanger, padding: '0.22rem 0.55rem', fontSize: '0.76rem' }}
+                          disabled={connBusy}
+                          onClick={() => handleRemoveConnection(conn.id, conn.targetContactId)}
+                        >
+                          Unlink
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Quick Link Client form on Vendor Screen */}
+              <form
+                onSubmit={handleAddConnection}
+                style={{
+                  borderTop: '1px solid #E2E8F0',
+                  paddingTop: '0.85rem',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                  gap: '0.6rem',
+                  alignItems: 'end',
+                }}
+              >
+                <div>
+                  <label style={crmStyles.label}>Link a Client / Contact</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="Search client name, email…"
+                    value={connSearch}
+                    onChange={(e) => setConnSearch(e.target.value)}
+                  />
+                  <select
+                    style={{ ...crmStyles.select, width: '100%', marginTop: '0.35rem' }}
+                    value={connTargetId}
+                    onChange={(e) => setConnTargetId(e.target.value)}
+                    required
+                  >
+                    <option value="">Select contact…</option>
+                    {connCandidates.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.displayName} {c.company ? `(${c.company})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={crmStyles.label}>Relationship</label>
+                  <select
+                    style={{ ...crmStyles.select, width: '100%' }}
+                    value={connType}
+                    onChange={(e) => setConnType(e.target.value as ConnectionRelationshipType)}
+                  >
+                    {CONNECTION_TYPE_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={crmStyles.label}>Note</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="Optional note"
+                    value={connNote}
+                    onChange={(e) => setConnNote(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <button type="submit" style={crmStyles.btnPrimary} disabled={connBusy || !connTargetId}>
+                    {connBusy ? 'Linking…' : '+ Link Contact'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* 4. Timestamped Notes right on Vendor Screen */}
+            <div style={crmStyles.card}>
+              <h3 style={{ margin: '0 0 0.75rem', color: '#060A2D' }}>Vendor Notes &amp; Activity ({draft.notes.length})</h3>
+              <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.85rem', alignItems: 'flex-start' }}>
+                <textarea
+                  style={{ ...crmStyles.input, minHeight: '64px', fontFamily: 'inherit' }}
+                  placeholder="Add notes about turnaround times, referrals, carriers, meetings…"
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                />
+                <button type="button" style={crmStyles.btnPrimary} onClick={handleAddNote}>
+                  Add Note
+                </button>
+              </div>
+              {(draft.notes || []).length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  {draft.notes.map((n) => (
+                    <div
+                      key={n.id}
+                      style={{
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '8px',
+                        padding: '0.65rem 0.85rem',
+                        background: '#F8FAFC',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.75rem', color: '#64748B', marginBottom: '0.25rem', display: 'flex', justifyContent: 'space-between' }}>
+                        <span>
+                          <strong>{n.authorName || n.authorEmail}</strong> ·{' '}
+                          {new Date(n.createdAt).toLocaleString()}
+                        </span>
+                        <button
+                          type="button"
+                          style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', fontSize: '0.75rem' }}
+                          onClick={() =>
+                            updateDraft((p) => ({
+                              ...p,
+                              notes: p.notes.filter((x) => x.id !== n.id),
+                            }))
+                          }
+                        >
+                          Delete
+                        </button>
+                      </div>
+                      <div style={{ fontSize: '0.88rem', whiteSpace: 'pre-wrap', color: '#0F172A' }}>{n.text}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* CLIENT SCREEN: Sub-navigation Tabs */}
+      {viewMode === 'client' && (
+      <>
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
         {(
           [
@@ -1818,171 +2591,515 @@ export default function ContactDetailView({
                     </div>
 
                     {/* Insurance */}
-                    <div style={{ background: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: '8px', padding: '0.75rem' }}>
-                      <strong style={{ fontSize: '0.86rem', color: '#5B21B6', display: 'block', marginBottom: '0.5rem' }}>
-                        Homeowners Insurance
-                      </strong>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
-                        <div>
-                          <label style={crmStyles.label}>Carrier</label>
-                          <input
-                            style={{ ...crmStyles.input, padding: '0.38rem' }}
-                            value={prop.insurance?.carrier || ''}
-                            onChange={(e) =>
-                              updateProperty(prop.id, {
-                                insurance: { ...prop.insurance, carrier: e.target.value },
-                              })
-                            }
-                          />
-                        </div>
-                        <div>
-                          <label style={crmStyles.label}>Agent Name / Phone</label>
-                          <input
-                            style={{ ...crmStyles.input, padding: '0.38rem' }}
-                            value={prop.insurance?.agentName || ''}
-                            onChange={(e) =>
-                              updateProperty(prop.id, {
-                                insurance: { ...prop.insurance, agentName: e.target.value },
-                              })
-                            }
-                          />
-                        </div>
-                        <div>
-                          <label style={crmStyles.label}>Annual Premium ($)</label>
-                          <input
-                            type="number"
-                            style={{ ...crmStyles.input, padding: '0.38rem' }}
-                            value={prop.insurance?.annualPremium ?? ''}
-                            onChange={(e) =>
-                              updateProperty(prop.id, {
-                                insurance: {
-                                  ...prop.insurance,
-                                  annualPremium: e.target.value ? Number(e.target.value) : null,
-                                },
-                              })
-                            }
-                          />
-                        </div>
-                        <div>
-                          <label style={crmStyles.label}>Renewal Date</label>
-                          <input
-                            type="date"
-                            style={{ ...crmStyles.input, padding: '0.35rem' }}
-                            value={prop.insurance?.renewalDate || ''}
-                            onChange={(e) =>
-                              updateProperty(prop.id, {
-                                insurance: { ...prop.insurance, renewalDate: e.target.value },
-                              })
-                            }
-                          />
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: '0.85rem', marginTop: '0.45rem', fontSize: '0.8rem' }}>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <input
-                            type="checkbox"
-                            checked={Boolean(prop.insurance?.impounded)}
-                            onChange={(e) =>
-                              updateProperty(prop.id, {
-                                insurance: { ...prop.insurance, impounded: e.target.checked },
-                              })
-                            }
-                          />
-                          Impounded
-                        </label>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <input
-                            type="checkbox"
-                            checked={Boolean(prop.insurance?.fairPlan)}
-                            onChange={(e) =>
-                              updateProperty(prop.id, {
-                                insurance: { ...prop.insurance, fairPlan: e.target.checked },
-                              })
-                            }
-                          />
-                          CA FAIR Plan
-                        </label>
-                      </div>
-                      <input
-                        style={{ ...crmStyles.input, marginTop: '0.4rem', padding: '0.35rem', fontSize: '0.82rem' }}
-                        placeholder="Policy # / Umbrella / DIC notes"
-                        value={prop.insurance?.notes || ''}
-                        onChange={(e) =>
-                          updateProperty(prop.id, {
-                            insurance: { ...prop.insurance, notes: e.target.value },
-                          })
-                        }
-                      />
-                    </div>
+                    {(() => {
+                      const linkedInsAgent = prop.insurance?.agentContactId
+                        ? entryMap.get(prop.insurance.agentContactId)
+                        : null;
+                      const isPickerOpen = insPickerPropId === prop.id;
+                      const unlinkedNameText =
+                        !prop.insurance?.agentContactId && prop.insurance?.agentName?.trim()
+                          ? prop.insurance.agentName.trim()
+                          : '';
 
-                    {/* HOA */}
-                    <div style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '8px', padding: '0.75rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                        <strong style={{ fontSize: '0.86rem', color: '#0369A1' }}>HOA</strong>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem' }}>
+                      return (
+                        <div style={{ background: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: '8px', padding: '0.75rem' }}>
+                          <strong style={{ fontSize: '0.86rem', color: '#5B21B6', display: 'block', marginBottom: '0.5rem' }}>
+                            Homeowners Insurance
+                          </strong>
+
+                          {/* Carrier + Premium + Renewal */}
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+                            <div>
+                              <label style={crmStyles.label}>Carrier</label>
+                              <input
+                                style={{ ...crmStyles.input, padding: '0.38rem' }}
+                                value={prop.insurance?.carrier || ''}
+                                onChange={(e) =>
+                                  updateProperty(prop.id, {
+                                    insurance: { ...prop.insurance, carrier: e.target.value },
+                                  })
+                                }
+                              />
+                            </div>
+                            <div>
+                              <label style={crmStyles.label}>Annual Premium ($)</label>
+                              <input
+                                type="number"
+                                style={{ ...crmStyles.input, padding: '0.38rem' }}
+                                value={prop.insurance?.annualPremium ?? ''}
+                                onChange={(e) =>
+                                  updateProperty(prop.id, {
+                                    insurance: {
+                                      ...prop.insurance,
+                                      annualPremium: e.target.value ? Number(e.target.value) : null,
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                            <div>
+                              <label style={crmStyles.label}>Renewal Date</label>
+                              <input
+                                type="date"
+                                style={{ ...crmStyles.input, padding: '0.35rem' }}
+                                value={prop.insurance?.renewalDate || ''}
+                                onChange={(e) =>
+                                  updateProperty(prop.id, {
+                                    insurance: { ...prop.insurance, renewalDate: e.target.value },
+                                  })
+                                }
+                              />
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: '0.25rem', fontSize: '0.8rem', paddingBottom: '0.2rem' }}>
+                              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(prop.insurance?.impounded)}
+                                  onChange={(e) =>
+                                    updateProperty(prop.id, {
+                                      insurance: { ...prop.insurance, impounded: e.target.checked },
+                                    })
+                                  }
+                                />
+                                Impounded
+                              </label>
+                              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(prop.insurance?.fairPlan)}
+                                  onChange={(e) =>
+                                    updateProperty(prop.id, {
+                                      insurance: { ...prop.insurance, fairPlan: e.target.checked },
+                                    })
+                                  }
+                                />
+                                CA FAIR Plan
+                              </label>
+                            </div>
+                          </div>
+
+                          {/* Linked Insurance Agent Contact Section */}
+                          <div style={{ marginTop: '0.55rem', paddingTop: '0.5rem', borderTop: '1px solid #DDD6FE' }}>
+                            <label style={crmStyles.label}>Insurance Agent (Linked Contact)</label>
+
+                            {prop.insurance?.agentContactId ? (
+                              <div
+                                style={{
+                                  background: '#FFFFFF',
+                                  border: '1px solid #C4B5FD',
+                                  borderRadius: '7px',
+                                  padding: '0.45rem 0.6rem',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: '0.5rem',
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <div style={{ fontSize: '0.82rem' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (dirty && !window.confirm('Save or discard unsaved changes before opening this agent? Click OK to discard & open.')) {
+                                        return;
+                                      }
+                                      onNavigateContact(prop.insurance.agentContactId);
+                                    }}
+                                    style={{
+                                      background: 'none',
+                                      border: 'none',
+                                      padding: 0,
+                                      color: '#5B21B6',
+                                      fontWeight: 700,
+                                      cursor: 'pointer',
+                                      textDecoration: 'underline',
+                                      fontSize: '0.86rem',
+                                    }}
+                                  >
+                                    {linkedInsAgent?.displayName || prop.insurance.agentName || 'Linked Agent'} →
+                                  </button>
+                                  {linkedInsAgent?.company && (
+                                    <span style={{ color: '#475569', marginLeft: '0.35rem' }}>
+                                      ({linkedInsAgent.company})
+                                    </span>
+                                  )}
+                                  <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '0.1rem' }}>
+                                    {[linkedInsAgent?.phones?.[0], linkedInsAgent?.emails?.[0]]
+                                      .filter(Boolean)
+                                      .join(' · ') || 'Open contact to add phone / email'}
+                                  </div>
+                                </div>
+                                <div style={{ display: 'flex', gap: '0.3rem' }}>
+                                  <button
+                                    type="button"
+                                    style={{ ...crmStyles.btnSecondary, padding: '0.2rem 0.45rem', fontSize: '0.74rem' }}
+                                    onClick={() => openInsPickerForProperty(prop, false)}
+                                  >
+                                    Change
+                                  </button>
+                                  <button
+                                    type="button"
+                                    style={{ ...crmStyles.btnDanger, padding: '0.2rem 0.45rem', fontSize: '0.74rem' }}
+                                    onClick={() => handleUnlinkInsuranceAgent(prop.id)}
+                                  >
+                                    Unlink
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                                {unlinkedNameText && (
+                                  <div
+                                    style={{
+                                      fontSize: '0.78rem',
+                                      color: '#5B21B6',
+                                      background: '#EDE9FE',
+                                      padding: '0.32rem 0.5rem',
+                                      borderRadius: '6px',
+                                      display: 'flex',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'center',
+                                      gap: '0.4rem',
+                                      flexWrap: 'wrap',
+                                    }}
+                                  >
+                                    <span>
+                                      Legacy text: <strong>{unlinkedNameText}</strong>
+                                    </span>
+                                    <button
+                                      type="button"
+                                      style={{ ...crmStyles.btnPrimary, padding: '0.18rem 0.5rem', fontSize: '0.72rem' }}
+                                      onClick={() => openInsPickerForProperty(prop, true)}
+                                    >
+                                      Create Contact for &ldquo;{unlinkedNameText}&rdquo;
+                                    </button>
+                                  </div>
+                                )}
+                                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                  <button
+                                    type="button"
+                                    style={{ ...crmStyles.btnSecondary, padding: '0.28rem 0.55rem', fontSize: '0.78rem' }}
+                                    onClick={() =>
+                                      isPickerOpen && !insCreating
+                                        ? setInsPickerPropId(null)
+                                        : openInsPickerForProperty(prop, false)
+                                    }
+                                  >
+                                    Link Existing Agent
+                                  </button>
+                                  <button
+                                    type="button"
+                                    style={{ ...crmStyles.btnPrimary, padding: '0.28rem 0.55rem', fontSize: '0.78rem' }}
+                                    onClick={() =>
+                                      isPickerOpen && insCreating
+                                        ? setInsPickerPropId(null)
+                                        : openInsPickerForProperty(prop, true)
+                                    }
+                                  >
+                                    + New Insurance Agent
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {isPickerOpen && (
+                              <div
+                                style={{
+                                  marginTop: '0.5rem',
+                                  background: '#FFFFFF',
+                                  border: '1px solid #C4B5FD',
+                                  borderRadius: '8px',
+                                  padding: '0.6rem',
+                                }}
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
+                                  <strong style={{ fontSize: '0.78rem', color: '#5B21B6' }}>
+                                    {insCreating ? 'Create & Link New Insurance Agent' : 'Search & Link Existing Contact'}
+                                  </strong>
+                                  <button
+                                    type="button"
+                                    style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', fontSize: '0.75rem' }}
+                                    onClick={() => {
+                                      setInsPickerPropId(null);
+                                      setInsCreating(false);
+                                    }}
+                                  >
+                                    Close ✕
+                                  </button>
+                                </div>
+
+                                {!insCreating ? (
+                                  <div>
+                                    <input
+                                      style={{ ...crmStyles.input, padding: '0.35rem', fontSize: '0.8rem' }}
+                                      placeholder="Search by agent name, agency, email, or phone…"
+                                      value={insSearch}
+                                      onChange={(e) => setInsSearch(e.target.value)}
+                                    />
+                                    <div
+                                      style={{
+                                        maxHeight: '150px',
+                                        overflowY: 'auto',
+                                        marginTop: '0.4rem',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '0.25rem',
+                                      }}
+                                    >
+                                      {insAgentCandidates.length === 0 ? (
+                                        <div style={{ fontSize: '0.78rem', color: '#64748B', padding: '0.35rem 0' }}>
+                                          No matching contacts.
+                                        </div>
+                                      ) : (
+                                        insAgentCandidates.map((cand) => (
+                                          <button
+                                            key={cand.id}
+                                            type="button"
+                                            disabled={insBusy}
+                                            onClick={() => handleLinkExistingInsuranceAgent(prop.id, cand)}
+                                            style={{
+                                              textAlign: 'left',
+                                              background: '#F8FAFC',
+                                              border: '1px solid #E2E8F0',
+                                              borderRadius: '6px',
+                                              padding: '0.35rem 0.5rem',
+                                              cursor: 'pointer',
+                                              fontSize: '0.78rem',
+                                            }}
+                                          >
+                                            <div style={{ fontWeight: 700, color: '#060A2D' }}>
+                                              {cand.displayName}
+                                              {cand.company ? ` — ${cand.company}` : ''}
+                                              {cand.roles.includes('insurance_agent') && (
+                                                <span style={{ ...crmStyles.badge, background: '#EDE9FE', color: '#5B21B6', marginLeft: '0.35rem', fontSize: '0.68rem' }}>
+                                                  Ins. Agent
+                                                </span>
+                                              )}
+                                            </div>
+                                            {(cand.phones[0] || cand.emails[0]) && (
+                                              <div style={{ fontSize: '0.72rem', color: '#64748B' }}>
+                                                {[cand.phones[0], cand.emails[0]].filter(Boolean).join(' · ')}
+                                              </div>
+                                            )}
+                                          </button>
+                                        ))
+                                      )}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      style={{ ...crmStyles.btnPrimary, marginTop: '0.45rem', padding: '0.28rem 0.6rem', fontSize: '0.76rem' }}
+                                      onClick={() => {
+                                        const parts = insSearch.trim().split(/\s+/).filter(Boolean);
+                                        setInsNewForm({
+                                          firstName: parts[0] || '',
+                                          lastName: parts.slice(1).join(' '),
+                                          company: prop.insurance?.carrier || '',
+                                          phone: '',
+                                          email: '',
+                                        });
+                                        setInsCreating(true);
+                                      }}
+                                    >
+                                      + Create New Insurance Agent Instead
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+                                      <input
+                                        style={{ ...crmStyles.input, padding: '0.34rem', fontSize: '0.8rem' }}
+                                        placeholder="First Name"
+                                        value={insNewForm.firstName}
+                                        onChange={(e) => setInsNewForm({ ...insNewForm, firstName: e.target.value })}
+                                      />
+                                      <input
+                                        style={{ ...crmStyles.input, padding: '0.34rem', fontSize: '0.8rem' }}
+                                        placeholder="Last Name"
+                                        value={insNewForm.lastName}
+                                        onChange={(e) => setInsNewForm({ ...insNewForm, lastName: e.target.value })}
+                                      />
+                                    </div>
+                                    <input
+                                      style={{ ...crmStyles.input, padding: '0.34rem', fontSize: '0.8rem' }}
+                                      placeholder="Agency / Company (e.g. Farmers, Bamboo)"
+                                      value={insNewForm.company}
+                                      onChange={(e) => setInsNewForm({ ...insNewForm, company: e.target.value })}
+                                    />
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+                                      <input
+                                        style={{ ...crmStyles.input, padding: '0.34rem', fontSize: '0.8rem' }}
+                                        placeholder="Phone"
+                                        value={insNewForm.phone}
+                                        onChange={(e) => setInsNewForm({ ...insNewForm, phone: e.target.value })}
+                                      />
+                                      <input
+                                        style={{ ...crmStyles.input, padding: '0.34rem', fontSize: '0.8rem' }}
+                                        placeholder="Email"
+                                        value={insNewForm.email}
+                                        onChange={(e) => setInsNewForm({ ...insNewForm, email: e.target.value })}
+                                      />
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.2rem' }}>
+                                      <button
+                                        type="button"
+                                        style={{ ...crmStyles.btnPrimary, padding: '0.3rem 0.65rem', fontSize: '0.78rem' }}
+                                        disabled={insBusy}
+                                        onClick={() => handleCreateAndLinkInsuranceAgent(prop.id)}
+                                      >
+                                        {insBusy ? 'Saving…' : 'Save & Link Agent'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        style={{ ...crmStyles.btnSecondary, padding: '0.3rem 0.55rem', fontSize: '0.78rem' }}
+                                        onClick={() => setInsCreating(false)}
+                                      >
+                                        Back to Search
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
                           <input
-                            type="checkbox"
-                            checked={Boolean(prop.hoa?.hasHoa)}
+                            style={{ ...crmStyles.input, marginTop: '0.5rem', padding: '0.35rem', fontSize: '0.82rem' }}
+                            placeholder="Policy # / Umbrella / DIC notes"
+                            value={prop.insurance?.notes || ''}
                             onChange={(e) =>
                               updateProperty(prop.id, {
-                                hoa: { ...prop.hoa, hasHoa: e.target.checked },
-                              })
-                            }
-                          />
-                          Has HOA
-                        </label>
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
-                        <div>
-                          <label style={crmStyles.label}>HOA / Mgmt Co.</label>
-                          <input
-                            style={{ ...crmStyles.input, padding: '0.38rem' }}
-                            value={prop.hoa?.name || ''}
-                            onChange={(e) =>
-                              updateProperty(prop.id, {
-                                hoa: { ...prop.hoa, name: e.target.value, hasHoa: e.target.value ? true : prop.hoa.hasHoa },
+                                insurance: { ...prop.insurance, notes: e.target.value },
                               })
                             }
                           />
                         </div>
-                        <div>
-                          <label style={crmStyles.label}>Monthly Dues ($)</label>
-                          <input
-                            type="number"
-                            style={{ ...crmStyles.input, padding: '0.38rem' }}
-                            value={prop.hoa?.monthlyDues ?? ''}
-                            onChange={(e) =>
-                              updateProperty(prop.id, {
-                                hoa: {
-                                  ...prop.hoa,
-                                  monthlyDues: e.target.value ? Number(e.target.value) : null,
-                                },
-                              })
-                            }
-                          />
+                      );
+                    })()}
+
+                    {/* HOA (No HOA checkbox: Checked = Confirmed No HOA; Data entered = Has HOA; Blank + Unchecked = Unknown) */}
+                    {(() => {
+                      const hoaState = getHoaState(prop.hoa);
+                      const isNoHoa = Boolean(prop.hoa?.noHoa);
+                      return (
+                        <div style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '8px', padding: '0.75rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', gap: '0.4rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                              <strong style={{ fontSize: '0.86rem', color: '#0369A1' }}>HOA</strong>
+                              <span
+                                style={{
+                                  ...crmStyles.badge,
+                                  fontSize: '0.7rem',
+                                  background:
+                                    hoaState === 'no_hoa'
+                                      ? '#DCFCE7'
+                                      : hoaState === 'has_hoa'
+                                      ? '#DBEAFE'
+                                      : '#E2E8F0',
+                                  color:
+                                    hoaState === 'no_hoa'
+                                      ? '#166534'
+                                      : hoaState === 'has_hoa'
+                                      ? '#1D4ED8'
+                                      : '#475569',
+                                }}
+                              >
+                                {hoaState === 'no_hoa'
+                                  ? 'Confirmed No HOA'
+                                  : hoaState === 'has_hoa'
+                                  ? 'Has HOA'
+                                  : 'Unknown'}
+                              </span>
+                            </div>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', color: '#0F172A' }}>
+                              <input
+                                type="checkbox"
+                                checked={isNoHoa}
+                                onChange={(e) =>
+                                  updateProperty(prop.id, {
+                                    hoa: {
+                                      ...prop.hoa,
+                                      noHoa: e.target.checked,
+                                      hasHoa: e.target.checked ? false : prop.hoa?.hasHoa || false,
+                                    },
+                                  })
+                                }
+                              />
+                              No HOA
+                            </label>
+                          </div>
+
+                          <div style={{ opacity: isNoHoa ? 0.45 : 1 }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+                              <div>
+                                <label style={crmStyles.label}>HOA / Mgmt Co.</label>
+                                <input
+                                  style={{ ...crmStyles.input, padding: '0.38rem' }}
+                                  value={prop.hoa?.name || ''}
+                                  onChange={(e) =>
+                                    updateProperty(prop.id, {
+                                      hoa: {
+                                        ...prop.hoa,
+                                        name: e.target.value,
+                                        noHoa: e.target.value.trim() ? false : prop.hoa?.noHoa,
+                                        hasHoa: e.target.value.trim() ? true : prop.hoa?.hasHoa || false,
+                                      },
+                                    })
+                                  }
+                                />
+                              </div>
+                              <div>
+                                <label style={crmStyles.label}>Monthly Dues ($)</label>
+                                <input
+                                  type="number"
+                                  style={{ ...crmStyles.input, padding: '0.38rem' }}
+                                  value={prop.hoa?.monthlyDues ?? ''}
+                                  onChange={(e) =>
+                                    updateProperty(prop.id, {
+                                      hoa: {
+                                        ...prop.hoa,
+                                        monthlyDues: e.target.value ? Number(e.target.value) : null,
+                                        noHoa: e.target.value ? false : prop.hoa?.noHoa,
+                                        hasHoa: e.target.value ? true : prop.hoa?.hasHoa || false,
+                                      },
+                                    })
+                                  }
+                                />
+                              </div>
+                            </div>
+                            <input
+                              style={{ ...crmStyles.input, marginTop: '0.45rem', padding: '0.35rem', fontSize: '0.82rem' }}
+                              placeholder="HOA contact phone / email / portal"
+                              value={prop.hoa?.contactInfo || ''}
+                              onChange={(e) =>
+                                updateProperty(prop.id, {
+                                  hoa: {
+                                    ...prop.hoa,
+                                    contactInfo: e.target.value,
+                                    noHoa: e.target.value.trim() ? false : prop.hoa?.noHoa,
+                                    hasHoa: e.target.value.trim() ? true : prop.hoa?.hasHoa || false,
+                                  },
+                                })
+                              }
+                            />
+                            <input
+                              style={{ ...crmStyles.input, marginTop: '0.4rem', padding: '0.35rem', fontSize: '0.82rem' }}
+                              placeholder="Master policy / litigation / warrantability notes"
+                              value={prop.hoa?.notes || ''}
+                              onChange={(e) =>
+                                updateProperty(prop.id, {
+                                  hoa: {
+                                    ...prop.hoa,
+                                    notes: e.target.value,
+                                    noHoa: e.target.value.trim() ? false : prop.hoa?.noHoa,
+                                    hasHoa: e.target.value.trim() ? true : prop.hoa?.hasHoa || false,
+                                  },
+                                })
+                              }
+                            />
+                          </div>
                         </div>
-                      </div>
-                      <input
-                        style={{ ...crmStyles.input, marginTop: '0.45rem', padding: '0.35rem', fontSize: '0.82rem' }}
-                        placeholder="HOA contact phone / email / portal"
-                        value={prop.hoa?.contactInfo || ''}
-                        onChange={(e) =>
-                          updateProperty(prop.id, {
-                            hoa: { ...prop.hoa, contactInfo: e.target.value },
-                          })
-                        }
-                      />
-                      <input
-                        style={{ ...crmStyles.input, marginTop: '0.4rem', padding: '0.35rem', fontSize: '0.82rem' }}
-                        placeholder="Master policy / litigation / warrantability notes"
-                        value={prop.hoa?.notes || ''}
-                        onChange={(e) =>
-                          updateProperty(prop.id, {
-                            hoa: { ...prop.hoa, notes: e.target.value },
-                          })
-                        }
-                      />
-                    </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Linked loans summary under this property */}
@@ -2204,24 +3321,25 @@ export default function ContactDetailView({
                     <th style={{ padding: '0.55rem 0.65rem' }}>Program / Lender</th>
                     <th style={{ padding: '0.55rem 0.65rem' }}>A/V &amp; LTV</th>
                     <th style={{ padding: '0.55rem 0.65rem' }}>Agent</th>
-                    <th style={{ padding: '0.55rem 0.65rem' }}>State</th>
+                    <th style={{ padding: '0.55rem 0.65rem' }}>State / Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleLoans.map((tx) => {
                     const isUnfunded = tx.status !== 'funded';
+                    const isEditing = editingLoanId === tx.id;
                     return (
+                      <React.Fragment key={tx.id}>
                       <tr
-                        key={tx.id}
                         style={{
-                          borderBottom: '1px solid #E2E8F0',
-                          opacity: isUnfunded ? 0.58 : 1,
-                          background: isUnfunded ? '#F8FAFC' : '#FFFFFF',
+                          borderBottom: isEditing ? 'none' : '1px solid #E2E8F0',
+                          opacity: isUnfunded && !isEditing ? 0.68 : 1,
+                          background: isEditing ? '#FFFBEB' : isUnfunded ? '#F8FAFC' : '#FFFFFF',
                         }}
                       >
                         <td style={{ padding: '0.55rem 0.65rem', whiteSpace: 'nowrap' }}>
                           <div style={{ fontWeight: 600 }}>
-                            {tx.fundDate || 'Unfunded'}
+                            {tx.fundDate || (isUnfunded ? 'Unfunded' : 'Funded (no date)')}
                           </div>
                           {tx.applicationDate && (
                             <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
@@ -2268,37 +3386,301 @@ export default function ContactDetailView({
                           {tx.agent}
                         </td>
                         <td style={{ padding: '0.55rem 0.65rem', whiteSpace: 'nowrap' }}>
-                          {isUnfunded ? (
-                            <span style={{ ...crmStyles.badge, background: '#E2E8F0', color: '#475569' }}>
-                              Unfunded
-                            </span>
-                          ) : (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                            {isUnfunded ? (
+                              <button
+                                type="button"
+                                onClick={() => startEditLoan(tx, true)}
+                                style={{
+                                  padding: '0.22rem 0.55rem',
+                                  borderRadius: '999px',
+                                  border: '1px solid #16A34A',
+                                  cursor: 'pointer',
+                                  fontSize: '0.74rem',
+                                  fontWeight: 700,
+                                  background: '#DCFCE7',
+                                  color: '#166534',
+                                }}
+                                title="Switch this loan to Funded and enter its Fund Date"
+                              >
+                                Mark Funded
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateDraft((p) => ({
+                                    ...p,
+                                    transactions: p.transactions.map((x) =>
+                                      x.id === tx.id ? { ...x, isActiveLoan: !x.isActiveLoan } : x
+                                    ),
+                                  }))
+                                }
+                                style={{
+                                  padding: '0.2rem 0.5rem',
+                                  borderRadius: '999px',
+                                  border: 'none',
+                                  cursor: 'pointer',
+                                  fontSize: '0.74rem',
+                                  fontWeight: 700,
+                                  background: tx.isActiveLoan ? '#DCFCE7' : '#F1F5F9',
+                                  color: tx.isActiveLoan ? '#166534' : '#64748B',
+                                }}
+                              >
+                                {tx.isActiveLoan ? 'Active' : 'Paid Off'}
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() =>
-                                updateDraft((p) => ({
-                                  ...p,
-                                  transactions: p.transactions.map((x) =>
-                                    x.id === tx.id ? { ...x, isActiveLoan: !x.isActiveLoan } : x
-                                  ),
-                                }))
+                                isEditing ? setEditingLoanId(null) : startEditLoan(tx, false)
                               }
                               style={{
-                                padding: '0.2rem 0.5rem',
-                                borderRadius: '999px',
-                                border: 'none',
-                                cursor: 'pointer',
+                                ...crmStyles.btnSecondary,
+                                padding: '0.18rem 0.5rem',
                                 fontSize: '0.74rem',
-                                fontWeight: 700,
-                                background: tx.isActiveLoan ? '#DCFCE7' : '#F1F5F9',
-                                color: tx.isActiveLoan ? '#166534' : '#64748B',
                               }}
                             >
-                              {tx.isActiveLoan ? 'Active' : 'Paid Off'}
+                              {isEditing ? 'Close' : 'Edit'}
                             </button>
-                          )}
+                          </div>
                         </td>
                       </tr>
+                      {isEditing && (
+                        <tr style={{ borderBottom: '2px solid #F59E0B', background: '#FFFBEB' }}>
+                          <td colSpan={8} style={{ padding: '0.85rem' }}>
+                            <form onSubmit={handleSaveLoanEdit}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                <strong style={{ color: '#92400E', fontSize: '0.88rem' }}>
+                                  Edit Loan Transaction {tx.sourceFilename ? `(${tx.sourceFilename})` : ''}
+                                </strong>
+                                <span style={{ fontSize: '0.76rem', color: '#78350F' }}>
+                                  Switch Status to &ldquo;Funded&rdquo; &amp; enter Fund Date, then click Apply &amp; Save Changes.
+                                </span>
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.55rem' }}>
+                                <div>
+                                  <label style={crmStyles.label}>Status</label>
+                                  <select
+                                    style={{ ...crmStyles.select, width: '100%' }}
+                                    value={editLoanForm.status || 'funded'}
+                                    onChange={(e) => {
+                                      const nextStatus = e.target.value as CrmTransaction['status'];
+                                      setEditLoanForm({
+                                        ...editLoanForm,
+                                        status: nextStatus,
+                                        isActiveLoan: nextStatus === 'funded' ? editLoanForm.isActiveLoan ?? true : false,
+                                      });
+                                    }}
+                                  >
+                                    <option value="funded">Funded</option>
+                                    <option value="unfunded_cancelled">Unfunded / Cancelled</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>Fund Date</label>
+                                  <input
+                                    type="date"
+                                    autoFocus
+                                    style={{
+                                      ...crmStyles.input,
+                                      borderColor: editLoanForm.status === 'funded' && !editLoanForm.fundDate ? '#D97706' : '#CBD5E1',
+                                    }}
+                                    value={editLoanForm.fundDate || ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({ ...editLoanForm, fundDate: e.target.value })
+                                    }
+                                  />
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>App Date</label>
+                                  <input
+                                    type="date"
+                                    style={crmStyles.input}
+                                    value={editLoanForm.applicationDate || ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({ ...editLoanForm, applicationDate: e.target.value })
+                                    }
+                                  />
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>Loan Amount ($)</label>
+                                  <input
+                                    type="number"
+                                    style={crmStyles.input}
+                                    value={editLoanForm.loanAmount ?? ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({
+                                        ...editLoanForm,
+                                        loanAmount: e.target.value ? Number(e.target.value) : null,
+                                      })
+                                    }
+                                  />
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>Rate (%)</label>
+                                  <input
+                                    type="number"
+                                    step="0.001"
+                                    style={crmStyles.input}
+                                    value={editLoanForm.rate ?? ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({
+                                        ...editLoanForm,
+                                        rate: e.target.value ? Number(e.target.value) : null,
+                                      })
+                                    }
+                                  />
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>P&amp;I Payment ($)</label>
+                                  <input
+                                    type="number"
+                                    style={crmStyles.input}
+                                    value={editLoanForm.piPayment ?? ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({
+                                        ...editLoanForm,
+                                        piPayment: e.target.value ? Number(e.target.value) : null,
+                                      })
+                                    }
+                                  />
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>Category</label>
+                                  <select
+                                    style={{ ...crmStyles.select, width: '100%' }}
+                                    value={editLoanForm.loanCategory || 'Fixed'}
+                                    onChange={(e) =>
+                                      setEditLoanForm({
+                                        ...editLoanForm,
+                                        loanCategory: e.target.value as LoanCategory,
+                                      })
+                                    }
+                                  >
+                                    <option value="Fixed">Fixed</option>
+                                    <option value="ARM">ARM</option>
+                                    <option value="HELOC">HELOC</option>
+                                    <option value="2nd TD">2nd TD</option>
+                                    <option value="FHA">FHA</option>
+                                    <option value="VA">VA</option>
+                                    <option value="Reverse">Reverse</option>
+                                    <option value="Other">Other</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>Program</label>
+                                  <input
+                                    style={crmStyles.input}
+                                    value={editLoanForm.program || ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({ ...editLoanForm, program: e.target.value })
+                                    }
+                                  />
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>Lender</label>
+                                  <input
+                                    style={crmStyles.input}
+                                    value={editLoanForm.lender || ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({ ...editLoanForm, lender: e.target.value })
+                                    }
+                                  />
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>Lead Agent</label>
+                                  <input
+                                    style={crmStyles.input}
+                                    value={editLoanForm.agent || ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({ ...editLoanForm, agent: e.target.value })
+                                    }
+                                  />
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>Appraised Value ($)</label>
+                                  <input
+                                    type="number"
+                                    style={crmStyles.input}
+                                    value={editLoanForm.appraisedValue ?? ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({
+                                        ...editLoanForm,
+                                        appraisedValue: e.target.value ? Number(e.target.value) : null,
+                                      })
+                                    }
+                                  />
+                                </div>
+                                <div>
+                                  <label style={crmStyles.label}>Property</label>
+                                  <select
+                                    style={{ ...crmStyles.select, width: '100%' }}
+                                    value={editLoanForm.propertyId || ''}
+                                    onChange={(e) =>
+                                      setEditLoanForm({ ...editLoanForm, propertyId: e.target.value })
+                                    }
+                                  >
+                                    <option value="">Keep current address</option>
+                                    {draft.properties.map((p) => (
+                                      <option key={p.id} value={p.id}>
+                                        {p.street || p.city}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              </div>
+
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginTop: '0.7rem' }}>
+                                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.82rem' }}>
+                                  {editLoanForm.status === 'funded' && (
+                                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(editLoanForm.isActiveLoan)}
+                                        onChange={(e) =>
+                                          setEditLoanForm({ ...editLoanForm, isActiveLoan: e.target.checked })
+                                        }
+                                      />
+                                      Active Current Loan
+                                    </label>
+                                  )}
+                                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(editLoanForm.impounds)}
+                                      onChange={(e) =>
+                                        setEditLoanForm({ ...editLoanForm, impounds: e.target.checked })
+                                      }
+                                    />
+                                    Impounds
+                                  </label>
+                                </div>
+                                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                  <button type="submit" style={crmStyles.btnPrimary}>
+                                    Apply Loan Changes
+                                  </button>
+                                  <button
+                                    type="button"
+                                    style={crmStyles.btnSecondary}
+                                    onClick={() => setEditingLoanId(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    style={crmStyles.btnDanger}
+                                    onClick={() => handleDeleteLoan(tx.id)}
+                                  >
+                                    Delete Row
+                                  </button>
+                                </div>
+                              </div>
+                            </form>
+                          </td>
+                        </tr>
+                      )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
@@ -2535,6 +3917,8 @@ export default function ContactDetailView({
             </div>
           )}
         </div>
+      )}
+      </>
       )}
 
       {/* MERGE MODAL */}

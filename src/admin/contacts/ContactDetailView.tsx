@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NumericFormat } from 'react-number-format';
 import {
   decryptSsn,
@@ -103,9 +103,29 @@ export default function ContactDetailView({
   const [editingSsnFor, setEditingSsnFor] = useState<string | null>(null);
   const [ssnInput, setSsnInput] = useState('');
 
-  // Hobby / tag quick-add inputs
+  // Hobby / tag quick-add inputs & Roles multi-select dropdown
   const [newHobbyText, setNewHobbyText] = useState('');
   const [newTagText, setNewTagText] = useState('');
+  const [rolesMenuOpen, setRolesMenuOpen] = useState(false);
+  const rolesMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!rolesMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (rolesMenuRef.current && !rolesMenuRef.current.contains(e.target as Node)) {
+        setRolesMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setRolesMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [rolesMenuOpen]);
 
   // Loans tab state
   const [showUnfunded, setShowUnfunded] = useState(false);
@@ -974,31 +994,125 @@ export default function ContactDetailView({
               ))}
             </div>
 
-            {/* Multi-Role selector */}
-            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.65rem' }}>
-              {CONTACT_ROLE_OPTIONS.map((ro) => {
-                const active = (draft.roles || []).includes(ro.value);
-                return (
-                  <button
-                    key={ro.value}
-                    type="button"
-                    onClick={() => toggleRole(ro.value)}
-                    style={{
-                      padding: '0.22rem 0.6rem',
-                      borderRadius: '999px',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      border: `1px solid ${active ? ro.color : '#CBD5E1'}`,
-                      background: active ? ro.color : '#FFFFFF',
-                      color: active ? '#FFFFFF' : '#475569',
-                    }}
-                  >
-                    {active ? '✓ ' : '+ '}
-                    {ro.label}
-                  </button>
-                );
-              })}
+            {/* Multi-Role Multi-Select Dropdown */}
+            <div
+              ref={rolesMenuRef}
+              style={{ position: 'relative', display: 'inline-block', marginTop: '0.6rem' }}
+            >
+              <button
+                type="button"
+                onClick={() => setRolesMenuOpen((prev) => !prev)}
+                aria-expanded={rolesMenuOpen}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  flexWrap: 'wrap',
+                  padding: '0.32rem 0.65rem',
+                  borderRadius: '8px',
+                  border: '1px solid #CBD5E1',
+                  background: '#FFFFFF',
+                  color: '#0F172A',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  minWidth: '220px',
+                  textAlign: 'left',
+                }}
+              >
+                <span style={{ color: '#64748B', fontWeight: 600 }}>Roles:</span>
+                <span style={{ display: 'inline-flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {(draft.roles || []).map((roleVal) => {
+                    const opt = CONTACT_ROLE_OPTIONS.find((o) => o.value === roleVal);
+                    return (
+                      <span
+                        key={roleVal}
+                        style={{
+                          padding: '0.12rem 0.5rem',
+                          borderRadius: '999px',
+                          fontSize: '0.73rem',
+                          fontWeight: 600,
+                          background: opt?.color || '#060A2D',
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        {opt?.label || roleVal}
+                      </span>
+                    );
+                  })}
+                </span>
+                <span style={{ marginLeft: 'auto', color: '#64748B', fontSize: '0.75rem' }}>
+                  {rolesMenuOpen ? '▲' : '▾'}
+                </span>
+              </button>
+
+              {rolesMenuOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 4px)',
+                    left: 0,
+                    zIndex: 50,
+                    minWidth: '250px',
+                    background: '#FFFFFF',
+                    border: '1px solid #CBD5E1',
+                    borderRadius: '10px',
+                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
+                    padding: '0.45rem',
+                  }}
+                >
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', padding: '0.2rem 0.45rem 0.35rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                    Select one or more roles
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                    {CONTACT_ROLE_OPTIONS.map((ro) => {
+                      const active = (draft.roles || []).includes(ro.value);
+                      return (
+                        <label
+                          key={ro.value}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            padding: '0.35rem 0.45rem',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            fontSize: '0.84rem',
+                            fontWeight: active ? 600 : 500,
+                            background: active ? '#F8FAFC' : 'transparent',
+                            color: '#0F172A',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={() => toggleRole(ro.value)}
+                          />
+                          <span
+                            style={{
+                              width: '8px',
+                              height: '8px',
+                              borderRadius: '50%',
+                              background: ro.color,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span>{ro.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div style={{ borderTop: '1px solid #E2E8F0', marginTop: '0.4rem', paddingTop: '0.35rem', textAlign: 'right' }}>
+                    <button
+                      type="button"
+                      style={{ ...crmStyles.btnPrimary, padding: '0.24rem 0.65rem', fontSize: '0.76rem' }}
+                      onClick={() => setRolesMenuOpen(false)}
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

@@ -430,9 +430,27 @@ function ContactsWorkspace() {
       {/* Top Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
         <div>
-          <Link href="/admin/" style={{ fontSize: '0.86rem', color: '#475569', textDecoration: 'none' }}>
-            ← Admin Dashboard
-          </Link>
+          {selectedContact ? (
+            <button
+              type="button"
+              onClick={() => setSelectedContact(null)}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                fontSize: '0.88rem',
+                fontWeight: 600,
+                color: '#0369A1',
+                cursor: 'pointer',
+              }}
+            >
+              ← Contact Database &amp; Client Vault
+            </button>
+          ) : (
+            <Link href="/admin/" style={{ fontSize: '0.86rem', color: '#475569', textDecoration: 'none' }}>
+              ← Admin Dashboard
+            </Link>
+          )}
           <h1 style={{ margin: '0.25rem 0 0', fontSize: '1.75rem', color: '#060A2D' }}>
             Contact Database &amp; Client Vault
           </h1>
@@ -444,65 +462,67 @@ function ContactsWorkspace() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          {/* SSN Vault Status Button */}
-          {vault ? (
-            <>
-              <span
-                style={{
-                  padding: '0.45rem 0.8rem',
-                  borderRadius: '8px',
-                  background: '#DCFCE7',
-                  color: '#166534',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                }}
-              >
-                SSN Vault Unlocked ({vault.keyId})
-              </span>
+        {!selectedContact && (
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            {/* SSN Vault Status Button */}
+            {vault ? (
+              <>
+                <span
+                  style={{
+                    padding: '0.45rem 0.8rem',
+                    borderRadius: '8px',
+                    background: '#DCFCE7',
+                    color: '#166534',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  SSN Vault Unlocked ({vault.keyId})
+                </span>
+                <button
+                  type="button"
+                  style={crmStyles.btnSecondary}
+                  onClick={() => setVault(null)}
+                >
+                  Lock Vault
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 style={crmStyles.btnSecondary}
-                onClick={() => setVault(null)}
+                onClick={() => {
+                  setVaultModalMode('unlock');
+                  setVaultModalOpen(true);
+                }}
               >
-                Lock Vault
+                🔒 Unlock SSN Vault
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              style={crmStyles.btnSecondary}
-              onClick={() => {
-                setVaultModalMode('unlock');
-                setVaultModalOpen(true);
-              }}
-            >
-              🔒 Unlock SSN Vault
+            )}
+
+            {isOwner && (
+              <button
+                type="button"
+                style={crmStyles.btnSecondary}
+                onClick={() => setImportModalOpen(true)}
+              >
+                Import Point (.xlsx)
+              </button>
+            )}
+
+            <button type="button" style={crmStyles.btnSecondary} onClick={handleExportCsv}>
+              Export CSV (No SSN)
             </button>
-          )}
 
-          {isOwner && (
-            <button
-              type="button"
-              style={crmStyles.btnSecondary}
-              onClick={() => setImportModalOpen(true)}
-            >
-              Import Point (.xlsx)
+            <button type="button" style={crmStyles.btnSecondary} onClick={handleCreateNewVendor}>
+              + New Vendor
             </button>
-          )}
 
-          <button type="button" style={crmStyles.btnSecondary} onClick={handleExportCsv}>
-            Export CSV (No SSN)
-          </button>
-
-          <button type="button" style={crmStyles.btnSecondary} onClick={handleCreateNewVendor}>
-            + New Vendor
-          </button>
-
-          <button type="button" style={crmStyles.btnPrimary} onClick={handleCreateNewContact}>
-            + New Client
-          </button>
-        </div>
+            <button type="button" style={crmStyles.btnPrimary} onClick={handleCreateNewContact}>
+              + New Client
+            </button>
+          </div>
+        )}
       </div>
 
       {/* KPI Strip */}

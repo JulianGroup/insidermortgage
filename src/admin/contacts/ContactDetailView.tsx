@@ -68,6 +68,61 @@ interface ContactDetailViewProps {
 
 type DetailTab = 'people' | 'properties' | 'loans' | 'connections' | 'notes';
 
+/**
+ * Controlled comma-separated input that preserves trailing commas/spaces while
+ * typing so users can freely enter multiple emails or phone numbers.
+ */
+function CommaListInput({
+  values,
+  placeholder,
+  style,
+  onChangeValues,
+}: {
+  values: string[];
+  placeholder?: string;
+  style?: React.CSSProperties;
+  onChangeValues: (next: string[]) => void;
+}) {
+  const [text, setText] = useState(() => (values || []).join(', '));
+  const focusedRef = useRef(false);
+  const joined = (values || []).join(', ');
+
+  useEffect(() => {
+    if (!focusedRef.current) {
+      setText(joined);
+    }
+  }, [joined]);
+
+  return (
+    <input
+      style={style}
+      placeholder={placeholder}
+      value={text}
+      onFocus={() => {
+        focusedRef.current = true;
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setText(raw);
+        onChangeValues(
+          raw
+            .split(/[,;]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        );
+      }}
+      onBlur={() => {
+        focusedRef.current = false;
+        const parsed = text
+          .split(/[,;]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        setText(parsed.join(', '));
+      }}
+    />
+  );
+}
+
 export default function ContactDetailView({
   contact: initialContact,
   allEntries,
@@ -1488,28 +1543,20 @@ export default function ContactDetailView({
                 </div>
                 <div>
                   <label style={crmStyles.label}>Phone Numbers (comma-separated)</label>
-                  <input
+                  <CommaListInput
                     style={crmStyles.input}
-                    placeholder="(858) 555-0199"
-                    value={(primaryPerson.phones || []).join(', ')}
-                    onChange={(e) =>
-                      ensurePrimaryMember({
-                        phones: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
-                      })
-                    }
+                    placeholder="(858) 555-0199, (858) 555-0200"
+                    values={primaryPerson.phones || []}
+                    onChangeValues={(phones) => ensurePrimaryMember({ phones })}
                   />
                 </div>
                 <div>
                   <label style={crmStyles.label}>Email Addresses (comma-separated)</label>
-                  <input
+                  <CommaListInput
                     style={crmStyles.input}
-                    placeholder="agent@agency.com"
-                    value={(primaryPerson.emails || []).join(', ')}
-                    onChange={(e) =>
-                      ensurePrimaryMember({
-                        emails: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
-                      })
-                    }
+                    placeholder="agent@agency.com, assistant@agency.com"
+                    values={primaryPerson.emails || []}
+                    onChangeValues={(emails) => ensurePrimaryMember({ emails })}
                   />
                 </div>
               </div>
@@ -2039,18 +2086,11 @@ export default function ContactDetailView({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.75rem', marginTop: '0.75rem' }}>
                   <div>
                     <label style={crmStyles.label}>Emails (comma-separated)</label>
-                    <input
+                    <CommaListInput
                       style={crmStyles.input}
-                      value={(member.emails || []).join(', ')}
-                      placeholder="name@example.com"
-                      onChange={(e) =>
-                        updateMember(member.id, {
-                          emails: e.target.value
-                            .split(',')
-                            .map((s) => s.trim())
-                            .filter(Boolean),
-                        })
-                      }
+                      values={member.emails || []}
+                      placeholder="name@example.com, second@example.com"
+                      onChangeValues={(emails) => updateMember(member.id, { emails })}
                     />
                     {member.emails?.length > 0 && (
                       <div style={{ marginTop: '0.25rem', fontSize: '0.8rem', display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
@@ -2064,18 +2104,11 @@ export default function ContactDetailView({
                   </div>
                   <div>
                     <label style={crmStyles.label}>Cell / Phone Numbers (comma-separated)</label>
-                    <input
+                    <CommaListInput
                       style={crmStyles.input}
-                      value={(member.phones || []).join(', ')}
-                      placeholder="858-555-1234"
-                      onChange={(e) =>
-                        updateMember(member.id, {
-                          phones: e.target.value
-                            .split(',')
-                            .map((s) => s.trim())
-                            .filter(Boolean),
-                        })
-                      }
+                      values={member.phones || []}
+                      placeholder="858-555-1234, 858-555-5678"
+                      onChangeValues={(phones) => updateMember(member.id, { phones })}
                     />
                     {member.phones?.length > 0 && (
                       <div style={{ marginTop: '0.25rem', fontSize: '0.8rem', display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>

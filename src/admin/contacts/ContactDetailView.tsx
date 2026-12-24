@@ -2504,24 +2504,48 @@ export default function ContactDetailView({
               No properties recorded yet.
             </div>
           ) : (
-            draft.properties.map((prop) => {
-              const propLoans = (draft.transactions || []).filter(
-                (t) => t.propertyId === prop.id && (showUnfunded || t.status === 'funded')
-              );
-              return (
-                <div
-                  key={prop.id}
-                  style={{
-                    ...crmStyles.card,
-                    opacity: prop.ownershipStatus === 'sold' ? 0.78 : 1,
-                    borderLeft:
-                      prop.ownershipStatus === 'sold'
-                        ? '4px solid #94A3B8'
-                        : prop.ownershipStatus === 'never_financed_owned'
-                        ? '4px solid #0F766E'
-                        : '4px solid #060A2D',
-                  }}
-                >
+            (() => {
+              const activeProps = (draft.properties || []).filter((p) => p.ownershipStatus !== 'sold');
+              const soldProps = (draft.properties || []).filter((p) => p.ownershipStatus === 'sold');
+              const orderedProps = [...activeProps, ...soldProps];
+              return orderedProps.map((prop, idx) => {
+                const isFirstSoldAfterActive =
+                  prop.ownershipStatus === 'sold' && idx === activeProps.length && activeProps.length > 0;
+                const propLoans = (draft.transactions || []).filter(
+                  (t) => t.propertyId === prop.id && (showUnfunded || t.status === 'funded')
+                );
+                return (
+                  <React.Fragment key={prop.id}>
+                  {isFirstSoldAfterActive && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.6rem',
+                        marginTop: '0.35rem',
+                        color: '#64748B',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                      }}
+                    >
+                      <span>Sold Properties (History)</span>
+                      <div style={{ flex: 1, height: '1px', background: '#CBD5E1' }} />
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      ...crmStyles.card,
+                      opacity: prop.ownershipStatus === 'sold' ? 0.78 : 1,
+                      borderLeft:
+                        prop.ownershipStatus === 'sold'
+                          ? '4px solid #94A3B8'
+                          : prop.ownershipStatus === 'never_financed_owned'
+                          ? '4px solid #0F766E'
+                          : '4px solid #060A2D',
+                    }}
+                  >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <strong style={{ fontSize: '1.05rem', color: '#060A2D' }}>
@@ -3306,8 +3330,10 @@ export default function ContactDetailView({
                     </div>
                   )}
                 </div>
+                </React.Fragment>
               );
-            })
+            });
+            })()
           )}
         </div>
       )}

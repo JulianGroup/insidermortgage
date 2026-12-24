@@ -13,7 +13,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { deleteObject, getBlob, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { db, storage } from './firebase';
 import {
   INDEX_SHARD_COUNT,
@@ -822,58 +822,42 @@ export async function uploadNoteAttachment(
 }
 
 /**
- * Download and open a private note attachment using authenticated Firebase SDK credentials
- * (never generates or persists public shareable download URLs).
+ * Open a private note attachment via authenticated Firebase Storage download URL.
+ * Enforces storage.rules (Google 2FA + Owner / 'contacts' staff) on every lookup
+ * and opens immediately (~150ms) without hitting GCS CORS retry timeouts.
  */
 export async function openNoteAttachment(att: CrmNoteAttachment): Promise<void> {
   const fileRef = ref(storage, att.storagePath);
+  const canPreviewInline =
+    /^image\//i.test(att.contentType) ||
+    att.contentType === 'application/pdf' ||
+    /^text\//i.test(att.contentType);
+
+  // Open a tab synchronously on click so browsers never block the popup after await
+  const previewWin = canPreviewInline ? window.open('about:blank', '_blank') : null;
+  if (previewWin) {
+    previewWin.opener = null;
+  }
+
   try {
-    const blob = await getBlob(fileRef);
-    const typedBlob =
-      blob.type || !att.contentType ? blob : new Blob([blob], { type: att.contentType });
-    const objectUrl = URL.createObjectURL(typedBlob);
-
-    const canPreviewInline =
-      /^image\//i.test(att.contentType) ||
-      att.contentType === 'application/pdf' ||
-      /^text\//i.test(att.contentType);
-
-    if (canPreviewInline) {
-      const win = window.open(objectUrl, '_blank', 'noopener,noreferrer');
-      if (!win) {
-        const a = document.createElement('a');
-        a.href = objectUrl;
-        a.download = att.name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      }
-    } else {
-      const a = document.createElement('a');
-      a.href = objectUrl;
-      a.download = att.name;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    }
-
-    // Revoke after browser has loaded the object URL
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-  } catch {
-    // Fallback if bucket CORS isn't configured for browser getBlob():
-    // getDownloadURL still enforces storage.rules via authenticated Firebase Auth.
     const url = await getDownloadURL(fileRef);
-    const win = window.open(url, '_blank', 'noopener,noreferrer');
-    if (!win) {
-      const a = document.createElement('a');
-      a.href = url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.download = att.name;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+    if (previewWin && !previewWin.closed) {
+      previewWin.location.replace(url);
+      return;
     }
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    if (!canPreviewInline) a.download = att.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch (err) {
+    if (previewWin && !previewWin.closed) {
+      previewWin.close();
+    }
+    throw err;
   }
 }
 

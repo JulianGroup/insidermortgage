@@ -1394,13 +1394,14 @@
     font-weight: 800 !important;
   }
 
-  /* Year 1 Operating Snapshot (Clean Executive Card - Light Background) */
+  /* Year 1 Operating Snapshot (Clean Executive Card - Centered & Narrower) */
   .ra-print-hero-card {
     background: #FFFFFF !important;
     border: 1.5px solid #060A2D !important;
     border-radius: 7px !important;
-    padding: 7px 11px !important;
-    margin-bottom: 8px !important;
+    padding: 7px 10px !important;
+    width: 82% !important;
+    margin: 0 auto 8px auto !important;
   }
 
   .ra-print-hero-card.light {
@@ -1443,15 +1444,15 @@
     font-weight: 700 !important;
   }
 
-  /* 2-Column Design for Financial Snapshot KPIs (2x3 Grid, centered & narrower per mockup) */
+  /* 2-Column Design for Financial Snapshot KPIs (2x3 Grid inside centered box) */
   .ra-print-hero-kpis.two-col {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
-    gap: 5.5px 10px !important;
+    gap: 5.5px 8px !important;
   }
 
   .ra-print-hero-kpis.two-col.centered {
-    width: 88% !important;
+    width: 100% !important;
     margin: 0 auto !important;
   }
 

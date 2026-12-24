@@ -598,7 +598,7 @@ export default function RentalAnalyzerPrintReport({
             </span>
             <span className="ra-print-dot-sep">·</span>
             <span className="ra-print-assumptions-text">
-              Exit Friction: <strong>{(inputs.sellingCostPct * 100).toFixed(1)}%</strong>
+              Selling Cost: <strong>{(inputs.sellingCostPct * 100).toFixed(1)}%</strong>
             </span>
             <span className="ra-print-dot-sep">·</span>
             <span className="ra-print-assumptions-text">

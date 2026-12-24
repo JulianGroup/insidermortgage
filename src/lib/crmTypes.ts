@@ -317,6 +317,28 @@ export function sortNotesNewestFirst(notes: CrmNote[]): CrmNote[] {
   });
 }
 
+export const EXTENDED_FAMILY_RELATIONSHIPS: string[] = [
+  'Son',
+  'Daughter',
+  'Parent',
+  'Sibling',
+  'In-Law',
+  'Grandchild',
+  'Aunt / Uncle',
+  'Cousin',
+  'Other Relative',
+];
+
+export interface CrmExtendedFamilyMember {
+  id: string;
+  name: string;
+  relationship: string; // e.g. 'Son', 'Daughter', 'Parent', 'Sibling'
+  dob: string; // YYYY-MM-DD birthdate or ''
+  phone: string;
+  email: string;
+  notes: string;
+}
+
 export interface CrmContact {
   id: string;
   displayName: string;
@@ -324,6 +346,9 @@ export interface CrmContact {
   status: ContactStatus;
   primaryAgent: string;
   agents: string[];
+  familyGroup?: string; // Shared family web name, e.g. "Patel Family"
+  familyRole?: string; // Optional role in the family, e.g. "Parents", "Son", "Daughter"
+  extendedFamily?: CrmExtendedFamilyMember[]; // Non-client family members (kids, siblings, parents)
   mailingAddress: CrmAddress;
   trust: CrmTrustInfo;
   vendorProfile: CrmVendorProfile;
@@ -351,6 +376,9 @@ export interface CrmIndexEntry {
   status: ContactStatus;
   primaryAgent: string;
   agents: string[];
+  familyGroup?: string;
+  familyRole?: string;
+  extendedFamilyNames?: string[];
   company: string;
   memberNames: string[];
   emails: string[];
@@ -835,6 +863,11 @@ export function buildIndexEntry(c: CrmContact): CrmIndexEntry {
     status: c.status || 'active',
     primaryAgent: c.primaryAgent || 'Unassigned',
     agents: c.agents || [],
+    ...(c.familyGroup?.trim() ? { familyGroup: c.familyGroup.trim() } : {}),
+    ...(c.familyRole?.trim() ? { familyRole: c.familyRole.trim() } : {}),
+    ...(c.extendedFamily?.length
+      ? { extendedFamilyNames: c.extendedFamily.map((ef) => ef.name).filter(Boolean) }
+      : {}),
     company: c.vendorProfile?.company || '',
     memberNames,
     emails: [...emailSet],

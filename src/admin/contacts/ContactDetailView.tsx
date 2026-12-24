@@ -14,6 +14,7 @@ import {
   deleteContact,
   logAuditEvent,
   mergeHouseholds,
+  promoteExtendedFamilyMember,
   removeReciprocalConnection,
   saveContact,
   saveCustomHobbies,
@@ -25,6 +26,7 @@ import {
   CONTACT_ROLE_OPTIONS,
   DEFAULT_HOBBIES,
   DEFAULT_TAGS,
+  EXTENDED_FAMILY_RELATIONSHIPS,
   computeAge,
   createEmptyContact,
   createEmptyEmployment,
@@ -35,6 +37,7 @@ import {
   type ConnectionRelationshipType,
   type ContactRole,
   type CrmContact,
+  type CrmExtendedFamilyMember,
   type CrmIndexEntry,
   type CrmNote,
   type CrmPerson,
@@ -48,6 +51,7 @@ import {
 } from '../../lib/crmTypes';
 import { crmStyles, fmtCurrency, fmtRate } from './crmStyles';
 import NotesLogSection from './NotesLogSection';
+import FamilyWebModal from './FamilyWebModal';
 
 interface ContactDetailViewProps {
   contact: CrmContact;
@@ -234,7 +238,7 @@ export default function ContactDetailView({
     email: '',
   });
 
-  // Merge & Split modals
+  // Merge, Split & Family Web modals
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [mergeSearch, setMergeSearch] = useState('');
   const [mergeTargetId, setMergeTargetId] = useState('');
@@ -244,6 +248,19 @@ export default function ContactDetailView({
   const [splitMemberId, setSplitMemberId] = useState('');
   const [splitPropIds, setSplitPropIds] = useState<string[]>([]);
   const [splitBusy, setSplitBusy] = useState(false);
+
+  const [showFamilyModal, setShowFamilyModal] = useState(false);
+  const [addingExtFamily, setAddingExtFamily] = useState(false);
+  const [editingExtFamilyId, setEditingExtFamilyId] = useState<string | null>(null);
+  const [promotingExtId, setPromotingExtId] = useState<string | null>(null);
+  const [extFamilyForm, setExtFamilyForm] = useState<Omit<CrmExtendedFamilyMember, 'id'>>({
+    name: '',
+    relationship: 'Son',
+    dob: '',
+    phone: '',
+    email: '',
+    notes: '',
+  });
 
   // Reset draft when switching contact id
   React.useEffect(() => {
@@ -258,6 +275,9 @@ export default function ContactDetailView({
     setInsPickerPropId(null);
     setInsCreating(false);
     setConnCreating(false);
+    setShowFamilyModal(false);
+    setAddingExtFamily(false);
+    setEditingExtFamilyId(null);
     setFeedback('');
     setError('');
   }, [initialContact]);
@@ -287,6 +307,24 @@ export default function ContactDetailView({
     for (const e of allEntries) m.set(e.id, e);
     return m;
   }, [allEntries]);
+
+  // Unique existing family group names for autocomplete + sibling households in same family
+  const existingFamilyGroups = useMemo(() => {
+    const set = new Set<string>();
+    for (const e of allEntries) {
+      if (e.familyGroup?.trim()) set.add(e.familyGroup.trim());
+    }
+    if (draft.familyGroup?.trim()) set.add(draft.familyGroup.trim());
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [allEntries, draft.familyGroup]);
+
+  const sameFamilyEntries = useMemo(() => {
+    const norm = (draft.familyGroup || '').trim().toLowerCase();
+    if (!norm) return [];
+    return allEntries.filter(
+      (e) => e.id !== draft.id && (e.familyGroup || '').trim().toLowerCase() === norm
+    );
+  }, [allEntries, draft.id, draft.familyGroup]);
 
   // Referral rollup calculation
   const referralRollup = useMemo(() => {
@@ -958,6 +996,66 @@ export default function ContactDetailView({
     }
   };
 
+  const handleSaveExtFamilyMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = extFamilyForm.name.trim();
+    if (!cleanName) {
+      setError('Enter a name for the family member.');
+      return;
+    }
+    if (editingExtFamilyId) {
+      updateDraft((prev) => ({
+        ...prev,
+        extendedFamily: (prev.extendedFamily || []).map((m) =>
+          m.id === editingExtFamilyId ? { id: m.id, ...extFamilyForm, name: cleanName } : m
+        ),
+      }));
+    } else {
+      const nextMember: CrmExtendedFamilyMember = {
+        id: makeId('efam'),
+        ...extFamilyForm,
+        name: cleanName,
+      };
+      updateDraft((prev) => ({
+        ...prev,
+        extendedFamily: [...(prev.extendedFamily || []), nextMember],
+      }));
+    }
+    setAddingExtFamily(false);
+    setEditingExtFamilyId(null);
+    setExtFamilyForm({ name: '', relationship: 'Son', dob: '', phone: '', email: '', notes: '' });
+  };
+
+  const handlePromoteExtFamilyMember = async (ef: CrmExtendedFamilyMember) => {
+    const ok = window.confirm(
+      `Promote "${ef.name}" into their own standalone Client/Prospect record, add them to the same Family Group, and link them to "${draft.displayName}"?`
+    );
+    if (!ok) return;
+    setPromotingExtId(ef.id);
+    setError('');
+    try {
+      if (dirty) {
+        const idx = await saveContact(draft, userEmail);
+        onSaved(draft, idx);
+      }
+      const { updatedSource, newContact } = await promoteExtendedFamilyMember(
+        draft,
+        ef.id,
+        userEmail
+      );
+      setDraft(updatedSource);
+      setDirty(false);
+      setFeedback(
+        `Created standalone record for "${newContact.displayName}" in "${updatedSource.familyGroup}" and linked both profiles.`
+      );
+      onDirectoryRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to promote family member.');
+    } finally {
+      setPromotingExtId(null);
+    }
+  };
+
   const handlePersistNotes = async (nextNotes: CrmNote[], message: string) => {
     const updatedDraft: CrmContact = {
       ...draft,
@@ -1184,6 +1282,22 @@ export default function ContactDetailView({
                 >
                   Trust
                 </span>
+              )}
+              {draft.familyGroup?.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setShowFamilyModal(true)}
+                  title="View all client records and non-client family members in this Family Web"
+                  style={{
+                    ...crmStyles.badge,
+                    background: '#E0F2FE',
+                    color: '#0369A1',
+                    border: '1px solid #7DD3FC',
+                    cursor: 'pointer',
+                  }}
+                >
+                  👨‍👩‍👧‍👦 {draft.familyGroup.trim()} →
+                </button>
               )}
               {(draft.reviewFlags || []).map((rf) => (
                 <span key={rf} style={{ ...crmStyles.badge, background: '#FFEDD5', color: '#9A3412' }}>
@@ -4166,6 +4280,304 @@ export default function ContactDetailView({
       {/* TAB 4: CONNECTIONS & REFERRAL TREE */}
       {tab === 'connections' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Family Group / Family Web Card */}
+          <div style={{ ...crmStyles.card, borderLeft: '4px solid #0369A1' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '0.75rem' }}>
+              <div>
+                <h4 style={{ margin: 0, color: '#060A2D' }}>Family Group (Multi-Generational Family Web)</h4>
+                <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '0.15rem' }}>
+                  Assign the same Family Group name (e.g. &ldquo;Patel Family&rdquo;) to Parents, Son, and Daughter so they link together automatically.
+                </div>
+              </div>
+              {draft.familyGroup?.trim() && (
+                <button
+                  type="button"
+                  style={crmStyles.btnPrimary}
+                  onClick={() => setShowFamilyModal(true)}
+                >
+                  👨‍👩‍👧‍👦 View Full &ldquo;{draft.familyGroup.trim()}&rdquo; Web
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem' }}>
+              <div>
+                <label style={crmStyles.label}>Family Group Name</label>
+                <input
+                  list="crm-family-groups-list"
+                  style={crmStyles.input}
+                  placeholder="e.g. Patel Family"
+                  value={draft.familyGroup || ''}
+                  onChange={(e) => updateDraft((p) => ({ ...p, familyGroup: e.target.value }))}
+                />
+                <datalist id="crm-family-groups-list">
+                  {existingFamilyGroups.map((fg) => (
+                    <option key={fg} value={fg} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label style={crmStyles.label}>Role in Family (optional)</label>
+                <input
+                  style={crmStyles.input}
+                  placeholder="e.g. Parents, Oldest Son, Daughter, Brother"
+                  value={draft.familyRole || ''}
+                  onChange={(e) => updateDraft((p) => ({ ...p, familyRole: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            {sameFamilyEntries.length > 0 && (
+              <div style={{ marginTop: '0.7rem', paddingTop: '0.65rem', borderTop: '1px solid #E2E8F0' }}>
+                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.4rem' }}>
+                  Other Client Records in &ldquo;{draft.familyGroup?.trim()}&rdquo; ({sameFamilyEntries.length}):
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                  {sameFamilyEntries.map((fe) => (
+                    <button
+                      key={fe.id}
+                      type="button"
+                      onClick={() => onNavigateContact(fe.id)}
+                      style={{
+                        padding: '0.3rem 0.65rem',
+                        borderRadius: '8px',
+                        border: '1px solid #BAE6FD',
+                        background: '#F0F9FF',
+                        color: '#0369A1',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {fe.displayName}
+                      {fe.familyRole ? ` (${fe.familyRole})` : ''} · {fe.fundedCount} funded →
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Other Family Members (Not Yet Clients) — compact bar when empty */}
+          <div style={crmStyles.card}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div>
+                <strong style={{ color: '#060A2D', fontSize: '0.96rem' }}>
+                  Other Family Members — Not Yet Clients ({(draft.extendedFamily || []).length})
+                </strong>
+                {(draft.extendedFamily || []).length === 0 && !addingExtFamily && (
+                  <span style={{ fontSize: '0.82rem', color: '#64748B', marginLeft: '0.5rem' }}>
+                    Track kids, siblings, or parents who aren&apos;t clients yet without cluttering your directory.
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                style={addingExtFamily ? crmStyles.btnSecondary : crmStyles.btnPrimary}
+                onClick={() => {
+                  if (addingExtFamily) {
+                    setAddingExtFamily(false);
+                    setEditingExtFamilyId(null);
+                  } else {
+                    setEditingExtFamilyId(null);
+                    setExtFamilyForm({
+                      name: '',
+                      relationship: 'Son',
+                      dob: '',
+                      phone: '',
+                      email: '',
+                      notes: '',
+                    });
+                    setAddingExtFamily(true);
+                  }
+                }}
+              >
+                {addingExtFamily ? 'Close' : '+ Add Family Member (Non-Client)'}
+              </button>
+            </div>
+
+            {addingExtFamily && (
+              <form
+                onSubmit={handleSaveExtFamilyMember}
+                style={{
+                  marginTop: '0.75rem',
+                  padding: '0.85rem',
+                  background: '#FFFBEB',
+                  border: '1px solid #FDE68A',
+                  borderRadius: '8px',
+                }}
+              >
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '0.55rem' }}>
+                  <div>
+                    <label style={crmStyles.label}>Full Name</label>
+                    <input
+                      style={crmStyles.input}
+                      placeholder="e.g. Arjun Patel"
+                      value={extFamilyForm.name}
+                      onChange={(e) => setExtFamilyForm({ ...extFamilyForm, name: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>Relationship</label>
+                    <select
+                      style={{ ...crmStyles.select, width: '100%' }}
+                      value={extFamilyForm.relationship}
+                      onChange={(e) =>
+                        setExtFamilyForm({ ...extFamilyForm, relationship: e.target.value })
+                      }
+                    >
+                      {EXTENDED_FAMILY_RELATIONSHIPS.map((rel) => (
+                        <option key={rel} value={rel}>
+                          {rel}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>Birthdate (optional)</label>
+                    <input
+                      type="date"
+                      style={crmStyles.input}
+                      value={extFamilyForm.dob}
+                      onChange={(e) => setExtFamilyForm({ ...extFamilyForm, dob: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>Phone (optional)</label>
+                    <input
+                      style={crmStyles.input}
+                      placeholder="(858) 555-0199"
+                      value={extFamilyForm.phone}
+                      onChange={(e) => setExtFamilyForm({ ...extFamilyForm, phone: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>Email (optional)</label>
+                    <input
+                      style={crmStyles.input}
+                      placeholder="name@example.com"
+                      value={extFamilyForm.email}
+                      onChange={(e) => setExtFamilyForm({ ...extFamilyForm, email: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div style={{ marginTop: '0.55rem' }}>
+                  <label style={crmStyles.label}>Notes (optional)</label>
+                  <input
+                    style={crmStyles.input}
+                    placeholder="e.g. Graduating UCSD 2027, renting in San Diego — future first-time buyer"
+                    value={extFamilyForm.notes}
+                    onChange={(e) => setExtFamilyForm({ ...extFamilyForm, notes: e.target.value })}
+                  />
+                </div>
+                <div style={{ marginTop: '0.65rem', display: 'flex', gap: '0.45rem' }}>
+                  <button type="submit" style={crmStyles.btnPrimary}>
+                    {editingExtFamilyId ? 'Update Family Member' : 'Add to Family Roster'}
+                  </button>
+                  <button
+                    type="button"
+                    style={crmStyles.btnSecondary}
+                    onClick={() => {
+                      setAddingExtFamily(false);
+                      setEditingExtFamilyId(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {(draft.extendedFamily || []).length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.75rem' }}>
+                {draft.extendedFamily!.map((ef) => {
+                  const age = computeAge(ef.dob);
+                  return (
+                    <div
+                      key={ef.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                        padding: '0.6rem 0.8rem',
+                        background: '#FFFBEB',
+                        border: '1px solid #FDE68A',
+                        borderRadius: '8px',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.86rem' }}>
+                        <strong style={{ color: '#060A2D' }}>{ef.name}</strong>{' '}
+                        <span style={{ ...crmStyles.badge, background: '#FEF3C7', color: '#92400E', marginLeft: '0.25rem' }}>
+                          {ef.relationship || 'Relative'}
+                        </span>
+                        {ef.dob && (
+                          <span style={{ color: '#475569', fontSize: '0.8rem', marginLeft: '0.45rem' }}>
+                            DOB: {ef.dob}
+                            {age !== null ? ` (Age ${age})` : ''}
+                          </span>
+                        )}
+                        {(ef.phone || ef.email) && (
+                          <span style={{ color: '#475569', fontSize: '0.8rem', marginLeft: '0.45rem' }}>
+                            · {[ef.phone, ef.email].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
+                        {ef.notes && (
+                          <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '0.2rem' }}>
+                            {ef.notes}
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          disabled={promotingExtId === ef.id}
+                          style={{ ...crmStyles.btnPrimary, padding: '0.24rem 0.6rem', fontSize: '0.76rem' }}
+                          onClick={() => handlePromoteExtFamilyMember(ef)}
+                        >
+                          {promotingExtId === ef.id ? 'Creating…' : 'Promote to Client →'}
+                        </button>
+                        <button
+                          type="button"
+                          style={{ ...crmStyles.btnSecondary, padding: '0.24rem 0.5rem', fontSize: '0.76rem' }}
+                          onClick={() => {
+                            setEditingExtFamilyId(ef.id);
+                            setExtFamilyForm({
+                              name: ef.name,
+                              relationship: ef.relationship || 'Son',
+                              dob: ef.dob || '',
+                              phone: ef.phone || '',
+                              email: ef.email || '',
+                              notes: ef.notes || '',
+                            });
+                            setAddingExtFamily(true);
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          style={{ ...crmStyles.btnDanger, padding: '0.24rem 0.5rem', fontSize: '0.76rem' }}
+                          onClick={() => {
+                            if (!window.confirm(`Remove "${ef.name}" from Other Family Members?`)) return;
+                            updateDraft((p) => ({
+                              ...p,
+                              extendedFamily: (p.extendedFamily || []).filter((x) => x.id !== ef.id),
+                            }));
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Referral Rollup Banner */}
           <div
             style={{
@@ -4585,6 +4997,24 @@ export default function ContactDetailView({
             </div>
           </div>
         </div>
+      )}
+      {/* FAMILY WEB MODAL */}
+      {showFamilyModal && draft.familyGroup?.trim() && (
+        <FamilyWebModal
+          familyGroup={draft.familyGroup.trim()}
+          allEntries={allEntries}
+          currentContact={draft}
+          userEmail={userEmail}
+          onClose={() => setShowFamilyModal(false)}
+          onOpenContact={(id) => onNavigateContact(id)}
+          onPromoted={(updatedSource) => {
+            if (updatedSource.id === draft.id) {
+              setDraft(updatedSource);
+              setDirty(false);
+            }
+            onDirectoryRefresh();
+          }}
+        />
       )}
     </div>
   );

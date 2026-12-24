@@ -875,3 +875,112 @@ export async function deleteNoteAttachment(storagePath: string): Promise<void> {
     }
   }
 }
+
+/**
+ * Load all full CrmContact records belonging to the given Family Group (case-insensitive)
+ * so the Family Web modal can show every client household AND each of their non-client
+ * family members on one unified screen.
+ */
+export async function loadFamilyGroupContacts(
+  familyGroup: string,
+  allEntries: CrmIndexEntry[]
+): Promise<CrmContact[]> {
+  const norm = familyGroup.trim().toLowerCase();
+  if (!norm) return [];
+  const matchingIds = allEntries
+    .filter((e) => (e.familyGroup || '').trim().toLowerCase() === norm)
+    .map((e) => e.id);
+  const docs = await Promise.all(matchingIds.map((id) => loadContact(id)));
+  return docs
+    .filter((c): c is CrmContact => Boolean(c))
+    .sort((a, b) => {
+      // Put Parents first if labeled, then by funded count desc, then alphabetically
+      const aParent = (a.familyRole || '').toLowerCase().includes('parent') ? 0 : 1;
+      const bParent = (b.familyRole || '').toLowerCase().includes('parent') ? 0 : 1;
+      if (aParent !== bParent) return aParent - bParent;
+      const aFunded = (a.transactions || []).filter((t) => t.status === 'funded').length;
+      const bFunded = (b.transactions || []).filter((t) => t.status === 'funded').length;
+      if (aFunded !== bFunded) return bFunded - aFunded;
+      return a.displayName.localeCompare(b.displayName);
+    });
+}
+
+/**
+ * Promote a non-client Extended Family Member into their own standalone Client/Prospect
+ * record, automatically assigning the shared Family Group and linking back to the source household.
+ */
+export async function promoteExtendedFamilyMember(
+  sourceContact: CrmContact,
+  extMemberId: string,
+  userEmail: string
+): Promise<{ updatedSource: CrmContact; newContact: CrmContact }> {
+  const ext = (sourceContact.extendedFamily || []).find((m) => m.id === extMemberId);
+  if (!ext) throw new Error('Extended family member not found.');
+
+  // Determine shared family group (auto-name from source last name if not set yet)
+  const fallbackLast =
+    sourceContact.members?.[0]?.lastName?.trim() ||
+    sourceContact.displayName.split(/\s+/).pop() ||
+    'Family';
+  const sharedFamilyGroup = sourceContact.familyGroup?.trim() || `${fallbackLast} Family`;
+
+  const parts = ext.name.trim().split(/\s+/).filter(Boolean);
+  const firstName = parts[0] || ext.name.trim();
+  const lastName = parts.slice(1).join(' ');
+  const nowIso = new Date().toISOString();
+
+  const newContact = createEmptyContact(sourceContact.primaryAgent || 'Rakesh Jain', userEmail);
+  newContact.displayName = ext.name.trim() || 'New Family Client';
+  newContact.status = 'prospect';
+  newContact.roles = ['client'];
+  newContact.familyGroup = sharedFamilyGroup;
+  newContact.familyRole = ext.relationship || '';
+  newContact.tags = ['Family Referral'];
+  newContact.members[0] = {
+    ...newContact.members[0],
+    firstName,
+    lastName,
+    dob: ext.dob || '',
+    phones: ext.phone.trim() ? [ext.phone.trim()] : [],
+    emails: ext.email.trim() ? [ext.email.trim()] : [],
+    notes: ext.notes || '',
+  };
+  if (ext.notes?.trim()) {
+    newContact.notes = [
+      {
+        id: makeId('note'),
+        text: `Promoted from ${sourceContact.displayName}'s family roster (${ext.relationship}): ${ext.notes.trim()}`,
+        noteDate: nowIso.slice(0, 10),
+        authorEmail: userEmail,
+        authorName: userEmail,
+        createdAt: nowIso,
+      },
+    ];
+  }
+
+  const updatedSource: CrmContact = {
+    ...sourceContact,
+    familyGroup: sharedFamilyGroup,
+    extendedFamily: (sourceContact.extendedFamily || []).filter((m) => m.id !== extMemberId),
+  };
+
+  await saveContact(updatedSource, userEmail);
+  await saveContact(newContact, userEmail);
+
+  const relLower = (ext.relationship || '').toLowerCase();
+  const connType: ConnectionRelationshipType =
+    relLower.includes('son') || relLower.includes('daughter') || relLower.includes('parent')
+      ? 'family_parent_child'
+      : 'family_sibling_relative';
+
+  const { source: linkedSource } = await addReciprocalConnection(
+    updatedSource.id,
+    newContact.id,
+    connType,
+    ext.relationship ? `${ext.relationship} (${sharedFamilyGroup})` : sharedFamilyGroup,
+    userEmail
+  );
+
+  const freshNew = (await loadContact(newContact.id)) || newContact;
+  return { updatedSource: linkedSource, newContact: freshNew };
+}

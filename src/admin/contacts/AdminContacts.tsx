@@ -33,6 +33,7 @@ import PointImportModal from './PointImportModal';
 import ContactDetailView from './ContactDetailView';
 import WebsiteLeadsTab from './WebsiteLeadsTab';
 import BulkCleanupTab from './BulkCleanupTab';
+import FamilyWebModal from './FamilyWebModal';
 
 type MainTab = 'directory' | 'leads' | 'cleanup';
 type SmartFilter =
@@ -114,6 +115,7 @@ function ContactsWorkspace() {
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [vaultModalMode, setVaultModalMode] = useState<'unlock' | 'create'>('unlock');
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [familyWebModalGroup, setFamilyWebModalGroup] = useState<string | null>(null);
   const lastActivityRef = useRef<number>(Date.now());
 
   const defaultOwnerAgent = useMemo(() => {
@@ -280,6 +282,9 @@ function ContactsWorkspace() {
           e.displayName,
           e.company,
           e.primaryAgent,
+          e.familyGroup || '',
+          e.familyRole || '',
+          ...(e.extendedFamilyNames || []),
           ...(e.memberNames || []),
           ...(e.emails || []),
           ...(e.phones || []),
@@ -674,7 +679,7 @@ function ContactsWorkspace() {
           <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.9rem' }}>
             <input
               style={{ ...crmStyles.input, flex: '1 1 260px' }}
-              placeholder="Search name, former name, email, phone, address, company, hobby, tag…"
+              placeholder="Search name, family group, former name, email, phone, address, company, hobby, tag…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -945,6 +950,25 @@ function ContactsWorkspace() {
                           </td>
                           <td style={{ padding: '0.6rem 0.7rem' }}>
                             <div style={{ display: 'flex', gap: '0.28rem', flexWrap: 'wrap' }}>
+                              {e.familyGroup && (
+                                <button
+                                  type="button"
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    setFamilyWebModalGroup(e.familyGroup!);
+                                  }}
+                                  title={`Open full "${e.familyGroup}" Family Web`}
+                                  style={{
+                                    ...crmStyles.badge,
+                                    background: '#E0F2FE',
+                                    color: '#0369A1',
+                                    border: '1px solid #7DD3FC',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  👨‍👩‍👧‍👦 {e.familyGroup}
+                                </button>
+                              )}
                               {is55 && (
                                 <span style={{ ...crmStyles.badge, background: '#FEF3C7', color: '#92400E' }}>
                                   55+
@@ -1031,6 +1055,19 @@ function ContactsWorkspace() {
         onClose={() => setImportModalOpen(false)}
         onImportComplete={fetchAll}
       />
+
+      {familyWebModalGroup && (
+        <FamilyWebModal
+          familyGroup={familyWebModalGroup}
+          allEntries={entries}
+          userEmail={profile.email}
+          onClose={() => setFamilyWebModalGroup(null)}
+          onOpenContact={(id) => openContactById(id)}
+          onPromoted={() => {
+            fetchAll();
+          }}
+        />
+      )}
     </div>
   );
 }

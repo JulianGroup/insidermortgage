@@ -215,6 +215,22 @@ export default function ContactDetailView({
   const [connType, setConnType] = useState<ConnectionRelationshipType>('referred_by');
   const [connNote, setConnNote] = useState('');
   const [connBusy, setConnBusy] = useState(false);
+  const [connCreating, setConnCreating] = useState(false);
+  const [connNewForm, setConnNewForm] = useState<{
+    firstName: string;
+    lastName: string;
+    role: ContactRole;
+    company: string;
+    phone: string;
+    email: string;
+  }>({
+    firstName: '',
+    lastName: '',
+    role: 'real_estate_agent',
+    company: '',
+    phone: '',
+    email: '',
+  });
 
   // Notes composer
   const [noteText, setNoteText] = useState('');
@@ -242,6 +258,7 @@ export default function ContactDetailView({
     setSelectedPropertyFilter('all');
     setInsPickerPropId(null);
     setInsCreating(false);
+    setConnCreating(false);
     setFeedback('');
     setError('');
   }, [initialContact]);
@@ -833,6 +850,97 @@ export default function ContactDetailView({
       onDirectoryRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add connection.');
+    } finally {
+      setConnBusy(false);
+    }
+  };
+
+  const inferRoleForNewConnection = (
+    rel: ConnectionRelationshipType,
+    note: string
+  ): ContactRole => {
+    if (rel === 'real_estate_agent') return 'real_estate_agent';
+    if (rel === 'cpa_tax_preparer') return 'cpa_tax_preparer';
+    if (rel === 'insurance_agent') return 'insurance_agent';
+    if (rel === 'estate_attorney') return 'estate_attorney';
+    if (rel === 'financial_advisor') return 'financial_advisor';
+    if (rel === 'title_escrow') return 'title_escrow';
+    const n = note.toLowerCase();
+    if (n.includes('realtor') || n.includes('real estate') || n.includes('broker')) return 'real_estate_agent';
+    if (n.includes('cpa') || n.includes('tax')) return 'cpa_tax_preparer';
+    if (n.includes('insurance')) return 'insurance_agent';
+    if (n.includes('attorney') || n.includes('lawyer') || n.includes('trust')) return 'estate_attorney';
+    if (n.includes('financial') || n.includes('advisor') || n.includes('wealth')) return 'financial_advisor';
+    if (n.includes('escrow') || n.includes('title')) return 'title_escrow';
+    if (n.includes('solar') || n.includes('contractor')) return 'contractor_solar';
+    return 'client';
+  };
+
+  const openCreateConnectionForm = () => {
+    const parts = connSearch.trim().split(/\s+/).filter(Boolean);
+    setConnNewForm({
+      firstName: parts[0] || '',
+      lastName: parts.slice(1).join(' '),
+      role: inferRoleForNewConnection(connType, connNote),
+      company: '',
+      phone: '',
+      email: '',
+    });
+    setConnCreating(true);
+  };
+
+  const handleCreateAndLinkConnection = async () => {
+    const first = connNewForm.firstName.trim();
+    const last = connNewForm.lastName.trim();
+    const company = connNewForm.company.trim();
+    const fullName = [first, last].filter(Boolean).join(' ') || company;
+    if (!fullName) {
+      setError('Enter at least a name or company for the new contact.');
+      return;
+    }
+
+    if (dirty) {
+      await handleSave();
+    }
+    setConnBusy(true);
+    setError('');
+    try {
+      const created = createEmptyContact(draft.primaryAgent || 'Rakesh Jain', userEmail);
+      created.roles = [connNewForm.role];
+      created.displayName = fullName;
+      created.vendorProfile = {
+        ...created.vendorProfile,
+        company,
+        specialty:
+          CONTACT_ROLE_OPTIONS.find((r) => r.value === connNewForm.role)?.label || '',
+      };
+      created.members = [
+        {
+          ...createEmptyPerson('primary'),
+          firstName: first || fullName,
+          lastName: last,
+          phones: connNewForm.phone.trim() ? [connNewForm.phone.trim()] : [],
+          emails: connNewForm.email.trim() ? [connNewForm.email.trim()] : [],
+        },
+      ];
+      await saveContact(created, userEmail);
+
+      const { source } = await addReciprocalConnection(
+        draft.id,
+        created.id,
+        connType,
+        connNote,
+        userEmail
+      );
+      setDraft(source);
+      setConnTargetId('');
+      setConnSearch('');
+      setConnNote('');
+      setConnCreating(false);
+      setFeedback(`Created "${created.displayName}" and linked both profiles.`);
+      onDirectoryRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create and link contact.');
     } finally {
       setConnBusy(false);
     }
@@ -4189,11 +4297,124 @@ export default function ContactDetailView({
                 />
               </div>
             </div>
-            <div style={{ marginTop: '0.75rem' }}>
+            <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
               <button type="submit" style={crmStyles.btnPrimary} disabled={connBusy || !connTargetId}>
                 {connBusy ? 'Linking…' : 'Link Profiles'}
               </button>
+              <button
+                type="button"
+                style={
+                  connSearch.trim() && connCandidates.length === 0
+                    ? crmStyles.btnAccent
+                    : crmStyles.btnSecondary
+                }
+                disabled={connBusy}
+                onClick={() => (connCreating ? setConnCreating(false) : openCreateConnectionForm())}
+              >
+                {connCreating
+                  ? 'Cancel New Contact'
+                  : connSearch.trim() && connCandidates.length === 0
+                  ? `+ Create & Link "${connSearch.trim()}"`
+                  : '+ Create New Contact'}
+              </button>
             </div>
+
+            {connCreating && (
+              <div
+                style={{
+                  marginTop: '0.9rem',
+                  padding: '0.9rem',
+                  background: '#F8FAFC',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '10px',
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#060A2D', marginBottom: '0.65rem' }}>
+                  Create New Contact &amp; Link as &ldquo;
+                  {CONNECTION_TYPE_OPTIONS.find((o) => o.value === connType)?.label || connType}&rdquo;
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.55rem' }}>
+                  <div>
+                    <label style={crmStyles.label}>First Name</label>
+                    <input
+                      style={crmStyles.input}
+                      placeholder="First Name"
+                      value={connNewForm.firstName}
+                      onChange={(e) => setConnNewForm({ ...connNewForm, firstName: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>Last Name</label>
+                    <input
+                      style={crmStyles.input}
+                      placeholder="Last Name"
+                      value={connNewForm.lastName}
+                      onChange={(e) => setConnNewForm({ ...connNewForm, lastName: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>Contact Role</label>
+                    <select
+                      style={{ ...crmStyles.select, width: '100%' }}
+                      value={connNewForm.role}
+                      onChange={(e) =>
+                        setConnNewForm({ ...connNewForm, role: e.target.value as ContactRole })
+                      }
+                    >
+                      {CONTACT_ROLE_OPTIONS.map((ro) => (
+                        <option key={ro.value} value={ro.value}>
+                          {ro.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>Company / Brokerage (optional)</label>
+                    <input
+                      style={crmStyles.input}
+                      placeholder="e.g. Compass, CPA Firm"
+                      value={connNewForm.company}
+                      onChange={(e) => setConnNewForm({ ...connNewForm, company: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>Phone (optional)</label>
+                    <input
+                      style={crmStyles.input}
+                      placeholder="(858) 555-0199"
+                      value={connNewForm.phone}
+                      onChange={(e) => setConnNewForm({ ...connNewForm, phone: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label style={crmStyles.label}>Email (optional)</label>
+                    <input
+                      style={crmStyles.input}
+                      placeholder="name@company.com"
+                      value={connNewForm.email}
+                      onChange={(e) => setConnNewForm({ ...connNewForm, email: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div style={{ marginTop: '0.7rem', display: 'flex', gap: '0.5rem' }}>
+                  <button
+                    type="button"
+                    style={crmStyles.btnPrimary}
+                    disabled={connBusy}
+                    onClick={handleCreateAndLinkConnection}
+                  >
+                    {connBusy ? 'Saving & Linking…' : 'Save & Link Contact'}
+                  </button>
+                  <button
+                    type="button"
+                    style={crmStyles.btnSecondary}
+                    onClick={() => setConnCreating(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </form>
 
           {/* Existing Connections List */}

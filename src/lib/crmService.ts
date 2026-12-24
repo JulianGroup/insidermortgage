@@ -66,6 +66,26 @@ export async function loadContact(id: string): Promise<CrmContact | null> {
 }
 
 /**
+ * Recursively strips `undefined` object keys before writing to Firestore
+ * (Firestore rejects any field whose value is `undefined`).
+ */
+export function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
+/**
  * Save a full contact record AND update its lightweight search index shard atomically.
  */
 export async function saveContact(contact: CrmContact, userEmail: string): Promise<CrmIndexEntry> {
@@ -74,15 +94,15 @@ export async function saveContact(contact: CrmContact, userEmail: string): Promi
     contact.displayName?.trim() ||
     buildDisplayName(contact.members, contact.vendorProfile?.company);
 
-  const normalized: CrmContact = {
+  const normalized: CrmContact = stripUndefinedDeep({
     ...contact,
     displayName,
     updatedAt: now,
     updatedBy: userEmail,
     createdAt: contact.createdAt || now,
-  };
+  });
 
-  const indexEntry = buildIndexEntry(normalized);
+  const indexEntry = stripUndefinedDeep(buildIndexEntry(normalized));
   const shardId = getShardId(normalized.id);
 
   const batch = writeBatch(db);

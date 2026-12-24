@@ -110,8 +110,8 @@ export default function NotesLogSection({
         text: cleanText,
         noteDate: noteDate || todayLocalIso(),
         attachments: uploaded,
-        externalUrl: cleanUrl || undefined,
-        externalLabel: externalLabel.trim() || undefined,
+        ...(cleanUrl ? { externalUrl: cleanUrl } : {}),
+        ...(cleanUrl && externalLabel.trim() ? { externalLabel: externalLabel.trim() } : {}),
         authorEmail: userEmail,
         authorName: userName || userEmail,
         createdAt: nowIso,
@@ -174,16 +174,22 @@ export default function NotesLogSection({
       const nextNotes = sortNotesNewestFirst(
         (notes || []).map((n) => {
           if (n.id !== noteId) return n;
-          return {
-            ...n,
+          const updated: CrmNote = {
+            id: n.id,
             text: cleanText,
             noteDate: editDate || getNoteDisplayDate(n) || todayLocalIso(),
             attachments: [...editKeepAttachments, ...newlyUploaded],
-            externalUrl: cleanUrl || undefined,
-            externalLabel: editExtLabel.trim() || undefined,
+            authorEmail: n.authorEmail,
+            authorName: n.authorName,
+            createdAt: n.createdAt,
             updatedAt: nowIso,
             updatedBy: userEmail,
           };
+          if (cleanUrl) {
+            updated.externalUrl = cleanUrl;
+            if (editExtLabel.trim()) updated.externalLabel = editExtLabel.trim();
+          }
+          return updated;
         })
       );
 

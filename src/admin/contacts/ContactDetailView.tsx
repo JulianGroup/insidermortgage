@@ -64,6 +64,7 @@ interface ContactDetailViewProps {
   isOwner: boolean;
   onOpenVault: () => void;
   onBack: () => void;
+  backRequestTick?: number;
   onSaved: (updated: CrmContact, indexEntry: CrmIndexEntry) => void;
   onDeleted: (id: string) => void;
   onNavigateContact: (contactId: string) => void;
@@ -140,6 +141,7 @@ export default function ContactDetailView({
   isOwner,
   onOpenVault,
   onBack,
+  backRequestTick = 0,
   onSaved,
   onDeleted,
   onNavigateContact,
@@ -250,6 +252,7 @@ export default function ContactDetailView({
   const [splitBusy, setSplitBusy] = useState(false);
 
   const [showFamilyModal, setShowFamilyModal] = useState(false);
+  const [pendingLeaveAction, setPendingLeaveAction] = useState<(() => void) | null>(null);
   const [addingExtFamily, setAddingExtFamily] = useState(false);
   const [editingExtFamilyId, setEditingExtFamilyId] = useState<string | null>(null);
   const [promotingExtId, setPromotingExtId] = useState<string | null>(null);
@@ -276,6 +279,7 @@ export default function ContactDetailView({
     setInsCreating(false);
     setConnCreating(false);
     setShowFamilyModal(false);
+    setPendingLeaveAction(null);
     setAddingExtFamily(false);
     setEditingExtFamilyId(null);
     setFeedback('');
@@ -352,7 +356,7 @@ export default function ContactDetailView({
     };
   }, [draft.connections, entryMap]);
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     setSaving(true);
     setError('');
     setFeedback('');
@@ -361,12 +365,34 @@ export default function ContactDetailView({
       setDirty(false);
       setFeedback('Saved changes.');
       onSaved(draft, idx);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save contact.');
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  const requestLeave = useCallback(
+    (action: () => void) => {
+      if (!dirty) {
+        action();
+        return;
+      }
+      setPendingLeaveAction(() => action);
+    },
+    [dirty]
+  );
+
+  // Also intercept clicks on the outer top-left "← Contact Database & Client Vault" link
+  const lastBackTickRef = useRef(backRequestTick);
+  useEffect(() => {
+    if (backRequestTick !== lastBackTickRef.current) {
+      lastBackTickRef.current = backRequestTick;
+      requestLeave(onBack);
+    }
+  }, [backRequestTick, onBack, requestLeave]);
 
   const handleDelete = async () => {
     const ok = window.confirm(
@@ -1202,10 +1228,7 @@ export default function ContactDetailView({
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
               <button
                 type="button"
-                onClick={() => {
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  onBack();
-                }}
+                onClick={() => requestLeave(onBack)}
                 style={{ ...crmStyles.btnSecondary, padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
               >
                 ← Back to Directory
@@ -3194,12 +3217,11 @@ export default function ContactDetailView({
                                 <div style={{ fontSize: '0.82rem' }}>
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      if (dirty && !window.confirm('Save or discard unsaved changes before opening this agent? Click OK to discard & open.')) {
-                                        return;
-                                      }
-                                      onNavigateContact(prop.insurance.agentContactId);
-                                    }}
+                                    onClick={() =>
+                                      requestLeave(() =>
+                                        onNavigateContact(prop.insurance.agentContactId)
+                                      )
+                                    }
                                     style={{
                                       background: 'none',
                                       border: 'none',
@@ -4337,7 +4359,7 @@ export default function ContactDetailView({
                     <button
                       key={fe.id}
                       type="button"
-                      onClick={() => onNavigateContact(fe.id)}
+                      onClick={() => requestLeave(() => onNavigateContact(fe.id))}
                       style={{
                         padding: '0.3rem 0.65rem',
                         borderRadius: '8px',
@@ -4815,7 +4837,7 @@ export default function ContactDetailView({
                       <div>
                         <button
                           type="button"
-                          onClick={() => onNavigateContact(conn.targetContactId)}
+                          onClick={() => requestLeave(() => onNavigateContact(conn.targetContactId))}
                           style={{
                             background: 'none',
                             border: 'none',
@@ -5006,7 +5028,7 @@ export default function ContactDetailView({
           currentContact={draft}
           userEmail={userEmail}
           onClose={() => setShowFamilyModal(false)}
-          onOpenContact={(id) => onNavigateContact(id)}
+          onOpenContact={(id) => requestLeave(() => onNavigateContact(id))}
           onPromoted={(updatedSource) => {
             if (updatedSource.id === draft.id) {
               setDraft(updatedSource);
@@ -5015,6 +5037,61 @@ export default function ContactDetailView({
             onDirectoryRefresh();
           }}
         />
+      )}
+
+      {/* UNSAVED CHANGES MODAL (Save & Continue / Discard / Cancel) */}
+      {pendingLeaveAction && (
+        <div style={crmStyles.modalBackdrop} onClick={() => setPendingLeaveAction(null)}>
+          <div
+            style={{ ...crmStyles.modalBox, maxWidth: '460px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ marginTop: 0, color: '#060A2D' }}>Unsaved Changes</h3>
+            <p style={{ fontSize: '0.9rem', color: '#475569', lineHeight: 1.5, marginBottom: '1.25rem' }}>
+              You have unsaved changes on{' '}
+              <strong>{draft.displayName || 'this contact'}</strong>. Would you like to save
+              before leaving?
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                style={crmStyles.btnSecondary}
+                disabled={saving}
+                onClick={() => setPendingLeaveAction(null)}
+              >
+                Stay
+              </button>
+              <button
+                type="button"
+                style={crmStyles.btnDanger}
+                disabled={saving}
+                onClick={() => {
+                  const action = pendingLeaveAction;
+                  setPendingLeaveAction(null);
+                  setDirty(false);
+                  action();
+                }}
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                style={crmStyles.btnPrimary}
+                disabled={saving}
+                onClick={async () => {
+                  const action = pendingLeaveAction;
+                  const ok = await handleSave();
+                  if (ok) {
+                    setPendingLeaveAction(null);
+                    action();
+                  }
+                }}
+              >
+                {saving ? 'Saving…' : 'Save & Continue'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

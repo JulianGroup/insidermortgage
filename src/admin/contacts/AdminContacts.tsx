@@ -116,6 +116,7 @@ function ContactsWorkspace() {
   const [vaultModalMode, setVaultModalMode] = useState<'unlock' | 'create'>('unlock');
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [familyWebModalGroup, setFamilyWebModalGroup] = useState<string | null>(null);
+  const [backRequestTick, setBackRequestTick] = useState(0);
   const lastActivityRef = useRef<number>(Date.now());
 
   const defaultOwnerAgent = useMemo(() => {
@@ -438,7 +439,7 @@ function ContactsWorkspace() {
           {selectedContact ? (
             <button
               type="button"
-              onClick={() => setSelectedContact(null)}
+              onClick={() => setBackRequestTick((t) => t + 1)}
               style={{
                 background: 'none',
                 border: 'none',
@@ -606,6 +607,7 @@ function ContactsWorkspace() {
             setVaultModalOpen(true);
           }}
           onBack={() => setSelectedContact(null)}
+          backRequestTick={backRequestTick}
           onSaved={(updated, idxEntry) => {
             setSelectedContact(updated);
             setEntries((prev) => {

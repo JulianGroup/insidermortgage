@@ -127,7 +127,8 @@ export default function ContactDetailView({
     };
   }, [rolesMenuOpen]);
 
-  // Loans tab state
+  // Loans & Properties filter state
+  const [selectedPropertyFilter, setSelectedPropertyFilter] = useState<string>('all');
   const [showUnfunded, setShowUnfunded] = useState(false);
   const [addingLoan, setAddingLoan] = useState(false);
   const [editingLoanId, setEditingLoanId] = useState<string | null>(null);
@@ -183,6 +184,7 @@ export default function ContactDetailView({
     setRevealedSsns({});
     setEditingSsnFor(null);
     setEditingLoanId(null);
+    setSelectedPropertyFilter('all');
     setInsPickerPropId(null);
     setInsCreating(false);
     setFeedback('');
@@ -887,9 +889,50 @@ export default function ContactDetailView({
       .slice(0, 15);
   }, [allEntries, mergeSearch, draft.id]);
 
+  // Ordered properties (active/owned first, sold at bottom) + loan counts per property
+  const orderedProperties = useMemo(() => {
+    const active = (draft.properties || []).filter((p) => p.ownershipStatus !== 'sold');
+    const sold = (draft.properties || []).filter((p) => p.ownershipStatus === 'sold');
+    return [...active, ...sold];
+  }, [draft.properties]);
+
+  const txMatchesProperty = useCallback(
+    (tx: CrmTransaction, propId: string) => {
+      if (propId === 'all') return true;
+      if (propId === '__unassigned__') return !tx.propertyId;
+      if (tx.propertyId === propId) return true;
+      const prop = (draft.properties || []).find((p) => p.id === propId);
+      if (!prop || !prop.street || !tx.propertyAddress) return false;
+      return tx.propertyAddress.toLowerCase().includes(prop.street.trim().toLowerCase());
+    },
+    [draft.properties]
+  );
+
+  const propertyFilterOptions = useMemo(() => {
+    const txs = draft.transactions || [];
+    const opts = orderedProperties.map((p) => {
+      const label = [p.street, p.city].filter(Boolean).join(', ') || 'Unnamed Property';
+      const count = txs.filter((t) => txMatchesProperty(t, p.id)).length;
+      const soldSuffix = p.ownershipStatus === 'sold' ? ' [Sold]' : '';
+      return { id: p.id, label: `${label}${soldSuffix}`, count };
+    });
+    const unassignedCount = txs.filter((t) => !t.propertyId).length;
+    if (unassignedCount > 0) {
+      opts.push({ id: '__unassigned__', label: 'Other / Unassigned Property', count: unassignedCount });
+    }
+    return opts;
+  }, [orderedProperties, draft.transactions, txMatchesProperty]);
+
   const fundedLoans = (draft.transactions || []).filter((t) => t.status === 'funded');
   const unfundedLoans = (draft.transactions || []).filter((t) => t.status !== 'funded');
-  const visibleLoans = showUnfunded ? draft.transactions || [] : fundedLoans;
+
+  const propertyFilteredLoans = useMemo(
+    () => (draft.transactions || []).filter((t) => txMatchesProperty(t, selectedPropertyFilter)),
+    [draft.transactions, selectedPropertyFilter, txMatchesProperty]
+  );
+  const filteredFundedLoans = propertyFilteredLoans.filter((t) => t.status === 'funded');
+  const filteredUnfundedLoans = propertyFilteredLoans.filter((t) => t.status !== 'funded');
+  const visibleLoans = showUnfunded ? propertyFilteredLoans : filteredFundedLoans;
 
   return (
     <div>
@@ -2482,18 +2525,50 @@ export default function ContactDetailView({
       {tab === 'properties' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div style={{ fontSize: '0.88rem', color: '#475569' }}>
-              Track every property — active holdings, properties you never financed, and past sold properties.
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.88rem', color: '#475569' }}>
+                Track every property — active holdings, properties you never financed, and past sold properties.
+              </span>
+              {orderedProperties.length > 1 && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#060A2D' }}>Filter:</label>
+                  <select
+                    style={{ ...crmStyles.select, padding: '0.35rem 0.6rem', fontSize: '0.84rem', maxWidth: '320px' }}
+                    value={selectedPropertyFilter === '__unassigned__' ? 'all' : selectedPropertyFilter}
+                    onChange={(e) => setSelectedPropertyFilter(e.target.value)}
+                  >
+                    <option value="all">All Properties ({orderedProperties.length})</option>
+                    {orderedProperties.map((p) => {
+                      const label = [p.street, p.city].filter(Boolean).join(', ') || 'Unnamed Property';
+                      return (
+                        <option key={p.id} value={p.id}>
+                          {label}{p.ownershipStatus === 'sold' ? ' [Sold]' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  {selectedPropertyFilter !== 'all' && selectedPropertyFilter !== '__unassigned__' && (
+                    <button
+                      type="button"
+                      style={{ ...crmStyles.btnSecondary, padding: '0.28rem 0.55rem', fontSize: '0.78rem' }}
+                      onClick={() => setSelectedPropertyFilter('all')}
+                    >
+                      Show All
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <button
               type="button"
               style={crmStyles.btnPrimary}
-              onClick={() =>
+              onClick={() => {
+                setSelectedPropertyFilter('all');
                 updateDraft((p) => ({
                   ...p,
                   properties: [createEmptyProperty(), ...(p.properties || [])],
-                }))
-              }
+                }));
+              }}
             >
               + Add Property (Owned, Sold, or Never Financed)
             </button>
@@ -2505,15 +2580,16 @@ export default function ContactDetailView({
             </div>
           ) : (
             (() => {
-              const activeProps = (draft.properties || []).filter((p) => p.ownershipStatus !== 'sold');
-              const soldProps = (draft.properties || []).filter((p) => p.ownershipStatus === 'sold');
-              const orderedProps = [...activeProps, ...soldProps];
-              return orderedProps.map((prop, idx) => {
+              const displayedProps =
+                selectedPropertyFilter !== 'all' && selectedPropertyFilter !== '__unassigned__'
+                  ? orderedProperties.filter((p) => p.id === selectedPropertyFilter)
+                  : orderedProperties;
+              const activeCount = displayedProps.filter((p) => p.ownershipStatus !== 'sold').length;
+              return displayedProps.map((prop, idx) => {
                 const isFirstSoldAfterActive =
-                  prop.ownershipStatus === 'sold' && idx === activeProps.length && activeProps.length > 0;
-                const propLoans = (draft.transactions || []).filter(
-                  (t) => t.propertyId === prop.id && (showUnfunded || t.status === 'funded')
-                );
+                  prop.ownershipStatus === 'sold' && idx === activeCount && activeCount > 0;
+                const propAllLoans = (draft.transactions || []).filter((t) => txMatchesProperty(t, prop.id));
+                const propLoans = propAllLoans.filter((t) => showUnfunded || t.status === 'funded');
                 return (
                   <React.Fragment key={prop.id}>
                   {isFirstSoldAfterActive && (
@@ -3317,16 +3393,31 @@ export default function ContactDetailView({
                   </div>
 
                   {/* Linked loans summary under this property */}
-                  {propLoans.length > 0 && (
-                    <div style={{ marginTop: '0.75rem', paddingTop: '0.65rem', borderTop: '1px solid #E2E8F0', fontSize: '0.82rem', color: '#334155' }}>
-                      <strong>Loans on this property ({propLoans.length}):</strong>{' '}
-                      {propLoans
-                        .slice(0, 4)
-                        .map(
-                          (l) =>
-                            `${l.fundDate || 'Unfunded'} · ${fmtCurrency(l.loanAmount)} @ ${fmtRate(l.rate)} (${l.program || l.loanCategory})${l.isActiveLoan ? ' [Active]' : ''}`
-                        )
-                        .join('  |  ')}
+                  {propAllLoans.length > 0 && (
+                    <div style={{ marginTop: '0.75rem', paddingTop: '0.65rem', borderTop: '1px solid #E2E8F0', fontSize: '0.82rem', color: '#334155', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <div>
+                        <strong>Loans on this property ({propAllLoans.length}):</strong>{' '}
+                        {propLoans.length > 0
+                          ? propLoans
+                              .slice(0, 4)
+                              .map(
+                                (l) =>
+                                  `${l.fundDate || 'Unfunded'} · ${fmtCurrency(l.loanAmount)} @ ${fmtRate(l.rate)} (${l.program || l.loanCategory})${l.isActiveLoan ? ' [Active]' : ''}`
+                              )
+                              .join('  |  ')
+                          : `${propAllLoans.length} unfunded / cancelled`}
+                      </div>
+                      <button
+                        type="button"
+                        style={{ ...crmStyles.btnSecondary, padding: '0.22rem 0.55rem', fontSize: '0.76rem' }}
+                        onClick={() => {
+                          setSelectedPropertyFilter(prop.id);
+                          if (propLoans.length === 0) setShowUnfunded(true);
+                          setTab('loans');
+                        }}
+                      >
+                        View Activity →
+                      </button>
                     </div>
                   )}
                 </div>
@@ -3342,15 +3433,52 @@ export default function ContactDetailView({
       {tab === 'loans' && (
         <div style={crmStyles.card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
               <h3 style={{ margin: 0, color: '#060A2D' }}>Loan &amp; Refinance History</h3>
+
+              {propertyFilterOptions.length > 1 && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#475569' }}>Property:</label>
+                  <select
+                    style={{
+                      ...crmStyles.select,
+                      padding: '0.35rem 0.6rem',
+                      fontSize: '0.84rem',
+                      maxWidth: '330px',
+                      borderColor: selectedPropertyFilter !== 'all' ? '#060A2D' : '#CBD5E1',
+                      fontWeight: selectedPropertyFilter !== 'all' ? 600 : 400,
+                    }}
+                    value={selectedPropertyFilter}
+                    onChange={(e) => setSelectedPropertyFilter(e.target.value)}
+                  >
+                    <option value="all">
+                      All Properties ({(draft.transactions || []).length})
+                    </option>
+                    {propertyFilterOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label} ({opt.count})
+                      </option>
+                    ))}
+                  </select>
+                  {selectedPropertyFilter !== 'all' && (
+                    <button
+                      type="button"
+                      style={{ ...crmStyles.btnSecondary, padding: '0.28rem 0.55rem', fontSize: '0.76rem' }}
+                      onClick={() => setSelectedPropertyFilter('all')}
+                    >
+                      All
+                    </button>
+                  )}
+                </div>
+              )}
+
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.86rem', color: '#475569', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={showUnfunded}
                   onChange={(e) => setShowUnfunded(e.target.checked)}
                 />
-                Show Unfunded / Cancelled ({unfundedLoans.length})
+                Show Unfunded / Cancelled ({filteredUnfundedLoans.length})
               </label>
             </div>
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -3360,7 +3488,12 @@ export default function ContactDetailView({
               <button
                 type="button"
                 style={crmStyles.btnPrimary}
-                onClick={() => setAddingLoan(!addingLoan)}
+                onClick={() => {
+                  if (!addingLoan && selectedPropertyFilter !== 'all' && selectedPropertyFilter !== '__unassigned__') {
+                    setLoanForm((prev) => ({ ...prev, propertyId: selectedPropertyFilter }));
+                  }
+                  setAddingLoan(!addingLoan);
+                }}
               >
                 {addingLoan ? 'Close Form' : '+ Add Funded / Unfunded Loan'}
               </button>
@@ -3532,7 +3665,16 @@ export default function ContactDetailView({
 
           {visibleLoans.length === 0 ? (
             <div style={{ padding: '1.5rem', textAlign: 'center', color: '#64748B' }}>
-              No funded loans to display.{unfundedLoans.length > 0 ? ' Toggle "Show Unfunded / Cancelled" above to view unfunded rows.' : ''}
+              No funded loans to display{selectedPropertyFilter !== 'all' ? ' for this property' : ''}.
+              {filteredUnfundedLoans.length > 0 && !showUnfunded && (
+                <button
+                  type="button"
+                  style={{ ...crmStyles.btnSecondary, marginLeft: '0.6rem', padding: '0.28rem 0.65rem', fontSize: '0.8rem' }}
+                  onClick={() => setShowUnfunded(true)}
+                >
+                  Show {filteredUnfundedLoans.length} Unfunded / Cancelled
+                </button>
+              )}
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>

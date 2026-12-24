@@ -36,6 +36,7 @@ import {
   type ContactRole,
   type CrmContact,
   type CrmIndexEntry,
+  type CrmNote,
   type CrmPerson,
   type CrmProperty,
   type CrmTransaction,
@@ -46,6 +47,7 @@ import {
   type SolarStatus,
 } from '../../lib/crmTypes';
 import { crmStyles, fmtCurrency, fmtRate } from './crmStyles';
+import NotesLogSection from './NotesLogSection';
 
 interface ContactDetailViewProps {
   contact: CrmContact;
@@ -231,9 +233,6 @@ export default function ContactDetailView({
     phone: '',
     email: '',
   });
-
-  // Notes composer
-  const [noteText, setNoteText] = useState('');
 
   // Merge & Split modals
   const [showMergeModal, setShowMergeModal] = useState(false);
@@ -959,23 +958,16 @@ export default function ContactDetailView({
     }
   };
 
-  const handleAddNote = () => {
-    const clean = noteText.trim();
-    if (!clean) return;
-    updateDraft((prev) => ({
-      ...prev,
-      notes: [
-        {
-          id: makeId('note'),
-          text: clean,
-          authorEmail: userEmail,
-          authorName: userName || userEmail,
-          createdAt: new Date().toISOString(),
-        },
-        ...(prev.notes || []),
-      ],
-    }));
-    setNoteText('');
+  const handlePersistNotes = async (nextNotes: CrmNote[], message: string) => {
+    const updatedDraft: CrmContact = {
+      ...draft,
+      notes: nextNotes,
+    };
+    const idx = await saveContact(updatedDraft, userEmail);
+    setDraft(updatedDraft);
+    setDirty(false);
+    setFeedback(message);
+    onSaved(updatedDraft, idx);
   };
 
   const handleMergeConfirm = async () => {
@@ -1818,56 +1810,17 @@ export default function ContactDetailView({
               </form>
             </div>
 
-            {/* 4. Timestamped Notes right on Vendor Screen */}
-            <div style={crmStyles.card}>
-              <h3 style={{ margin: '0 0 0.75rem', color: '#060A2D' }}>Vendor Notes &amp; Activity ({draft.notes.length})</h3>
-              <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.85rem', alignItems: 'flex-start' }}>
-                <textarea
-                  style={{ ...crmStyles.input, minHeight: '64px', fontFamily: 'inherit' }}
-                  placeholder="Add notes about turnaround times, referrals, carriers, meetings…"
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                />
-                <button type="button" style={crmStyles.btnPrimary} onClick={handleAddNote}>
-                  Add Note
-                </button>
-              </div>
-              {(draft.notes || []).length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                  {draft.notes.map((n) => (
-                    <div
-                      key={n.id}
-                      style={{
-                        border: '1px solid #E2E8F0',
-                        borderRadius: '8px',
-                        padding: '0.65rem 0.85rem',
-                        background: '#F8FAFC',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.75rem', color: '#64748B', marginBottom: '0.25rem', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>
-                          <strong>{n.authorName || n.authorEmail}</strong> ·{' '}
-                          {new Date(n.createdAt).toLocaleString()}
-                        </span>
-                        <button
-                          type="button"
-                          style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', fontSize: '0.75rem' }}
-                          onClick={() =>
-                            updateDraft((p) => ({
-                              ...p,
-                              notes: p.notes.filter((x) => x.id !== n.id),
-                            }))
-                          }
-                        >
-                          Delete
-                        </button>
-                      </div>
-                      <div style={{ fontSize: '0.88rem', whiteSpace: 'pre-wrap', color: '#0F172A' }}>{n.text}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* 4. Back-Datable Notes & Attachments right on Vendor Screen */}
+            <NotesLogSection
+              contactId={draft.id}
+              notes={draft.notes || []}
+              userEmail={userEmail}
+              userName={userName}
+              isOwner={isOwner}
+              title="Vendor Notes & Activity"
+              placeholder="Add notes about turnaround times, referrals, carriers, meetings…"
+              onPersistNotes={handlePersistNotes}
+            />
           </div>
         );
       })()}
@@ -4495,61 +4448,18 @@ export default function ContactDetailView({
         </div>
       )}
 
-      {/* TAB 5: TIMESTAMPED NOTES & ACTIVITY */}
+      {/* TAB 5: BACK-DATABLE NOTES, ATTACHMENTS & ACTIVITY */}
       {tab === 'notes' && (
-        <div style={crmStyles.card}>
-          <h3 style={{ margin: '0 0 0.75rem', color: '#060A2D' }}>Timestamped Notes &amp; Activity</h3>
-          <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1rem', alignItems: 'flex-start' }}>
-            <textarea
-              style={{ ...crmStyles.input, minHeight: '72px', fontFamily: 'inherit' }}
-              placeholder="Add call notes, refinance ideas, HELOC discussion, family updates…"
-              value={noteText}
-              onChange={(e) => setNoteText(e.target.value)}
-            />
-            <button type="button" style={crmStyles.btnPrimary} onClick={handleAddNote}>
-              Add Note
-            </button>
-          </div>
-          {(draft.notes || []).length === 0 ? (
-            <div style={{ color: '#64748B', fontSize: '0.88rem' }}>No notes logged yet.</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-              {draft.notes.map((n) => (
-                <div
-                  key={n.id}
-                  style={{
-                    border: '1px solid #E2E8F0',
-                    borderRadius: '8px',
-                    padding: '0.75rem 0.9rem',
-                    background: '#F8FAFC',
-                  }}
-                >
-                  <div style={{ fontSize: '0.76rem', color: '#64748B', marginBottom: '0.3rem', display: 'flex', justifyContent: 'space-between' }}>
-                    <span>
-                      <strong>{n.authorName || n.authorEmail}</strong> ·{' '}
-                      {new Date(n.createdAt).toLocaleString()}
-                    </span>
-                    <button
-                      type="button"
-                      style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', fontSize: '0.76rem' }}
-                      onClick={() =>
-                        updateDraft((p) => ({
-                          ...p,
-                          notes: p.notes.filter((x) => x.id !== n.id),
-                        }))
-                      }
-                    >
-                      Delete
-                    </button>
-                  </div>
-                  <div style={{ fontSize: '0.9rem', whiteSpace: 'pre-wrap', color: '#0F172A' }}>
-                    {n.text}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <NotesLogSection
+          contactId={draft.id}
+          notes={draft.notes || []}
+          userEmail={userEmail}
+          userName={userName}
+          isOwner={isOwner}
+          title="Notes & Activity Log"
+          placeholder="Add call notes, refinance ideas, HELOC discussion, family updates…"
+          onPersistNotes={handlePersistNotes}
+        />
       )}
       </>
       )}

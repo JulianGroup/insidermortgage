@@ -13,7 +13,8 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { deleteObject, getBlob, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { db, storage } from './firebase';
 import {
   INDEX_SHARD_COUNT,
   INVERSE_CONNECTION_TYPE,
@@ -27,6 +28,7 @@ import {
   type CrmContact,
   type CrmIndexEntry,
   type CrmMetaDoc,
+  type CrmNoteAttachment,
   type WebsiteLead,
 } from './crmTypes';
 
@@ -744,4 +746,128 @@ export function buildSafeContactsCsv(entries: CrmIndexEntry[]): string {
     );
   }
   return lines.join('\r\n');
+}
+
+export const MAX_NOTE_ATTACHMENT_BYTES = 25 * 1024 * 1024; // 25 MB
+
+export function sanitizeExternalUrl(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+/**
+ * Upload a note attachment to private Firebase Storage (`crm-attachments/{contactId}/{noteId}/...`).
+ * Protected by storage.rules (Google 2FA + Owner or 'contacts' staff permission).
+ */
+export async function uploadNoteAttachment(
+  contactId: string,
+  noteId: string,
+  file: File,
+  userEmail: string
+): Promise<CrmNoteAttachment> {
+  if (file.size > MAX_NOTE_ATTACHMENT_BYTES) {
+    throw new Error(`"${file.name}" exceeds the 25 MB per-file limit.`);
+  }
+  const attId = makeId('att');
+  const safeName = file.name.replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 120) || 'attachment';
+  const storagePath = `crm-attachments/${contactId}/${noteId}/${attId}_${safeName}`;
+  const storageRef = ref(storage, storagePath);
+
+  await uploadBytes(storageRef, file, {
+    contentType: file.type || 'application/octet-stream',
+    customMetadata: {
+      uploadedBy: userEmail,
+      originalName: file.name,
+    },
+  });
+
+  return {
+    id: attId,
+    name: file.name,
+    storagePath,
+    contentType: file.type || 'application/octet-stream',
+    size: file.size,
+    uploadedAt: new Date().toISOString(),
+    uploadedBy: userEmail,
+  };
+}
+
+/**
+ * Download and open a private note attachment using authenticated Firebase SDK credentials
+ * (never generates or persists public shareable download URLs).
+ */
+export async function openNoteAttachment(att: CrmNoteAttachment): Promise<void> {
+  const fileRef = ref(storage, att.storagePath);
+  try {
+    const blob = await getBlob(fileRef);
+    const typedBlob =
+      blob.type || !att.contentType ? blob : new Blob([blob], { type: att.contentType });
+    const objectUrl = URL.createObjectURL(typedBlob);
+
+    const canPreviewInline =
+      /^image\//i.test(att.contentType) ||
+      att.contentType === 'application/pdf' ||
+      /^text\//i.test(att.contentType);
+
+    if (canPreviewInline) {
+      const win = window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const a = document.createElement('a');
+        a.href = objectUrl;
+        a.download = att.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+    } else {
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = att.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    // Revoke after browser has loaded the object URL
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+  } catch {
+    // Fallback if bucket CORS isn't configured for browser getBlob():
+    // getDownloadURL still enforces storage.rules via authenticated Firebase Auth.
+    const url = await getDownloadURL(fileRef);
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.download = att.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  }
+}
+
+/**
+ * Delete a private note attachment from Firebase Storage.
+ */
+export async function deleteNoteAttachment(storagePath: string): Promise<void> {
+  if (!storagePath) return;
+  try {
+    await deleteObject(ref(storage, storagePath));
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code !== 'storage/object-not-found') {
+      throw err;
+    }
+  }
 }

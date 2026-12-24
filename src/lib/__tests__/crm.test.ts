@@ -14,8 +14,10 @@ import {
   computeAge,
   createEmptyHoa,
   getHoaState,
+  getNoteDisplayDate,
   isAge55Plus,
   normalizeAgentName,
+  sortNotesNewestFirst,
 } from '../crmTypes';
 import { parsePointWorkbook } from '../crmPointParser';
 import { fmtCurrency, fmtRate } from '../../admin/contacts/crmStyles';
@@ -110,6 +112,36 @@ describe('crmTypes — Agent Normalization & Age 55+', () => {
     expect(fmtRate(7.25)).toBe('7.250%');
     expect(fmtRate(7.374)).toBe('7.374%');
     expect(fmtRate(53.48)).toBe('53.480%');
+  });
+
+  it('sorts back-dated notes chronologically newest-first', () => {
+    const notes = sortNotesNewestFirst([
+      {
+        id: 'n1',
+        text: 'Backdated 2022 call',
+        noteDate: '2022-05-10',
+        authorEmail: 'rjain@insidermtg.com',
+        authorName: 'Rakesh',
+        createdAt: '2026-12-23T19:00:00.000Z',
+      },
+      {
+        id: 'n2',
+        text: 'Recent 2026 call',
+        noteDate: '2026-12-20',
+        authorEmail: 'dsider@insidermtg.com',
+        authorName: 'David',
+        createdAt: '2026-12-20T12:00:00.000Z',
+      },
+      {
+        id: 'n3',
+        text: 'Legacy note without noteDate',
+        authorEmail: 'rjain@insidermtg.com',
+        authorName: 'Rakesh',
+        createdAt: '2024-08-15T10:00:00.000Z',
+      },
+    ]);
+    expect(notes.map((n) => n.id)).toEqual(['n2', 'n3', 'n1']);
+    expect(getNoteDisplayDate(notes[1])).toBe('2024-08-15');
   });
 });
 

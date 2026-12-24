@@ -1,0 +1,43 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Require Google Sign-In (2FA-backed) + verified email, matching firestore.rules
+    function isGoogleVerified() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isOwner() {
+      return isGoogleVerified() && request.auth.token.email.lower() in [
+        'rakeshjain100@gmail.com',
+        'rjain@insidermtg.com',
+        'davidsider@gmail.com',
+        'dsider@insidermtg.com'
+      ];
+    }
+
+    function isContactsStaff() {
+      return isGoogleVerified()
+        && firestore.exists(/databases/(default)/documents/staff/$(request.auth.token.email.lower()))
+        && firestore.get(/databases/(default)/documents/staff/$(request.auth.token.email.lower())).data.active != false
+        && 'contacts' in firestore.get(/databases/(default)/documents/staff/$(request.auth.token.email.lower())).data.permissions;
+    }
+
+    function canAccessContacts() {
+      return isOwner() || isContactsStaff();
+    }
+
+    // Private Contact Database note attachments (max 25 MB per file)
+    match /crm-attachments/{contactId}/{noteId}/{fileName} {
+      allow read: if canAccessContacts();
+      allow write: if canAccessContacts()
+        && (request.resource == null || request.resource.size <= 25 * 1024 * 1024);
+    }
+
+    // Deny all other storage paths by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

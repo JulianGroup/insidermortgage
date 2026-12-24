@@ -274,12 +274,47 @@ export interface CrmConnection {
   createdAt: string;
 }
 
+export interface CrmNoteAttachment {
+  id: string;
+  name: string;
+  storagePath: string; // Private Firebase Storage path (`crm-attachments/{contactId}/{noteId}/...`)
+  contentType: string;
+  size: number;
+  uploadedAt: string;
+  uploadedBy: string;
+}
+
 export interface CrmNote {
   id: string;
   text: string;
+  noteDate?: string; // Editable YYYY-MM-DD (back-dating allowed; defaults to createdAt date)
+  attachments?: CrmNoteAttachment[];
+  externalUrl?: string; // Optional Dropbox / Google Drive / web link
+  externalLabel?: string;
   authorEmail: string;
   authorName: string;
   createdAt: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export function getNoteDisplayDate(note: CrmNote): string {
+  if (note.noteDate && /^\d{4}-\d{2}-\d{2}$/.test(note.noteDate)) {
+    return note.noteDate;
+  }
+  if (note.createdAt) {
+    return note.createdAt.slice(0, 10);
+  }
+  return '';
+}
+
+export function sortNotesNewestFirst(notes: CrmNote[]): CrmNote[] {
+  return [...notes].sort((a, b) => {
+    const da = getNoteDisplayDate(a) || '0000-00-00';
+    const db = getNoteDisplayDate(b) || '0000-00-00';
+    if (da !== db) return db.localeCompare(da);
+    return (b.createdAt || '').localeCompare(a.createdAt || '');
+  });
 }
 
 export interface CrmContact {

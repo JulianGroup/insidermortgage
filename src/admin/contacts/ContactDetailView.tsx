@@ -11,6 +11,7 @@ import {
 } from '../../lib/crmCrypto';
 import {
   addReciprocalConnection,
+  assignContactToFamilyGroup,
   deleteContact,
   deleteNoteAttachment,
   formatFileSize,
@@ -266,6 +267,10 @@ export default function ContactDetailView({
   const [splitBusy, setSplitBusy] = useState(false);
 
   const [showFamilyModal, setShowFamilyModal] = useState(false);
+  const [famAddSearch, setFamAddSearch] = useState('');
+  const [famAddTargetId, setFamAddTargetId] = useState('');
+  const [famAddRole, setFamAddRole] = useState('');
+  const [famAddBusy, setFamAddBusy] = useState(false);
   const [pendingLeaveAction, setPendingLeaveAction] = useState<(() => void) | null>(null);
   const [addingExtFamily, setAddingExtFamily] = useState(false);
   const [editingExtFamilyId, setEditingExtFamilyId] = useState<string | null>(null);
@@ -343,6 +348,49 @@ export default function ContactDetailView({
       (e) => e.id !== draft.id && (e.familyGroup || '').trim().toLowerCase() === norm
     );
   }, [allEntries, draft.id, draft.familyGroup]);
+
+  const famAddCandidates = useMemo(() => {
+    const norm = (draft.familyGroup || '').trim().toLowerCase();
+    const q = famAddSearch.trim().toLowerCase();
+    return allEntries
+      .filter((e) => {
+        if (e.id === draft.id) return false;
+        if (norm && (e.familyGroup || '').trim().toLowerCase() === norm) return false;
+        if (!q) return true;
+        const hay = `${e.displayName} ${e.memberNames.join(' ')} ${e.emails.join(' ')} ${e.addresses.join(' ')}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .slice(0, 20);
+  }, [allEntries, draft.id, draft.familyGroup, famAddSearch]);
+
+  const handleAddExistingToFamilyGroup = async () => {
+    const fg = (draft.familyGroup || '').trim();
+    if (!fg || !famAddTargetId) return;
+    setFamAddBusy(true);
+    setError('');
+    try {
+      if (dirty) {
+        const idx = await saveContact(draft, userEmail);
+        onSaved(draft, idx);
+        setDirty(false);
+      }
+      const updatedTargetIdx = await assignContactToFamilyGroup(
+        famAddTargetId,
+        fg,
+        famAddRole,
+        userEmail
+      );
+      setFamAddTargetId('');
+      setFamAddSearch('');
+      setFamAddRole('');
+      setFeedback(`Added "${updatedTargetIdx.displayName}" to "${fg}".`);
+      onDirectoryRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add client to family group.');
+    } finally {
+      setFamAddBusy(false);
+    }
+  };
 
   // Referral rollup calculation
   const referralRollup = useMemo(() => {
@@ -1302,21 +1350,22 @@ export default function ContactDetailView({
 
   return (
     <div>
-      {/* Top Action Bar */}
+      {/* Top Action Bar (compact) */}
       <div
         style={{
           ...crmStyles.card,
-          marginBottom: '1rem',
+          padding: '0.85rem 1rem',
+          marginBottom: '0.65rem',
           borderTop: '4px solid #060A2D',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-          <div style={{ flex: '1 1 320px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.65rem' }}>
+          <div style={{ flex: '1 1 360px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
               <button
                 type="button"
                 onClick={() => requestLeave(onBack)}
-                style={{ ...crmStyles.btnSecondary, padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
+                style={{ ...crmStyles.btnSecondary, padding: '0.28rem 0.6rem', fontSize: '0.8rem' }}
               >
                 ← Back to Directory
               </button>
@@ -1328,18 +1377,18 @@ export default function ContactDetailView({
                   background: '#F1F5F9',
                   border: '1px solid #CBD5E1',
                   borderRadius: '999px',
-                  padding: '0.16rem',
+                  padding: '0.14rem',
                 }}
               >
                 <button
                   type="button"
                   onClick={() => setViewMode('client')}
                   style={{
-                    padding: '0.26rem 0.75rem',
+                    padding: '0.22rem 0.68rem',
                     borderRadius: '999px',
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: '0.78rem',
+                    fontSize: '0.76rem',
                     fontWeight: 700,
                     background: viewMode === 'client' ? '#060A2D' : 'transparent',
                     color: viewMode === 'client' ? '#FFFFFF' : '#475569',
@@ -1351,11 +1400,11 @@ export default function ContactDetailView({
                   type="button"
                   onClick={() => setViewMode('vendor')}
                   style={{
-                    padding: '0.26rem 0.75rem',
+                    padding: '0.22rem 0.68rem',
                     borderRadius: '999px',
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: '0.78rem',
+                    fontSize: '0.76rem',
                     fontWeight: 700,
                     background: viewMode === 'vendor' ? '#0369A1' : 'transparent',
                     color: viewMode === 'vendor' ? '#FFFFFF' : '#475569',
@@ -1366,20 +1415,142 @@ export default function ContactDetailView({
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <input
                 style={{
                   ...crmStyles.input,
-                  fontSize: '1.35rem',
+                  fontSize: '1.22rem',
                   fontWeight: 700,
                   color: '#060A2D',
-                  maxWidth: '460px',
-                  padding: '0.35rem 0.6rem',
+                  width: '310px',
+                  maxWidth: '100%',
+                  padding: '0.3rem 0.55rem',
                 }}
                 value={draft.displayName}
                 placeholder="Household / Contact Name"
                 onChange={(e) => updateDraft((p) => ({ ...p, displayName: e.target.value }))}
               />
+
+              {/* Inline Multi-Role Dropdown right beside Name */}
+              <div
+                ref={rolesMenuRef}
+                style={{ position: 'relative', display: 'inline-block' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setRolesMenuOpen((prev) => !prev)}
+                  aria-expanded={rolesMenuOpen}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    flexWrap: 'wrap',
+                    padding: '0.28rem 0.55rem',
+                    borderRadius: '8px',
+                    border: '1px solid #CBD5E1',
+                    background: '#FFFFFF',
+                    color: '#0F172A',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ color: '#64748B', fontWeight: 600 }}>Roles:</span>
+                  <span style={{ display: 'inline-flex', gap: '0.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    {(draft.roles || []).map((roleVal) => {
+                      const opt = CONTACT_ROLE_OPTIONS.find((o) => o.value === roleVal);
+                      return (
+                        <span
+                          key={roleVal}
+                          style={{
+                            padding: '0.1rem 0.45rem',
+                            borderRadius: '999px',
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            background: opt?.color || '#060A2D',
+                            color: '#FFFFFF',
+                          }}
+                        >
+                          {opt?.label || roleVal}
+                        </span>
+                      );
+                    })}
+                  </span>
+                  <span style={{ color: '#64748B', fontSize: '0.72rem' }}>
+                    {rolesMenuOpen ? '▲' : '▾'}
+                  </span>
+                </button>
+
+                {rolesMenuOpen && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 4px)',
+                      left: 0,
+                      zIndex: 50,
+                      minWidth: '240px',
+                      background: '#FFFFFF',
+                      border: '1px solid #CBD5E1',
+                      borderRadius: '10px',
+                      boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
+                      padding: '0.45rem',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', padding: '0.2rem 0.45rem 0.35rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                      Select one or more roles
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                      {CONTACT_ROLE_OPTIONS.map((ro) => {
+                        const active = (draft.roles || []).includes(ro.value);
+                        return (
+                          <label
+                            key={ro.value}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.5rem',
+                              padding: '0.3rem 0.45rem',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              fontSize: '0.82rem',
+                              fontWeight: active ? 600 : 500,
+                              background: active ? '#F8FAFC' : 'transparent',
+                              color: '#0F172A',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={active}
+                              onChange={() => toggleRole(ro.value)}
+                            />
+                            <span
+                              style={{
+                                width: '8px',
+                                height: '8px',
+                                borderRadius: '50%',
+                                background: ro.color,
+                                flexShrink: 0,
+                              }}
+                            />
+                            <span>{ro.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <div style={{ borderTop: '1px solid #E2E8F0', marginTop: '0.35rem', paddingTop: '0.3rem', textAlign: 'right' }}>
+                      <button
+                        type="button"
+                        style={{ ...crmStyles.btnPrimary, padding: '0.22rem 0.6rem', fontSize: '0.75rem' }}
+                        onClick={() => setRolesMenuOpen(false)}
+                      >
+                        Done
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {draft.status === 'archived' && (
                 <span style={{ ...crmStyles.badge, background: '#FEE2E2', color: '#991B1B' }}>
                   Archived
@@ -1414,127 +1585,6 @@ export default function ContactDetailView({
                   Review: {rf}
                 </span>
               ))}
-            </div>
-
-            {/* Multi-Role Multi-Select Dropdown */}
-            <div
-              ref={rolesMenuRef}
-              style={{ position: 'relative', display: 'inline-block', marginTop: '0.6rem' }}
-            >
-              <button
-                type="button"
-                onClick={() => setRolesMenuOpen((prev) => !prev)}
-                aria-expanded={rolesMenuOpen}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  flexWrap: 'wrap',
-                  padding: '0.32rem 0.65rem',
-                  borderRadius: '8px',
-                  border: '1px solid #CBD5E1',
-                  background: '#FFFFFF',
-                  color: '#0F172A',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  minWidth: '220px',
-                  textAlign: 'left',
-                }}
-              >
-                <span style={{ color: '#64748B', fontWeight: 600 }}>Roles:</span>
-                <span style={{ display: 'inline-flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                  {(draft.roles || []).map((roleVal) => {
-                    const opt = CONTACT_ROLE_OPTIONS.find((o) => o.value === roleVal);
-                    return (
-                      <span
-                        key={roleVal}
-                        style={{
-                          padding: '0.12rem 0.5rem',
-                          borderRadius: '999px',
-                          fontSize: '0.73rem',
-                          fontWeight: 600,
-                          background: opt?.color || '#060A2D',
-                          color: '#FFFFFF',
-                        }}
-                      >
-                        {opt?.label || roleVal}
-                      </span>
-                    );
-                  })}
-                </span>
-                <span style={{ marginLeft: 'auto', color: '#64748B', fontSize: '0.75rem' }}>
-                  {rolesMenuOpen ? '▲' : '▾'}
-                </span>
-              </button>
-
-              {rolesMenuOpen && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 4px)',
-                    left: 0,
-                    zIndex: 50,
-                    minWidth: '250px',
-                    background: '#FFFFFF',
-                    border: '1px solid #CBD5E1',
-                    borderRadius: '10px',
-                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
-                    padding: '0.45rem',
-                  }}
-                >
-                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', padding: '0.2rem 0.45rem 0.35rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                    Select one or more roles
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                    {CONTACT_ROLE_OPTIONS.map((ro) => {
-                      const active = (draft.roles || []).includes(ro.value);
-                      return (
-                        <label
-                          key={ro.value}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.5rem',
-                            padding: '0.35rem 0.45rem',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            fontSize: '0.84rem',
-                            fontWeight: active ? 600 : 500,
-                            background: active ? '#F8FAFC' : 'transparent',
-                            color: '#0F172A',
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={active}
-                            onChange={() => toggleRole(ro.value)}
-                          />
-                          <span
-                            style={{
-                              width: '8px',
-                              height: '8px',
-                              borderRadius: '50%',
-                              background: ro.color,
-                              flexShrink: 0,
-                            }}
-                          />
-                          <span>{ro.label}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <div style={{ borderTop: '1px solid #E2E8F0', marginTop: '0.4rem', paddingTop: '0.35rem', textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      style={{ ...crmStyles.btnPrimary, padding: '0.24rem 0.65rem', fontSize: '0.76rem' }}
-                      onClick={() => setRolesMenuOpen(false)}
-                    >
-                      Done
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -1624,8 +1674,8 @@ export default function ContactDetailView({
           </div>
         </div>
 
-        {/* Tags strip */}
-        <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+        {/* Tags strip (compact) */}
+        <div style={{ marginTop: '0.55rem', paddingTop: '0.5rem', borderTop: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '0.76rem', fontWeight: 600, color: '#64748B' }}>Tags:</span>
           {allTags.map((t) => {
             const on = (draft.tags || []).includes(t);
@@ -2052,7 +2102,7 @@ export default function ContactDetailView({
       {/* CLIENT SCREEN: Sub-navigation Tabs */}
       {viewMode === 'client' && (
       <>
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.65rem' }}>
         {(
           [
             ['people', `People & Household (${draft.members.length})`],
@@ -4599,22 +4649,44 @@ export default function ContactDetailView({
         </div>
       )}
 
-      {/* TAB 4: CONNECTIONS & REFERRAL TREE */}
+      {/* TAB 4: CONNECTIONS & REFERRAL TREE (2 compact unified cards) */}
       {tab === 'connections' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {/* Family Group / Family Web Card */}
-          <div style={{ ...crmStyles.card, borderLeft: '4px solid #0369A1' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem', marginBottom: '0.75rem' }}>
-              <div>
-                <h4 style={{ margin: 0, color: '#060A2D' }}>Family Group (Multi-Generational Family Web)</h4>
-                <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '0.15rem' }}>
-                  Assign the same Family Group name (e.g. &ldquo;Patel Family&rdquo;) to Parents, Son, and Daughter so they link together automatically.
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+          {/* CARD 1: UNIFIED FAMILY WEB + ADD CLIENT TO FAMILY + NON-CLIENT FAMILY */}
+          <div style={{ ...crmStyles.card, padding: '0.9rem 1rem', borderLeft: '4px solid #0369A1' }}>
+            {/* Row 1: Family Group + Role + View Full Web button (compact natural widths) */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.6rem' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <div>
+                  <label style={crmStyles.label}>Family Group</label>
+                  <input
+                    list="crm-family-groups-list"
+                    style={{ ...crmStyles.input, width: '210px', padding: '0.38rem 0.55rem', fontSize: '0.86rem' }}
+                    placeholder="e.g. LB Bishop Family"
+                    value={draft.familyGroup || ''}
+                    onChange={(e) => updateDraft((p) => ({ ...p, familyGroup: e.target.value }))}
+                  />
+                  <datalist id="crm-family-groups-list">
+                    {existingFamilyGroups.map((fg) => (
+                      <option key={fg} value={fg} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label style={crmStyles.label}>Role in Family</label>
+                  <input
+                    style={{ ...crmStyles.input, width: '155px', padding: '0.38rem 0.55rem', fontSize: '0.86rem' }}
+                    placeholder="Parents, Son, Daughter"
+                    value={draft.familyRole || ''}
+                    onChange={(e) => updateDraft((p) => ({ ...p, familyRole: e.target.value }))}
+                  />
                 </div>
               </div>
+
               {draft.familyGroup?.trim() && (
                 <button
                   type="button"
-                  style={crmStyles.btnPrimary}
+                  style={{ ...crmStyles.btnPrimary, padding: '0.4rem 0.8rem', fontSize: '0.82rem' }}
                   onClick={() => setShowFamilyModal(true)}
                 >
                   👨‍👩‍👧‍👦 View Full &ldquo;{draft.familyGroup.trim()}&rdquo; Web
@@ -4622,348 +4694,361 @@ export default function ContactDetailView({
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem' }}>
-              <div>
-                <label style={crmStyles.label}>Family Group Name</label>
+            {/* Row 2: Inline "+ Add Existing Client to Family" (no need to visit each kid's record!) */}
+            {draft.familyGroup?.trim() && (
+              <div
+                style={{
+                  marginTop: '0.65rem',
+                  paddingTop: '0.6rem',
+                  borderTop: '1px solid #E2E8F0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0369A1' }}>
+                  + Add client to &ldquo;{draft.familyGroup.trim()}&rdquo;:
+                </span>
                 <input
-                  list="crm-family-groups-list"
-                  style={crmStyles.input}
-                  placeholder="e.g. Patel Family"
-                  value={draft.familyGroup || ''}
-                  onChange={(e) => updateDraft((p) => ({ ...p, familyGroup: e.target.value }))}
+                  style={{ ...crmStyles.input, width: '175px', padding: '0.32rem 0.5rem', fontSize: '0.82rem' }}
+                  placeholder="Search client name…"
+                  value={famAddSearch}
+                  onChange={(e) => setFamAddSearch(e.target.value)}
                 />
-                <datalist id="crm-family-groups-list">
-                  {existingFamilyGroups.map((fg) => (
-                    <option key={fg} value={fg} />
+                <select
+                  style={{ ...crmStyles.select, width: '215px', padding: '0.32rem 0.45rem', fontSize: '0.82rem' }}
+                  value={famAddTargetId}
+                  onChange={(e) => setFamAddTargetId(e.target.value)}
+                >
+                  <option value="">Select client ({famAddCandidates.length})…</option>
+                  {famAddCandidates.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.displayName} ({c.fundedCount} funded)
+                    </option>
                   ))}
-                </datalist>
-              </div>
-              <div>
-                <label style={crmStyles.label}>Role in Family (optional)</label>
+                </select>
                 <input
-                  style={crmStyles.input}
-                  placeholder="e.g. Parents, Oldest Son, Daughter, Brother"
-                  value={draft.familyRole || ''}
-                  onChange={(e) => updateDraft((p) => ({ ...p, familyRole: e.target.value }))}
+                  style={{ ...crmStyles.input, width: '130px', padding: '0.32rem 0.5rem', fontSize: '0.82rem' }}
+                  placeholder="Role (e.g. Son)"
+                  value={famAddRole}
+                  onChange={(e) => setFamAddRole(e.target.value)}
                 />
-              </div>
-            </div>
-
-            {sameFamilyEntries.length > 0 && (
-              <div style={{ marginTop: '0.7rem', paddingTop: '0.65rem', borderTop: '1px solid #E2E8F0' }}>
-                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#475569', marginBottom: '0.4rem' }}>
-                  Other Client Records in &ldquo;{draft.familyGroup?.trim()}&rdquo; ({sameFamilyEntries.length}):
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                  {sameFamilyEntries.map((fe) => (
-                    <button
-                      key={fe.id}
-                      type="button"
-                      onClick={() => requestLeave(() => onNavigateContact(fe.id))}
-                      style={{
-                        padding: '0.3rem 0.65rem',
-                        borderRadius: '8px',
-                        border: '1px solid #BAE6FD',
-                        background: '#F0F9FF',
-                        color: '#0369A1',
-                        fontSize: '0.8rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {fe.displayName}
-                      {fe.familyRole ? ` (${fe.familyRole})` : ''} · {fe.fundedCount} funded →
-                    </button>
-                  ))}
-                </div>
+                <button
+                  type="button"
+                  disabled={famAddBusy || !famAddTargetId}
+                  style={{ ...crmStyles.btnPrimary, padding: '0.34rem 0.65rem', fontSize: '0.78rem' }}
+                  onClick={handleAddExistingToFamilyGroup}
+                >
+                  {famAddBusy ? 'Adding…' : 'Add to Family'}
+                </button>
               </div>
             )}
-          </div>
 
-          {/* Other Family Members (Not Yet Clients) — compact bar when empty */}
-          <div style={crmStyles.card}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div>
-                <strong style={{ color: '#060A2D', fontSize: '0.96rem' }}>
-                  Other Family Members — Not Yet Clients ({(draft.extendedFamily || []).length})
-                </strong>
-                {(draft.extendedFamily || []).length === 0 && !addingExtFamily && (
-                  <span style={{ fontSize: '0.82rem', color: '#64748B', marginLeft: '0.5rem' }}>
-                    Track kids, siblings, or parents who aren&apos;t clients yet without cluttering your directory.
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                style={addingExtFamily ? crmStyles.btnSecondary : crmStyles.btnPrimary}
-                onClick={() => {
-                  if (addingExtFamily) {
-                    setAddingExtFamily(false);
-                    setEditingExtFamilyId(null);
-                  } else {
-                    setEditingExtFamilyId(null);
-                    setExtFamilyForm({
-                      name: '',
-                      relationship: 'Son',
-                      dob: '',
-                      phone: '',
-                      email: '',
-                      notes: '',
-                    });
-                    setAddingExtFamily(true);
-                  }
-                }}
-              >
-                {addingExtFamily ? 'Close' : '+ Add Family Member (Non-Client)'}
-              </button>
-            </div>
-
-            {addingExtFamily && (
-              <form
-                onSubmit={handleSaveExtFamilyMember}
-                style={{
-                  marginTop: '0.75rem',
-                  padding: '0.85rem',
-                  background: '#FFFBEB',
-                  border: '1px solid #FDE68A',
-                  borderRadius: '8px',
-                }}
-              >
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '0.55rem' }}>
-                  <div>
-                    <label style={crmStyles.label}>Full Name</label>
-                    <input
-                      style={crmStyles.input}
-                      placeholder="e.g. Arjun Patel"
-                      value={extFamilyForm.name}
-                      onChange={(e) => setExtFamilyForm({ ...extFamilyForm, name: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label style={crmStyles.label}>Relationship</label>
-                    <select
-                      style={{ ...crmStyles.select, width: '100%' }}
-                      value={extFamilyForm.relationship}
-                      onChange={(e) =>
-                        setExtFamilyForm({ ...extFamilyForm, relationship: e.target.value })
-                      }
-                    >
-                      {EXTENDED_FAMILY_RELATIONSHIPS.map((rel) => (
-                        <option key={rel} value={rel}>
-                          {rel}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label style={crmStyles.label}>Birthdate (optional)</label>
-                    <input
-                      type="date"
-                      style={crmStyles.input}
-                      value={extFamilyForm.dob}
-                      onChange={(e) => setExtFamilyForm({ ...extFamilyForm, dob: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label style={crmStyles.label}>Phone (optional)</label>
-                    <input
-                      style={crmStyles.input}
-                      placeholder="(858) 555-0199"
-                      value={extFamilyForm.phone}
-                      onChange={(e) => setExtFamilyForm({ ...extFamilyForm, phone: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label style={crmStyles.label}>Email (optional)</label>
-                    <input
-                      style={crmStyles.input}
-                      placeholder="name@example.com"
-                      value={extFamilyForm.email}
-                      onChange={(e) => setExtFamilyForm({ ...extFamilyForm, email: e.target.value })}
-                    />
-                  </div>
-                </div>
-                <div style={{ marginTop: '0.55rem' }}>
-                  <label style={crmStyles.label}>Notes (optional)</label>
-                  <input
-                    style={crmStyles.input}
-                    placeholder="e.g. Graduating UCSD 2027, renting in San Diego — future first-time buyer"
-                    value={extFamilyForm.notes}
-                    onChange={(e) => setExtFamilyForm({ ...extFamilyForm, notes: e.target.value })}
-                  />
-                </div>
-                <div style={{ marginTop: '0.65rem', display: 'flex', gap: '0.45rem' }}>
-                  <button type="submit" style={crmStyles.btnPrimary}>
-                    {editingExtFamilyId ? 'Update Family Member' : 'Add to Family Roster'}
-                  </button>
+            {/* Row 3: Other Client Records already in this Family Group */}
+            {sameFamilyEntries.length > 0 && (
+              <div style={{ marginTop: '0.55rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#475569' }}>
+                  Client records in family ({sameFamilyEntries.length}):
+                </span>
+                {sameFamilyEntries.map((fe) => (
                   <button
+                    key={fe.id}
                     type="button"
-                    style={crmStyles.btnSecondary}
-                    onClick={() => {
-                      setAddingExtFamily(false);
-                      setEditingExtFamilyId(null);
+                    onClick={() => requestLeave(() => onNavigateContact(fe.id))}
+                    style={{
+                      padding: '0.22rem 0.55rem',
+                      borderRadius: '7px',
+                      border: '1px solid #BAE6FD',
+                      background: '#F0F9FF',
+                      color: '#0369A1',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
                     }}
                   >
-                    Cancel
+                    {fe.displayName}
+                    {fe.familyRole ? ` (${fe.familyRole})` : ''} · {fe.fundedCount} funded →
                   </button>
-                </div>
-              </form>
-            )}
-
-            {(draft.extendedFamily || []).length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.75rem' }}>
-                {draft.extendedFamily!.map((ef) => {
-                  const age = computeAge(ef.dob);
-                  return (
-                    <div
-                      key={ef.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '0.5rem',
-                        padding: '0.6rem 0.8rem',
-                        background: '#FFFBEB',
-                        border: '1px solid #FDE68A',
-                        borderRadius: '8px',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.86rem' }}>
-                        <strong style={{ color: '#060A2D' }}>{ef.name}</strong>{' '}
-                        <span style={{ ...crmStyles.badge, background: '#FEF3C7', color: '#92400E', marginLeft: '0.25rem' }}>
-                          {ef.relationship || 'Relative'}
-                        </span>
-                        {ef.dob && (
-                          <span style={{ color: '#475569', fontSize: '0.8rem', marginLeft: '0.45rem' }}>
-                            DOB: {ef.dob}
-                            {age !== null ? ` (Age ${age})` : ''}
-                          </span>
-                        )}
-                        {(ef.phone || ef.email) && (
-                          <span style={{ color: '#475569', fontSize: '0.8rem', marginLeft: '0.45rem' }}>
-                            · {[ef.phone, ef.email].filter(Boolean).join(' · ')}
-                          </span>
-                        )}
-                        {ef.notes && (
-                          <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '0.2rem' }}>
-                            {ef.notes}
-                          </div>
-                        )}
-                      </div>
-                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          disabled={promotingExtId === ef.id}
-                          style={{ ...crmStyles.btnPrimary, padding: '0.24rem 0.6rem', fontSize: '0.76rem' }}
-                          onClick={() => handlePromoteExtFamilyMember(ef)}
-                        >
-                          {promotingExtId === ef.id ? 'Creating…' : 'Promote to Client →'}
-                        </button>
-                        <button
-                          type="button"
-                          style={{ ...crmStyles.btnSecondary, padding: '0.24rem 0.5rem', fontSize: '0.76rem' }}
-                          onClick={() => {
-                            setEditingExtFamilyId(ef.id);
-                            setExtFamilyForm({
-                              name: ef.name,
-                              relationship: ef.relationship || 'Son',
-                              dob: ef.dob || '',
-                              phone: ef.phone || '',
-                              email: ef.email || '',
-                              notes: ef.notes || '',
-                            });
-                            setAddingExtFamily(true);
-                          }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          style={{ ...crmStyles.btnDanger, padding: '0.24rem 0.5rem', fontSize: '0.76rem' }}
-                          onClick={() => {
-                            if (!window.confirm(`Remove "${ef.name}" from Other Family Members?`)) return;
-                            updateDraft((p) => ({
-                              ...p,
-                              extendedFamily: (p.extendedFamily || []).filter((x) => x.id !== ef.id),
-                            }));
-                          }}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                ))}
               </div>
             )}
+
+            {/* Row 4: Non-Client Family Roster tucked neatly inside the same Family card */}
+            <div style={{ marginTop: '0.65rem', paddingTop: '0.6rem', borderTop: '1px dashed #CBD5E1' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                <div style={{ fontSize: '0.84rem' }}>
+                  <strong style={{ color: '#060A2D' }}>
+                    Non-Client Family Members ({(draft.extendedFamily || []).length})
+                  </strong>
+                  {(draft.extendedFamily || []).length === 0 && !addingExtFamily && (
+                    <span style={{ fontSize: '0.78rem', color: '#64748B', marginLeft: '0.45rem' }}>
+                      Kids, siblings, or parents not yet clients
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  style={{
+                    ...(addingExtFamily ? crmStyles.btnSecondary : crmStyles.btnSecondary),
+                    padding: '0.26rem 0.6rem',
+                    fontSize: '0.78rem',
+                  }}
+                  onClick={() => {
+                    if (addingExtFamily) {
+                      setAddingExtFamily(false);
+                      setEditingExtFamilyId(null);
+                    } else {
+                      setEditingExtFamilyId(null);
+                      setExtFamilyForm({
+                        name: '',
+                        relationship: 'Son',
+                        dob: '',
+                        phone: '',
+                        email: '',
+                        notes: '',
+                      });
+                      setAddingExtFamily(true);
+                    }
+                  }}
+                >
+                  {addingExtFamily ? 'Close' : '+ Add Non-Client Member'}
+                </button>
+              </div>
+
+              {addingExtFamily && (
+                <form
+                  onSubmit={handleSaveExtFamilyMember}
+                  style={{
+                    marginTop: '0.55rem',
+                    padding: '0.65rem',
+                    background: '#FFFBEB',
+                    border: '1px solid #FDE68A',
+                    borderRadius: '8px',
+                  }}
+                >
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                    <div>
+                      <label style={crmStyles.label}>Full Name</label>
+                      <input
+                        style={{ ...crmStyles.input, width: '165px', padding: '0.35rem 0.5rem', fontSize: '0.82rem' }}
+                        placeholder="e.g. Arjun Patel"
+                        value={extFamilyForm.name}
+                        onChange={(e) => setExtFamilyForm({ ...extFamilyForm, name: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label style={crmStyles.label}>Relationship</label>
+                      <select
+                        style={{ ...crmStyles.select, width: '130px', padding: '0.35rem 0.45rem', fontSize: '0.82rem' }}
+                        value={extFamilyForm.relationship}
+                        onChange={(e) =>
+                          setExtFamilyForm({ ...extFamilyForm, relationship: e.target.value })
+                        }
+                      >
+                        {EXTENDED_FAMILY_RELATIONSHIPS.map((rel) => (
+                          <option key={rel} value={rel}>
+                            {rel}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={crmStyles.label}>Birthdate</label>
+                      <input
+                        type="date"
+                        style={{ ...crmStyles.input, width: '142px', padding: '0.33rem 0.45rem', fontSize: '0.82rem' }}
+                        value={extFamilyForm.dob}
+                        onChange={(e) => setExtFamilyForm({ ...extFamilyForm, dob: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label style={crmStyles.label}>Phone</label>
+                      <input
+                        style={{ ...crmStyles.input, width: '130px', padding: '0.35rem 0.5rem', fontSize: '0.82rem' }}
+                        placeholder="858-555-0199"
+                        value={extFamilyForm.phone}
+                        onChange={(e) => setExtFamilyForm({ ...extFamilyForm, phone: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label style={crmStyles.label}>Email</label>
+                      <input
+                        style={{ ...crmStyles.input, width: '175px', padding: '0.35rem 0.5rem', fontSize: '0.82rem' }}
+                        placeholder="name@example.com"
+                        value={extFamilyForm.email}
+                        onChange={(e) => setExtFamilyForm({ ...extFamilyForm, email: e.target.value })}
+                      />
+                    </div>
+                    <div style={{ flex: '1 1 200px' }}>
+                      <label style={crmStyles.label}>Notes</label>
+                      <input
+                        style={{ ...crmStyles.input, padding: '0.35rem 0.5rem', fontSize: '0.82rem' }}
+                        placeholder="e.g. Graduating UCSD 2027 — future buyer"
+                        value={extFamilyForm.notes}
+                        onChange={(e) => setExtFamilyForm({ ...extFamilyForm, notes: e.target.value })}
+                      />
+                    </div>
+                    <button type="submit" style={{ ...crmStyles.btnPrimary, padding: '0.38rem 0.7rem', fontSize: '0.8rem' }}>
+                      {editingExtFamilyId ? 'Update' : 'Add'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {(draft.extendedFamily || []).length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.5rem' }}>
+                  {draft.extendedFamily!.map((ef) => {
+                    const age = computeAge(ef.dob);
+                    return (
+                      <div
+                        key={ef.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '0.45rem',
+                          padding: '0.42rem 0.65rem',
+                          background: '#FFFBEB',
+                          border: '1px solid #FDE68A',
+                          borderRadius: '7px',
+                        }}
+                      >
+                        <div style={{ fontSize: '0.82rem' }}>
+                          <strong style={{ color: '#060A2D' }}>{ef.name}</strong>{' '}
+                          <span style={{ ...crmStyles.badge, background: '#FEF3C7', color: '#92400E', marginLeft: '0.2rem' }}>
+                            {ef.relationship || 'Relative'}
+                          </span>
+                          {ef.dob && (
+                            <span style={{ color: '#475569', fontSize: '0.78rem', marginLeft: '0.4rem' }}>
+                              DOB: {ef.dob}
+                              {age !== null ? ` (Age ${age})` : ''}
+                            </span>
+                          )}
+                          {(ef.phone || ef.email) && (
+                            <span style={{ color: '#475569', fontSize: '0.78rem', marginLeft: '0.4rem' }}>
+                              · {[ef.phone, ef.email].filter(Boolean).join(' · ')}
+                            </span>
+                          )}
+                          {ef.notes && (
+                            <span style={{ color: '#64748B', fontSize: '0.78rem', marginLeft: '0.45rem' }}>
+                              — {ef.notes}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            disabled={promotingExtId === ef.id}
+                            style={{ ...crmStyles.btnPrimary, padding: '0.2rem 0.5rem', fontSize: '0.74rem' }}
+                            onClick={() => handlePromoteExtFamilyMember(ef)}
+                          >
+                            {promotingExtId === ef.id ? 'Creating…' : 'Promote to Client →'}
+                          </button>
+                          <button
+                            type="button"
+                            style={{ ...crmStyles.btnSecondary, padding: '0.2rem 0.45rem', fontSize: '0.74rem' }}
+                            onClick={() => {
+                              setEditingExtFamilyId(ef.id);
+                              setExtFamilyForm({
+                                name: ef.name,
+                                relationship: ef.relationship || 'Son',
+                                dob: ef.dob || '',
+                                phone: ef.phone || '',
+                                email: ef.email || '',
+                                notes: ef.notes || '',
+                              });
+                              setAddingExtFamily(true);
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            style={{ ...crmStyles.btnDanger, padding: '0.2rem 0.45rem', fontSize: '0.74rem' }}
+                            onClick={() => {
+                              if (!window.confirm(`Remove "${ef.name}" from Non-Client Family Members?`)) return;
+                              updateDraft((p) => ({
+                                ...p,
+                                extendedFamily: (p.extendedFamily || []).filter((x) => x.id !== ef.id),
+                              }));
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Referral Rollup Banner */}
-          <div
-            style={{
-              ...crmStyles.card,
-              background: '#F8FAFC',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '1rem',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
-                Referral &amp; Network Impact
-              </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#060A2D', marginTop: '0.2rem' }}>
-                Referred {referralRollup.referredHouseholds} household
-                {referralRollup.referredHouseholds === 1 ? '' : 's'} ·{' '}
-                {referralRollup.referredFundedLoans} funded loan
-                {referralRollup.referredFundedLoans === 1 ? '' : 's'}
+          {/* CARD 2: UNIFIED CONNECTIONS, REFERRALS & ADVISORS (merges Rollup + Add + List) */}
+          <div style={{ ...crmStyles.card, padding: '0.9rem 1rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.6rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <h4 style={{ margin: 0, color: '#060A2D' }}>
+                  Connections, Referrals &amp; Advisors ({(draft.connections || []).length})
+                </h4>
+                <span style={{ ...crmStyles.badge, background: '#F0FDF4', color: '#166534' }}>
+                  Referred {referralRollup.referredHouseholds} household{referralRollup.referredHouseholds === 1 ? '' : 's'} · {referralRollup.referredFundedLoans} funded
+                </span>
                 {referralRollup.partnerClients > 0 && (
-                  <span style={{ color: '#0369A1', marginLeft: '0.75rem' }}>
-                    · Partner on {referralRollup.partnerClients} client
-                    {referralRollup.partnerClients === 1 ? '' : 's'} ({referralRollup.partnerFundedLoans} funded)
+                  <span style={{ ...crmStyles.badge, background: '#E0F2FE', color: '#0369A1' }}>
+                    Partner on {referralRollup.partnerClients} client{referralRollup.partnerClients === 1 ? '' : 's'} ({referralRollup.partnerFundedLoans} funded)
                   </span>
                 )}
               </div>
+              <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                Syncs both directions automatically
+              </span>
             </div>
-            <div style={{ fontSize: '0.82rem', color: '#475569' }}>
-              Connections automatically sync both directions on both profiles.
-            </div>
-          </div>
 
-          {/* Add Connection Form */}
-          <form onSubmit={handleAddConnection} style={crmStyles.card}>
-            <h4 style={{ margin: '0 0 0.75rem', color: '#060A2D' }}>+ Connect to Another Client, Family Member, Agent, or CPA</h4>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.65rem' }}>
+            {/* Compact single-row Connect bar */}
+            <form
+              onSubmit={handleAddConnection}
+              style={{
+                display: 'flex',
+                gap: '0.45rem',
+                flexWrap: 'wrap',
+                alignItems: 'flex-end',
+                paddingBottom: '0.7rem',
+                borderBottom: '1px solid #E2E8F0',
+              }}
+            >
               <div>
-                <label style={crmStyles.label}>1. Search person / household / advisor</label>
+                <label style={crmStyles.label}>Search contact</label>
                 <input
-                  style={crmStyles.input}
-                  placeholder="Type name, email, or company…"
+                  style={{ ...crmStyles.input, width: '175px', padding: '0.36rem 0.5rem', fontSize: '0.82rem' }}
+                  placeholder="Name, email, firm…"
                   value={connSearch}
                   onChange={(e) => setConnSearch(e.target.value)}
                 />
+              </div>
+              <div>
+                <label style={crmStyles.label}>Match ({connCandidates.length})</label>
                 <select
-                  style={{ ...crmStyles.select, width: '100%', marginTop: '0.35rem' }}
+                  style={{ ...crmStyles.select, width: '215px', padding: '0.36rem 0.45rem', fontSize: '0.82rem' }}
                   value={connTargetId}
                   onChange={(e) => setConnTargetId(e.target.value)}
                   required
                 >
-                  <option value="">Select matching contact ({connCandidates.length})…</option>
+                  <option value="">Select contact…</option>
                   {connCandidates.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.displayName} {c.company ? `(${c.company})` : ''} [{c.roles.join(', ')}]
+                      {c.displayName} {c.company ? `(${c.company})` : ''}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label style={crmStyles.label}>2. Relationship Type</label>
+                <label style={crmStyles.label}>Relationship</label>
                 <select
-                  style={{ ...crmStyles.select, width: '100%' }}
+                  style={{ ...crmStyles.select, width: '175px', padding: '0.36rem 0.45rem', fontSize: '0.82rem' }}
                   value={connType}
                   onChange={(e) => setConnType(e.target.value as ConnectionRelationshipType)}
                 >
@@ -4974,58 +5059,61 @@ export default function ContactDetailView({
                   ))}
                 </select>
               </div>
-              <div>
-                <label style={crmStyles.label}>3. Note (optional)</label>
+              <div style={{ flex: '1 1 160px', maxWidth: '240px' }}>
+                <label style={crmStyles.label}>Note (optional)</label>
                 <input
-                  style={crmStyles.input}
-                  placeholder="e.g. Father referred grown son, CPA since 2019"
+                  style={{ ...crmStyles.input, padding: '0.36rem 0.5rem', fontSize: '0.82rem' }}
+                  placeholder="e.g. CPA, Realtor, Referral"
                   value={connNote}
                   onChange={(e) => setConnNote(e.target.value)}
                 />
               </div>
-            </div>
-            <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button type="submit" style={crmStyles.btnPrimary} disabled={connBusy || !connTargetId}>
-                {connBusy ? 'Linking…' : 'Link Profiles'}
+              <button
+                type="submit"
+                style={{ ...crmStyles.btnPrimary, padding: '0.38rem 0.7rem', fontSize: '0.8rem' }}
+                disabled={connBusy || !connTargetId}
+              >
+                {connBusy ? 'Linking…' : 'Link'}
               </button>
               <button
                 type="button"
-                style={
-                  connSearch.trim() && connCandidates.length === 0
+                style={{
+                  ...(connSearch.trim() && connCandidates.length === 0
                     ? crmStyles.btnAccent
-                    : crmStyles.btnSecondary
-                }
+                    : crmStyles.btnSecondary),
+                  padding: '0.38rem 0.65rem',
+                  fontSize: '0.8rem',
+                }}
                 disabled={connBusy}
                 onClick={() => (connCreating ? setConnCreating(false) : openCreateConnectionForm())}
               >
                 {connCreating
-                  ? 'Cancel New Contact'
+                  ? 'Cancel'
                   : connSearch.trim() && connCandidates.length === 0
-                  ? `+ Create & Link "${connSearch.trim()}"`
-                  : '+ Create New Contact'}
+                  ? `+ Create "${connSearch.trim()}"`
+                  : '+ New Contact'}
               </button>
-            </div>
+            </form>
 
             {connCreating && (
               <div
                 style={{
-                  marginTop: '0.9rem',
-                  padding: '0.9rem',
+                  marginTop: '0.65rem',
+                  padding: '0.75rem',
                   background: '#F8FAFC',
                   border: '1px solid #CBD5E1',
-                  borderRadius: '10px',
+                  borderRadius: '8px',
                 }}
               >
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#060A2D', marginBottom: '0.65rem' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#060A2D', marginBottom: '0.5rem' }}>
                   Create New Contact &amp; Link as &ldquo;
                   {CONNECTION_TYPE_OPTIONS.find((o) => o.value === connType)?.label || connType}&rdquo;
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
                   <div>
                     <label style={crmStyles.label}>First Name</label>
                     <input
-                      style={crmStyles.input}
-                      placeholder="First Name"
+                      style={{ ...crmStyles.input, width: '135px', padding: '0.35rem 0.5rem', fontSize: '0.82rem' }}
                       value={connNewForm.firstName}
                       onChange={(e) => setConnNewForm({ ...connNewForm, firstName: e.target.value })}
                     />
@@ -5033,16 +5121,15 @@ export default function ContactDetailView({
                   <div>
                     <label style={crmStyles.label}>Last Name</label>
                     <input
-                      style={crmStyles.input}
-                      placeholder="Last Name"
+                      style={{ ...crmStyles.input, width: '135px', padding: '0.35rem 0.5rem', fontSize: '0.82rem' }}
                       value={connNewForm.lastName}
                       onChange={(e) => setConnNewForm({ ...connNewForm, lastName: e.target.value })}
                     />
                   </div>
                   <div>
-                    <label style={crmStyles.label}>Contact Role</label>
+                    <label style={crmStyles.label}>Role</label>
                     <select
-                      style={{ ...crmStyles.select, width: '100%' }}
+                      style={{ ...crmStyles.select, width: '165px', padding: '0.35rem 0.45rem', fontSize: '0.82rem' }}
                       value={connNewForm.role}
                       onChange={(e) =>
                         setConnNewForm({ ...connNewForm, role: e.target.value as ContactRole })
@@ -5056,65 +5143,49 @@ export default function ContactDetailView({
                     </select>
                   </div>
                   <div>
-                    <label style={crmStyles.label}>Company / Brokerage (optional)</label>
+                    <label style={crmStyles.label}>Company</label>
                     <input
-                      style={crmStyles.input}
-                      placeholder="e.g. Compass, CPA Firm"
+                      style={{ ...crmStyles.input, width: '150px', padding: '0.35rem 0.5rem', fontSize: '0.82rem' }}
+                      placeholder="Compass, CPA…"
                       value={connNewForm.company}
                       onChange={(e) => setConnNewForm({ ...connNewForm, company: e.target.value })}
                     />
                   </div>
                   <div>
-                    <label style={crmStyles.label}>Phone (optional)</label>
+                    <label style={crmStyles.label}>Phone</label>
                     <input
-                      style={crmStyles.input}
-                      placeholder="(858) 555-0199"
+                      style={{ ...crmStyles.input, width: '125px', padding: '0.35rem 0.5rem', fontSize: '0.82rem' }}
                       value={connNewForm.phone}
                       onChange={(e) => setConnNewForm({ ...connNewForm, phone: e.target.value })}
                     />
                   </div>
                   <div>
-                    <label style={crmStyles.label}>Email (optional)</label>
+                    <label style={crmStyles.label}>Email</label>
                     <input
-                      style={crmStyles.input}
-                      placeholder="name@company.com"
+                      style={{ ...crmStyles.input, width: '175px', padding: '0.35rem 0.5rem', fontSize: '0.82rem' }}
                       value={connNewForm.email}
                       onChange={(e) => setConnNewForm({ ...connNewForm, email: e.target.value })}
                     />
                   </div>
-                </div>
-                <div style={{ marginTop: '0.7rem', display: 'flex', gap: '0.5rem' }}>
                   <button
                     type="button"
-                    style={crmStyles.btnPrimary}
+                    style={{ ...crmStyles.btnPrimary, padding: '0.38rem 0.7rem', fontSize: '0.8rem' }}
                     disabled={connBusy}
                     onClick={handleCreateAndLinkConnection}
                   >
-                    {connBusy ? 'Saving & Linking…' : 'Save & Link Contact'}
-                  </button>
-                  <button
-                    type="button"
-                    style={crmStyles.btnSecondary}
-                    onClick={() => setConnCreating(false)}
-                  >
-                    Cancel
+                    {connBusy ? 'Saving…' : 'Save & Link'}
                   </button>
                 </div>
               </div>
             )}
-          </form>
 
-          {/* Existing Connections List */}
-          <div style={crmStyles.card}>
-            <h4 style={{ margin: '0 0 0.75rem', color: '#060A2D' }}>
-              Linked Connections ({(draft.connections || []).length})
-            </h4>
+            {/* Linked Connections List (compact rows) */}
             {(draft.connections || []).length === 0 ? (
-              <div style={{ color: '#64748B', fontSize: '0.88rem' }}>
+              <div style={{ color: '#64748B', fontSize: '0.84rem', marginTop: '0.65rem' }}>
                 No connections linked yet.
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.65rem' }}>
                 {draft.connections.map((conn) => {
                   const target = entryMap.get(conn.targetContactId);
                   const relLabel =
@@ -5128,13 +5199,13 @@ export default function ContactDetailView({
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         flexWrap: 'wrap',
-                        gap: '0.5rem',
-                        padding: '0.65rem 0.85rem',
+                        gap: '0.45rem',
+                        padding: '0.45rem 0.7rem',
                         border: '1px solid #E2E8F0',
-                        borderRadius: '8px',
+                        borderRadius: '7px',
                       }}
                     >
-                      <div>
+                      <div style={{ fontSize: '0.86rem' }}>
                         <button
                           type="button"
                           onClick={() => requestLeave(() => onNavigateContact(conn.targetContactId))}
@@ -5144,30 +5215,30 @@ export default function ContactDetailView({
                             padding: 0,
                             color: '#0369A1',
                             fontWeight: 700,
-                            fontSize: '0.95rem',
+                            fontSize: '0.9rem',
                             cursor: 'pointer',
                             textDecoration: 'underline',
                           }}
                         >
                           {target?.displayName || conn.targetDisplayName}
                         </button>{' '}
-                        <span style={{ ...crmStyles.badge, background: '#EEF2FF', color: '#1E3A8A', marginLeft: '0.35rem' }}>
+                        <span style={{ ...crmStyles.badge, background: '#EEF2FF', color: '#1E3A8A', marginLeft: '0.3rem' }}>
                           {relLabel}
                         </span>
                         {target && (
-                          <span style={{ fontSize: '0.8rem', color: '#64748B', marginLeft: '0.5rem' }}>
-                            ({target.fundedCount} funded loans{target.company ? ` · ${target.company}` : ''})
+                          <span style={{ fontSize: '0.78rem', color: '#64748B', marginLeft: '0.4rem' }}>
+                            ({target.fundedCount} funded{target.company ? ` · ${target.company}` : ''})
                           </span>
                         )}
                         {conn.note && (
-                          <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '0.2rem' }}>
-                            {conn.note}
-                          </div>
+                          <span style={{ fontSize: '0.8rem', color: '#475569', marginLeft: '0.45rem' }}>
+                            — {conn.note}
+                          </span>
                         )}
                       </div>
                       <button
                         type="button"
-                        style={{ ...crmStyles.btnDanger, padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}
+                        style={{ ...crmStyles.btnDanger, padding: '0.2rem 0.5rem', fontSize: '0.74rem' }}
                         disabled={connBusy}
                         onClick={() => handleRemoveConnection(conn.id, conn.targetContactId)}
                       >

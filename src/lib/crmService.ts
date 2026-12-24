@@ -984,3 +984,23 @@ export async function promoteExtendedFamilyMember(
   const freshNew = (await loadContact(newContact.id)) || newContact;
   return { updatedSource: linkedSource, newContact: freshNew };
 }
+
+/**
+ * Assign an existing client contact into a Family Group (and optional Family Role)
+ * directly from another family member's screen — no need to leave the page.
+ */
+export async function assignContactToFamilyGroup(
+  targetContactId: string,
+  familyGroup: string,
+  familyRole: string,
+  userEmail: string
+): Promise<CrmIndexEntry> {
+  const target = await loadContact(targetContactId);
+  if (!target) throw new Error('Selected contact could not be found.');
+  const updated: CrmContact = {
+    ...target,
+    familyGroup: familyGroup.trim(),
+    ...(familyRole.trim() ? { familyRole: familyRole.trim() } : {}),
+  };
+  return saveContact(updated, userEmail);
+}

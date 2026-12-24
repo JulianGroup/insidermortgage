@@ -433,10 +433,19 @@ function ContactsWorkspace() {
 
   return (
     <div style={crmStyles.page}>
-      {/* Top Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
-        <div>
-          {selectedContact ? (
+      {/* Top Bar (ultra-compact 1-line breadcrumb when viewing a contact record) */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: selectedContact ? 'center' : 'flex-start',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          marginBottom: selectedContact ? '0.6rem' : '1.1rem',
+        }}
+      >
+        {selectedContact ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap', width: '100%', justifyContent: 'space-between' }}>
             <button
               type="button"
               onClick={() => setBackRequestTick((t) => t + 1)}
@@ -444,29 +453,34 @@ function ContactsWorkspace() {
                 background: 'none',
                 border: 'none',
                 padding: 0,
-                fontSize: '0.88rem',
-                fontWeight: 600,
+                fontSize: '0.86rem',
+                fontWeight: 700,
                 color: '#0369A1',
                 cursor: 'pointer',
               }}
             >
               ← Contact Database &amp; Client Vault
             </button>
-          ) : (
+            <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+              Signed in with Google ({profile.email})
+            </div>
+          </div>
+        ) : (
+          <div>
             <Link href="/admin/" style={{ fontSize: '0.86rem', color: '#475569', textDecoration: 'none' }}>
               ← Admin Dashboard
             </Link>
-          )}
-          <h1 style={{ margin: '0.25rem 0 0', fontSize: '1.75rem', color: '#060A2D' }}>
-            Contact Database &amp; Client Vault
-          </h1>
-          <div style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '0.2rem' }}>
-            Signed in with Google ({profile.email})
-            {meta.lastPointImportAt && (
-              <> · Last Point import: {new Date(meta.lastPointImportAt).toLocaleDateString()}</>
-            )}
+            <h1 style={{ margin: '0.2rem 0 0', fontSize: '1.65rem', color: '#060A2D' }}>
+              Contact Database &amp; Client Vault
+            </h1>
+            <div style={{ fontSize: '0.82rem', color: '#64748B', marginTop: '0.15rem' }}>
+              Signed in with Google ({profile.email})
+              {meta.lastPointImportAt && (
+                <> · Last Point import: {new Date(meta.lastPointImportAt).toLocaleDateString()}</>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {!selectedContact && (
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>

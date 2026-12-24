@@ -288,6 +288,8 @@ export interface CrmNote {
   id: string;
   text: string;
   noteDate?: string; // Editable YYYY-MM-DD (back-dating allowed; defaults to createdAt date)
+  transactionId?: string; // Optional link to a specific CrmTransaction
+  transactionLabel?: string; // Human-readable summary of linked transaction
   attachments?: CrmNoteAttachment[];
   externalUrl?: string; // Optional Dropbox / Google Drive / web link
   externalLabel?: string;
@@ -296,6 +298,21 @@ export interface CrmNote {
   createdAt: string;
   updatedAt?: string;
   updatedBy?: string;
+}
+
+export function formatTransactionShortLabel(tx: CrmTransaction): string {
+  const datePart = tx.fundDate || (tx.applicationDate ? `App ${tx.applicationDate}` : 'Unfunded');
+  const street = (tx.propertyAddress || '').split(',')[0].trim();
+  const amt =
+    tx.loanAmount !== null && tx.loanAmount !== undefined && !Number.isNaN(tx.loanAmount)
+      ? `$${Math.round(tx.loanAmount).toLocaleString('en-US')}`
+      : '';
+  const rate =
+    tx.rate !== null && tx.rate !== undefined && !Number.isNaN(tx.rate)
+      ? `${Number(tx.rate).toFixed(3)}%`
+      : '';
+  const amtRate = amt && rate ? `${amt} @ ${rate}` : amt || rate;
+  return [datePart, street, amtRate, tx.lender].filter(Boolean).join(' · ');
 }
 
 export function getNoteDisplayDate(note: CrmNote): string {

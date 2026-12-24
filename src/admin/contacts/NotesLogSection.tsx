@@ -9,22 +9,26 @@ import {
   uploadNoteAttachment,
 } from '../../lib/crmService';
 import {
+  formatTransactionShortLabel,
   getNoteDisplayDate,
   makeId,
   sortNotesNewestFirst,
   type CrmNote,
   type CrmNoteAttachment,
+  type CrmTransaction,
 } from '../../lib/crmTypes';
 import { crmStyles } from './crmStyles';
 
 interface NotesLogSectionProps {
   contactId: string;
   notes: CrmNote[];
+  transactions?: CrmTransaction[];
   userEmail: string;
   userName: string;
   isOwner: boolean;
   title?: string;
   placeholder?: string;
+  onJumpToTransaction?: (txId: string) => void;
   onPersistNotes: (nextNotes: CrmNote[], message: string) => Promise<void>;
 }
 
@@ -46,16 +50,19 @@ function formatReadableDate(isoDate: string): string {
 export default function NotesLogSection({
   contactId,
   notes,
+  transactions = [],
   userEmail,
   userName,
   isOwner,
   title = 'Notes & Activity Log',
   placeholder = 'Add call notes, refinance ideas, HELOC discussion, family updates…',
+  onJumpToTransaction,
   onPersistNotes,
 }: NotesLogSectionProps) {
   // New note composer state
   const [noteDate, setNoteDate] = useState<string>(() => todayLocalIso());
   const [noteText, setNoteText] = useState('');
+  const [noteTxId, setNoteTxId] = useState('');
   const [externalUrl, setExternalUrl] = useState('');
   const [externalLabel, setExternalLabel] = useState('');
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
@@ -68,6 +75,7 @@ export default function NotesLogSection({
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editDate, setEditDate] = useState('');
   const [editText, setEditText] = useState('');
+  const [editTxId, setEditTxId] = useState('');
   const [editExtUrl, setEditExtUrl] = useState('');
   const [editExtLabel, setEditExtLabel] = useState('');
   const [editKeepAttachments, setEditKeepAttachments] = useState<CrmNoteAttachment[]>([]);
@@ -76,6 +84,11 @@ export default function NotesLogSection({
   const editFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const sortedNotes = useMemo(() => sortNotesNewestFirst(notes || []), [notes]);
+  const txMap = useMemo(() => {
+    const m = new Map<string, CrmTransaction>();
+    for (const tx of transactions) m.set(tx.id, tx);
+    return m;
+  }, [transactions]);
 
   const handleStageNewFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -105,10 +118,17 @@ export default function NotesLogSection({
       }
 
       const nowIso = new Date().toISOString();
+      const linkedTx = noteTxId ? txMap.get(noteTxId) : undefined;
       const newNote: CrmNote = {
         id: noteId,
         text: cleanText,
         noteDate: noteDate || todayLocalIso(),
+        ...(linkedTx
+          ? {
+              transactionId: linkedTx.id,
+              transactionLabel: formatTransactionShortLabel(linkedTx),
+            }
+          : {}),
         attachments: uploaded,
         ...(cleanUrl ? { externalUrl: cleanUrl } : {}),
         ...(cleanUrl && externalLabel.trim() ? { externalLabel: externalLabel.trim() } : {}),
@@ -127,6 +147,7 @@ export default function NotesLogSection({
 
       setNoteText('');
       setNoteDate(todayLocalIso());
+      setNoteTxId('');
       setExternalUrl('');
       setExternalLabel('');
       setStagedFiles([]);
@@ -145,6 +166,7 @@ export default function NotesLogSection({
     setEditingNoteId(n.id);
     setEditDate(getNoteDisplayDate(n) || todayLocalIso());
     setEditText(n.text || '');
+    setEditTxId(n.transactionId || '');
     setEditExtUrl(n.externalUrl || '');
     setEditExtLabel(n.externalLabel || '');
     setEditKeepAttachments(n.attachments || []);
@@ -171,6 +193,7 @@ export default function NotesLogSection({
       }
 
       const nowIso = new Date().toISOString();
+      const linkedTx = editTxId ? txMap.get(editTxId) : undefined;
       const nextNotes = sortNotesNewestFirst(
         (notes || []).map((n) => {
           if (n.id !== noteId) return n;
@@ -185,6 +208,13 @@ export default function NotesLogSection({
             updatedAt: nowIso,
             updatedBy: userEmail,
           };
+          if (linkedTx) {
+            updated.transactionId = linkedTx.id;
+            updated.transactionLabel = formatTransactionShortLabel(linkedTx);
+          } else if (editTxId && n.transactionId === editTxId) {
+            updated.transactionId = n.transactionId;
+            if (n.transactionLabel) updated.transactionLabel = n.transactionLabel;
+          }
           if (cleanUrl) {
             updated.externalUrl = cleanUrl;
             if (editExtLabel.trim()) updated.externalLabel = editExtLabel.trim();
@@ -288,14 +318,33 @@ export default function NotesLogSection({
         }}
       >
         <div style={{ display: 'grid', gridTemplateColumns: '165px 1fr', gap: '0.65rem', alignItems: 'start' }}>
-          <div>
-            <label style={crmStyles.label}>Note Date (back-datable)</label>
-            <input
-              type="date"
-              style={crmStyles.input}
-              value={noteDate}
-              onChange={(e) => setNoteDate(e.target.value)}
-            />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div>
+              <label style={crmStyles.label}>Note Date (back-datable)</label>
+              <input
+                type="date"
+                style={crmStyles.input}
+                value={noteDate}
+                onChange={(e) => setNoteDate(e.target.value)}
+              />
+            </div>
+            {transactions.length > 0 && (
+              <div>
+                <label style={crmStyles.label}>Link to Loan (optional)</label>
+                <select
+                  style={{ ...crmStyles.select, width: '100%', padding: '0.42rem 0.5rem', fontSize: '0.8rem' }}
+                  value={noteTxId}
+                  onChange={(e) => setNoteTxId(e.target.value)}
+                >
+                  <option value="">General Note</option>
+                  {transactions.map((tx) => (
+                    <option key={tx.id} value={tx.id}>
+                      {formatTransactionShortLabel(tx)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
           <div>
             <label style={crmStyles.label}>Note</label>
@@ -422,14 +471,33 @@ export default function NotesLogSection({
                   }}
                 >
                   <div style={{ display: 'grid', gridTemplateColumns: '165px 1fr', gap: '0.6rem', alignItems: 'start' }}>
-                    <div>
-                      <label style={crmStyles.label}>Note Date</label>
-                      <input
-                        type="date"
-                        style={crmStyles.input}
-                        value={editDate}
-                        onChange={(e) => setEditDate(e.target.value)}
-                      />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <div>
+                        <label style={crmStyles.label}>Note Date</label>
+                        <input
+                          type="date"
+                          style={crmStyles.input}
+                          value={editDate}
+                          onChange={(e) => setEditDate(e.target.value)}
+                        />
+                      </div>
+                      {transactions.length > 0 && (
+                        <div>
+                          <label style={crmStyles.label}>Linked Loan</label>
+                          <select
+                            style={{ ...crmStyles.select, width: '100%', padding: '0.4rem 0.45rem', fontSize: '0.78rem' }}
+                            value={editTxId}
+                            onChange={(e) => setEditTxId(e.target.value)}
+                          >
+                            <option value="">General Note</option>
+                            {transactions.map((tx) => (
+                              <option key={tx.id} value={tx.id}>
+                                {formatTransactionShortLabel(tx)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label style={crmStyles.label}>Note Text</label>
@@ -595,6 +663,41 @@ export default function NotesLogSection({
                       {formatReadableDate(displayDate)}
                     </span>
                     <strong style={{ color: '#334155' }}>{n.authorName || n.authorEmail}</strong>
+                    {(() => {
+                      const liveTx = n.transactionId ? txMap.get(n.transactionId) : undefined;
+                      const label = liveTx
+                        ? formatTransactionShortLabel(liveTx)
+                        : n.transactionLabel;
+                      if (!label) return null;
+                      return n.transactionId && onJumpToTransaction ? (
+                        <button
+                          type="button"
+                          onClick={() => onJumpToTransaction(n.transactionId!)}
+                          title="Jump to this loan transaction"
+                          style={{
+                            ...crmStyles.badge,
+                            background: '#E0F2FE',
+                            color: '#0369A1',
+                            border: '1px solid #7DD3FC',
+                            cursor: 'pointer',
+                            fontWeight: 600,
+                          }}
+                        >
+                          🏦 {label} →
+                        </button>
+                      ) : (
+                        <span
+                          style={{
+                            ...crmStyles.badge,
+                            background: '#E0F2FE',
+                            color: '#0369A1',
+                            fontWeight: 600,
+                          }}
+                        >
+                          🏦 {label}
+                        </span>
+                      );
+                    })()}
                     {n.updatedAt && (
                       <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
                         (edited {new Date(n.updatedAt).toLocaleDateString()})

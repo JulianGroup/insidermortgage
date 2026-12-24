@@ -12,14 +12,18 @@ import {
 import {
   addReciprocalConnection,
   deleteContact,
+  deleteNoteAttachment,
+  formatFileSize,
   logAuditEvent,
   mergeHouseholds,
+  openNoteAttachment,
   promoteExtendedFamilyMember,
   removeReciprocalConnection,
   saveContact,
   saveCustomHobbies,
   saveCustomTags,
   splitMemberToNewHousehold,
+  uploadNoteAttachment,
 } from '../../lib/crmService';
 import {
   CONNECTION_TYPE_OPTIONS,
@@ -32,14 +36,18 @@ import {
   createEmptyEmployment,
   createEmptyPerson,
   createEmptyProperty,
+  formatTransactionShortLabel,
   getHoaState,
+  getNoteDisplayDate,
   makeId,
+  sortNotesNewestFirst,
   type ConnectionRelationshipType,
   type ContactRole,
   type CrmContact,
   type CrmExtendedFamilyMember,
   type CrmIndexEntry,
   type CrmNote,
+  type CrmNoteAttachment,
   type CrmPerson,
   type CrmProperty,
   type CrmTransaction,
@@ -196,6 +204,12 @@ export default function ContactDetailView({
   const [addingLoan, setAddingLoan] = useState(false);
   const [editingLoanId, setEditingLoanId] = useState<string | null>(null);
   const [editLoanForm, setEditLoanForm] = useState<Partial<CrmTransaction>>({});
+  // Compact inline Loan Note composer state (inside Loan Edit drawer)
+  const [loanNoteDate, setLoanNoteDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [loanNoteText, setLoanNoteText] = useState('');
+  const [loanNoteFiles, setLoanNoteFiles] = useState<File[]>([]);
+  const [loanNoteBusy, setLoanNoteBusy] = useState(false);
+  const loanNoteFileRef = useRef<HTMLInputElement | null>(null);
   const [loanForm, setLoanForm] = useState<Partial<CrmTransaction>>({
     status: 'funded',
     agent: initialContact.primaryAgent || 'Rakesh Jain',
@@ -615,6 +629,9 @@ export default function ContactDetailView({
 
   const startEditLoan = (tx: CrmTransaction, presetFunded = false) => {
     setEditingLoanId(tx.id);
+    setLoanNoteDate(new Date().toISOString().slice(0, 10));
+    setLoanNoteText('');
+    setLoanNoteFiles([]);
     setEditLoanForm({
       ...tx,
       ...(presetFunded
@@ -624,6 +641,76 @@ export default function ContactDetailView({
           }
         : {}),
     });
+  };
+
+  const handleAddLoanNote = async (tx: CrmTransaction) => {
+    const clean = loanNoteText.trim();
+    if (!clean && loanNoteFiles.length === 0) {
+      setError('Enter a note or attach a file for this loan.');
+      return;
+    }
+    setLoanNoteBusy(true);
+    setError('');
+    try {
+      const noteId = makeId('note');
+      const uploaded: CrmNoteAttachment[] = [];
+      for (const file of loanNoteFiles) {
+        const att = await uploadNoteAttachment(draft.id, noteId, file, userEmail);
+        uploaded.push(att);
+      }
+      const nowIso = new Date().toISOString();
+      const newNote: CrmNote = {
+        id: noteId,
+        text: clean,
+        noteDate: loanNoteDate || nowIso.slice(0, 10),
+        transactionId: tx.id,
+        transactionLabel: formatTransactionShortLabel(tx),
+        attachments: uploaded,
+        authorEmail: userEmail,
+        authorName: userName || userEmail,
+        createdAt: nowIso,
+      };
+      const nextNotes = sortNotesNewestFirst([newNote, ...(draft.notes || [])]);
+      await handlePersistNotes(
+        nextNotes,
+        uploaded.length > 0
+          ? `Loan note saved with ${uploaded.length} attachment${uploaded.length === 1 ? '' : 's'} (also in Notes & Activity Log).`
+          : 'Loan note saved (also appears in Notes & Activity Log).'
+      );
+      setLoanNoteText('');
+      setLoanNoteFiles([]);
+      setLoanNoteDate(new Date().toISOString().slice(0, 10));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save loan note.');
+    } finally {
+      setLoanNoteBusy(false);
+    }
+  };
+
+  const handleDeleteLoanNote = async (note: CrmNote) => {
+    if (!window.confirm('Delete this loan note?')) return;
+    setLoanNoteBusy(true);
+    try {
+      const nextNotes = (draft.notes || []).filter((n) => n.id !== note.id);
+      await handlePersistNotes(nextNotes, 'Loan note deleted.');
+      for (const att of note.attachments || []) {
+        deleteNoteAttachment(att.storagePath).catch(() => {});
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete loan note.');
+    } finally {
+      setLoanNoteBusy(false);
+    }
+  };
+
+  const handleJumpToTransaction = (txId: string) => {
+    const target = (draft.transactions || []).find((t) => t.id === txId);
+    setTab('loans');
+    setSelectedPropertyFilter('all');
+    if (target) {
+      if (target.status !== 'funded') setShowUnfunded(true);
+      startEditLoan(target, false);
+    }
   };
 
   const handleSaveLoanEdit = (e: React.FormEvent) => {
@@ -4040,6 +4127,31 @@ export default function ContactDetailView({
                             >
                               {isEditing ? 'Close' : 'Edit'}
                             </button>
+                            {(() => {
+                              const txNoteCount = (draft.notes || []).filter(
+                                (n) => n.transactionId === tx.id
+                              ).length;
+                              if (txNoteCount === 0) return null;
+                              return (
+                                <button
+                                  type="button"
+                                  title={`${txNoteCount} linked note${txNoteCount === 1 ? '' : 's'} — click to view`}
+                                  onClick={() =>
+                                    isEditing ? setEditingLoanId(null) : startEditLoan(tx, false)
+                                  }
+                                  style={{
+                                    ...crmStyles.badge,
+                                    background: '#E0F2FE',
+                                    color: '#0369A1',
+                                    border: '1px solid #7DD3FC',
+                                    cursor: 'pointer',
+                                    fontSize: '0.72rem',
+                                  }}
+                                >
+                                  📝 {txNoteCount}
+                                </button>
+                              );
+                            })()}
                           </div>
                         </td>
                       </tr>
@@ -4286,6 +4398,194 @@ export default function ContactDetailView({
                                 </div>
                               </div>
                             </form>
+
+                            {/* Compact Loan Notes Strip (synced with main Notes & Activity Log) */}
+                            {(() => {
+                              const txNotes = sortNotesNewestFirst(
+                                (draft.notes || []).filter((n) => n.transactionId === tx.id)
+                              );
+                              return (
+                                <div
+                                  style={{
+                                    marginTop: '0.75rem',
+                                    paddingTop: '0.65rem',
+                                    borderTop: '1px dashed #F59E0B',
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'center',
+                                      flexWrap: 'wrap',
+                                      gap: '0.4rem',
+                                      marginBottom: '0.45rem',
+                                    }}
+                                  >
+                                    <strong style={{ fontSize: '0.8rem', color: '#060A2D' }}>
+                                      Loan Notes ({txNotes.length})
+                                    </strong>
+                                    <span style={{ fontSize: '0.73rem', color: '#78350F' }}>
+                                      Saved automatically to Notes &amp; Activity Log with a link to this loan
+                                    </span>
+                                  </div>
+
+                                  {txNotes.length > 0 && (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '0.5rem' }}>
+                                      {txNotes.map((n) => (
+                                        <div
+                                          key={n.id}
+                                          style={{
+                                            background: '#FFFFFF',
+                                            border: '1px solid #E2E8F0',
+                                            borderRadius: '7px',
+                                            padding: '0.4rem 0.65rem',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'flex-start',
+                                            gap: '0.5rem',
+                                          }}
+                                        >
+                                          <div style={{ fontSize: '0.81rem', color: '#0F172A', flex: 1 }}>
+                                            <span
+                                              style={{
+                                                ...crmStyles.badge,
+                                                background: '#EEF2FF',
+                                                color: '#1E3A8A',
+                                                fontSize: '0.7rem',
+                                                marginRight: '0.4rem',
+                                              }}
+                                            >
+                                              {getNoteDisplayDate(n)}
+                                            </span>
+                                            <span style={{ whiteSpace: 'pre-wrap' }}>{n.text}</span>
+                                            {(n.attachments || []).length > 0 && (
+                                              <span style={{ display: 'inline-flex', gap: '0.3rem', flexWrap: 'wrap', marginLeft: '0.45rem' }}>
+                                                {n.attachments!.map((att) => (
+                                                  <button
+                                                    key={att.id}
+                                                    type="button"
+                                                    onClick={() =>
+                                                      openNoteAttachment(att).catch((e) =>
+                                                        setError(e instanceof Error ? e.message : 'Could not open attachment.')
+                                                      )
+                                                    }
+                                                    style={{
+                                                      background: '#F8FAFC',
+                                                      border: '1px solid #CBD5E1',
+                                                      borderRadius: '5px',
+                                                      padding: '0.08rem 0.4rem',
+                                                      fontSize: '0.72rem',
+                                                      color: '#0369A1',
+                                                      fontWeight: 600,
+                                                      cursor: 'pointer',
+                                                    }}
+                                                  >
+                                                    📎 {att.name}
+                                                  </button>
+                                                ))}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <button
+                                            type="button"
+                                            disabled={loanNoteBusy}
+                                            onClick={() => handleDeleteLoanNote(n)}
+                                            style={{
+                                              background: 'none',
+                                              border: 'none',
+                                              color: '#94A3B8',
+                                              cursor: 'pointer',
+                                              fontSize: '0.72rem',
+                                            }}
+                                          >
+                                            Delete
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+
+                                  {/* Compact 1-row quick composer */}
+                                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                                    <input
+                                      type="date"
+                                      style={{ ...crmStyles.input, width: '142px', padding: '0.36rem 0.45rem', fontSize: '0.8rem' }}
+                                      value={loanNoteDate}
+                                      onChange={(e) => setLoanNoteDate(e.target.value)}
+                                    />
+                                    <input
+                                      style={{ ...crmStyles.input, flex: '1 1 240px', padding: '0.38rem 0.6rem', fontSize: '0.82rem' }}
+                                      placeholder="Add note for this loan (e.g. lender credit, buydown, prepay terms, lock notes)…"
+                                      value={loanNoteText}
+                                      onChange={(e) => setLoanNoteText(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          handleAddLoanNote(tx);
+                                        }
+                                      }}
+                                    />
+                                    <input
+                                      ref={loanNoteFileRef}
+                                      type="file"
+                                      multiple
+                                      style={{ display: 'none' }}
+                                      onChange={(e) => {
+                                        const files = Array.from(e.target.files || []);
+                                        if (files.length) setLoanNoteFiles((prev) => [...prev, ...files]);
+                                        if (loanNoteFileRef.current) loanNoteFileRef.current.value = '';
+                                      }}
+                                    />
+                                    <button
+                                      type="button"
+                                      style={{ ...crmStyles.btnSecondary, padding: '0.36rem 0.6rem', fontSize: '0.78rem' }}
+                                      onClick={() => loanNoteFileRef.current?.click()}
+                                    >
+                                      📎 Attach{loanNoteFiles.length ? ` (${loanNoteFiles.length})` : ''}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={loanNoteBusy}
+                                      style={{ ...crmStyles.btnPrimary, padding: '0.38rem 0.7rem', fontSize: '0.78rem' }}
+                                      onClick={() => handleAddLoanNote(tx)}
+                                    >
+                                      {loanNoteBusy ? 'Saving…' : '+ Add Loan Note'}
+                                    </button>
+                                  </div>
+
+                                  {loanNoteFiles.length > 0 && (
+                                    <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.4rem' }}>
+                                      {loanNoteFiles.map((f, idx) => (
+                                        <span
+                                          key={`${f.name}-${idx}`}
+                                          style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '0.3rem',
+                                            padding: '0.14rem 0.45rem',
+                                            borderRadius: '999px',
+                                            background: '#EEF2FF',
+                                            color: '#1E3A8A',
+                                            fontSize: '0.72rem',
+                                            fontWeight: 600,
+                                          }}
+                                        >
+                                          📎 {f.name} ({formatFileSize(f.size)})
+                                          <button
+                                            type="button"
+                                            style={{ background: 'none', border: 'none', color: '#B91C1C', cursor: 'pointer', padding: 0, fontWeight: 700 }}
+                                            onClick={() => setLoanNoteFiles((prev) => prev.filter((_, i) => i !== idx))}
+                                          >
+                                            ✕
+                                          </button>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </td>
                         </tr>
                       )}
@@ -4887,11 +5187,13 @@ export default function ContactDetailView({
         <NotesLogSection
           contactId={draft.id}
           notes={draft.notes || []}
+          transactions={draft.transactions || []}
           userEmail={userEmail}
           userName={userName}
           isOwner={isOwner}
           title="Notes & Activity Log"
           placeholder="Add call notes, refinance ideas, HELOC discussion, family updates…"
+          onJumpToTransaction={handleJumpToTransaction}
           onPersistNotes={handlePersistNotes}
         />
       )}

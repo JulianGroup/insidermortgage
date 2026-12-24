@@ -7,14 +7,17 @@ import {
   runUnderwriteModel,
   computeMortgagePmt,
 } from '../../../lib/financial-engine';
-import { detectPropertyState } from './stateDetector';
+import { detectPropertyState, extractStreetAddress } from './stateDetector';
 import { getDealClassification } from './dealClassifier';
 import { computeUnderwritingInsights } from './underwritingInsights';
-import { normalizeListingUrl, getListingSourceLabel } from './listingUrl';
+import { normalizeListingUrl } from './listingUrl';
+import { FeaturedDeal } from './featuredDeals';
 
 interface RentalAnalyzerPrintReportProps {
   inputs: UnderwriteInputs;
   summary: UnderwriteSummary;
+  featuredDeal?: FeaturedDeal | null;
+  isCuratedModified?: boolean;
 }
 
 const currencyFmt = new Intl.NumberFormat('en-US', {
@@ -26,6 +29,8 @@ const currencyFmt = new Intl.NumberFormat('en-US', {
 export default function RentalAnalyzerPrintReport({
   inputs,
   summary,
+  featuredDeal = null,
+  isCuratedModified = false,
 }: RentalAnalyzerPrintReportProps) {
   const stateInfo = useMemo(
     () => detectPropertyState(inputs.propertyAddress),
@@ -106,13 +111,37 @@ export default function RentalAnalyzerPrintReport({
     summary.loanAmount - summary.tenYear.remainingBalance
   );
 
-  const unitTypeLabel = `${inputs.unitCount} Unit`;
+  const unitTypeLabel =
+    inputs.unitCount === 1 ? '1 Unit' : `${inputs.unitCount} Units`;
 
-  const formattedDate = new Intl.DateTimeFormat('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date());
+  const nowDate = new Date();
+  const shortPrintDate = `${String(nowDate.getMonth() + 1).padStart(2, '0')}/${String(
+    nowDate.getDate()
+  ).padStart(2, '0')}/${String(nowDate.getFullYear()).slice(-2)}`;
+
+  // Heading Line 1 (Property Address/Title) and Line 2 (Area / Market Subtitle)
+  const rawAddress = (inputs.propertyAddress || '').trim();
+  const commaIdx = rawAddress.indexOf(',');
+  const headerAreaSubtitle =
+    featuredDeal?.areaLabel?.trim() ||
+    (commaIdx > -1 ? rawAddress.slice(commaIdx + 1).trim() : '');
+  const headerPropertyTitle =
+    headerAreaSubtitle && rawAddress
+      ? extractStreetAddress(rawAddress)
+      : rawAddress || 'Subject Investment Property';
+
+  const safeListingUrl = normalizeListingUrl(
+    inputs.listingUrl || featuredDeal?.listingUrl || ''
+  );
+
+  // Dynamic section numbering (reduces by 1 when there are no Curator's Highlights)
+  const curatorHighlightsText = featuredDeal?.dealHighlight?.trim() || '';
+  const hasCuratorHighlights = Boolean(curatorHighlightsText);
+  const propertyNotesText = inputs.propertyNotes?.trim() || '';
+  const propertyNotesNum = hasCuratorHighlights ? 8 : 7;
+  const assumptionsNum = hasCuratorHighlights ? 9 : 8;
+  const proformaNum = hasCuratorHighlights ? 10 : 9;
+  const analysisNum = hasCuratorHighlights ? 11 : 10;
 
   return (
     <div className="ra-print-report" aria-hidden="true">
@@ -123,66 +152,61 @@ export default function RentalAnalyzerPrintReport({
         {/* Header Bar */}
         <header className="ra-print-header">
           <div className="ra-print-brand-col">
-            <div className="ra-print-logo-row">
-              <span className="ra-print-brand-name">INSIDER MORTGAGE</span>
-              <span className="ra-print-brand-tag">UNDERWRITING ENGINE</span>
+            <div className="ra-print-main-title">
+              <div>RENTAL PROPERTY</div>
+              <div>INVESTMENT ANALYSIS</div>
             </div>
-            <div className="ra-print-report-title">
-              1–4 Unit Rental Property &amp; ADU Investment Analysis
+            <div className="ra-print-source-meta">
+              <div className="ra-print-source-line">
+                {featuredDeal
+                  ? `Curated Property – ${featuredDeal.agent.name}`
+                  : 'User-Generated Property'}
+              </div>
+              {featuredDeal ? (
+                <>
+                  {featuredDeal.agent.email && (
+                    <div className="ra-print-source-email">
+                      {featuredDeal.agent.email}
+                    </div>
+                  )}
+                  {featuredDeal.agent.phone && (
+                    <div className="ra-print-source-phone">
+                      {featuredDeal.agent.phone}
+                    </div>
+                  )}
+                  {isCuratedModified && (
+                    <div className="ra-print-source-modified">
+                      Data Modified by User
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="ra-print-source-spacer">&nbsp;</div>
+              )}
             </div>
           </div>
+
           <div className="ra-print-meta-col">
-            <div className="ra-print-address">
-              {inputs.propertyAddress || 'Subject Investment Property'}
+            <div className="ra-print-address">{headerPropertyTitle}</div>
+            <div className="ra-print-area-line">
+              {headerAreaSubtitle || '\u00A0'}
             </div>
-            {(() => {
-              const safeUrl = normalizeListingUrl(inputs.listingUrl);
-              if (!safeUrl) return null;
-              const srcLabel = getListingSourceLabel(safeUrl);
-              return (
-                <div style={{ fontSize: '7.5pt', color: '#CBD5E1', marginBottom: '2px' }}>
-                  <a
-                    href={safeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ color: '#EFB51E', textDecoration: 'underline' }}
-                  >
-                    {srcLabel === 'Listing' ? 'View Property Listing' : `View Listing on ${srcLabel}`}
-                  </a>
-                </div>
-              );
-            })()}
-            <div className="ra-print-submeta">
-              <span className="ra-print-meta-pill">{unitTypeLabel}</span>
-              {inputs.aduEnabled && (
-                <span className="ra-print-meta-pill gold">+ Detached ADU</span>
-              )}
-              <span className="ra-print-meta-date">{formattedDate}</span>
-            </div>
+            <div className="ra-print-units-line">{unitTypeLabel}</div>
+            {safeListingUrl && (
+              <div className="ra-print-listing-line">
+                <a
+                  href={safeListingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  View Property Listing
+                </a>
+              </div>
+            )}
           </div>
         </header>
 
-        {inputs.propertyNotes?.trim() && (
-          <div
-            style={{
-              margin: '0 0 8px 0',
-              padding: '6px 10px',
-              backgroundColor: '#F8FAFC',
-              border: '1px solid #CBD5E1',
-              borderLeft: '3px solid #060A2D',
-              borderRadius: '6px',
-              fontSize: '8pt',
-              lineHeight: 1.35,
-              color: '#334155',
-              whiteSpace: 'pre-wrap',
-            }}
-          >
-            <strong style={{ color: '#060A2D' }}>Property Notes:</strong>{' '}
-            {inputs.propertyNotes.trim()}
-          </div>
-        )}
-
-        {/* 3-Column Top Grid: Rent Schedule | Financing | Expenses */}
+        {/* 3-Column Top Grid: Rent Schedule | Financing | Monthly Housing Payment */}
         <div className="ra-print-grid-3">
           {/* Col 1: Rent Schedule */}
           <div className="ra-print-panel">
@@ -268,8 +292,11 @@ export default function RentalAnalyzerPrintReport({
           {/* Col 3: Initial Monthly PITIA Breakdown Box */}
           <div className="ra-print-pitia-box">
             <div className="ra-print-pitia-head">
-              <div>
-                <div className="ra-print-pitia-sub">Monthly Housing Payment Breakdown</div>
+              <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+                <div className="ra-print-pitia-title-row">
+                  <span className="ra-print-num-badge">3</span>
+                  <span className="ra-print-pitia-sub">Monthly Housing Payment Breakdown</span>
+                </div>
                 <div className="ra-print-pitia-title">Initial Monthly PITIA</div>
               </div>
               <div className="ra-print-pitia-badge">
@@ -356,14 +383,17 @@ export default function RentalAnalyzerPrintReport({
           </div>
         </div>
 
-        {/* Financial Snapshot (Clean Executive Card - Light Background & 2x3 Grid Design) */}
+        {/* Financial Snapshot (Clean Executive Card - Light Background & Centered 2x3 Grid) */}
         <div className="ra-print-hero-card light">
           <div className="ra-print-hero-header light">
-            <div className="ra-print-hero-badge dark">FINANCIAL SNAPSHOT</div>
+            <div className="ra-print-hero-badge dark" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <span className="ra-print-num-badge">4</span>
+              <span>FINANCIAL SNAPSHOT</span>
+            </div>
           </div>
 
-          {/* 2-Column (2x3) Grid Design: Rent Factor | DSCR / NOI | CAP Rate / Cash on Cash | 10yr ROI */}
-          <div className="ra-print-hero-kpis two-col">
+          {/* Centered 2-Column (2x3) Grid Design: Rent Factor | DSCR / NOI | CAP Rate / Cash on Cash | 10yr ROI */}
+          <div className="ra-print-hero-kpis two-col centered">
             {/* Row 1, Col 1: Rent Factor */}
             <div className="ra-print-kpi-box light accent-blue">
               <div className="ra-print-kpi-label dark">Rent Factor</div>
@@ -389,7 +419,7 @@ export default function RentalAnalyzerPrintReport({
               <div className="ra-print-kpi-label dark">NOI</div>
               <div className="ra-print-kpi-val green">{currencyFmt.format(Math.round(summary.year1Noi))}/yr</div>
               <div className="ra-print-kpi-sub dark">
-                {currencyFmt.format(Math.round(monthlyNoi))}/mo after mgmt, maintenance (${inputs.monthlyMaintenance ?? 200}/mo), taxes &amp; ins
+                {currencyFmt.format(Math.round(monthlyNoi))}/mo after all operating expenses (no mortgage)
               </div>
             </div>
 
@@ -432,7 +462,10 @@ export default function RentalAnalyzerPrintReport({
           <div className="ra-print-horizon-card">
             <div className="ra-print-horizon-head">
               <div>
-                <span className="ra-print-horizon-sub">MEDIUM-TERM EXIT</span>
+                <div className="ra-print-horizon-sub-row">
+                  <span className="ra-print-num-badge">5</span>
+                  <span className="ra-print-horizon-sub">MEDIUM-TERM EXIT</span>
+                </div>
                 <div className="ra-print-horizon-title">5-Year Horizon Returns</div>
               </div>
               <div className="ra-print-irr-badge">
@@ -473,7 +506,10 @@ export default function RentalAnalyzerPrintReport({
           <div className="ra-print-horizon-card">
             <div className="ra-print-horizon-head">
               <div>
-                <span className="ra-print-horizon-sub">LONG-TERM WEALTH HORIZON</span>
+                <div className="ra-print-horizon-sub-row">
+                  <span className="ra-print-num-badge">6</span>
+                  <span className="ra-print-horizon-sub">LONG-TERM EXIT</span>
+                </div>
                 <div className="ra-print-horizon-title">10-Year Horizon Returns</div>
               </div>
               <div className="ra-print-irr-badge gold">
@@ -511,10 +547,36 @@ export default function RentalAnalyzerPrintReport({
           </div>
         </div>
 
-        {/* Engine Assumptions & What-If Scenario Box (Prominent & Clear Font Size) */}
+        {/* Notes Row: Curator's Highlights (7) + Property Notes (8), or full-width Property Notes (7) */}
+        <div className={`ra-print-notes-grid ${hasCuratorHighlights ? 'two-col' : 'one-col'}`}>
+          {hasCuratorHighlights && (
+            <div className="ra-print-note-card curator">
+              <div className="ra-print-note-head">
+                <span className="ra-print-num-badge">7</span>
+                <span>CURATOR&apos;S HIGHLIGHTS</span>
+              </div>
+              <div className="ra-print-note-body">{curatorHighlightsText}</div>
+            </div>
+          )}
+
+          <div className="ra-print-note-card">
+            <div className="ra-print-note-head">
+              <span className="ra-print-num-badge">{propertyNotesNum}</span>
+              <span>PROPERTY NOTES</span>
+            </div>
+            <div className="ra-print-note-body">
+              {propertyNotesText || 'No additional property notes entered.'}
+            </div>
+          </div>
+        </div>
+
+        {/* Assumptions & What-If Scenario Box */}
         <div className="ra-print-assumptions-box">
+          <div className="ra-print-assumptions-head">
+            <span className="ra-print-num-badge">{assumptionsNum}</span>
+            <span className="ra-print-assumptions-title">ASSUMPTIONS</span>
+          </div>
           <div className="ra-print-assumptions-row">
-            <span className="ra-print-assumptions-title">ENGINE ASSUMPTIONS:</span>
             <span className="ra-print-assumptions-text">
               Rent Growth: <strong>{(inputs.annualRentGrowth * 100).toFixed(1)}%/yr</strong>
             </span>
@@ -565,7 +627,7 @@ export default function RentalAnalyzerPrintReport({
         <footer className="ra-print-page-footer">
           <span>Insider Mortgage · Investment Property Underwriting Report</span>
           <span>Confidential &amp; Proprietary Analysis</span>
-          <span>Page 1 of 2</span>
+          <span>Print Date: {shortPrintDate} &nbsp; Page 1 of 2</span>
         </footer>
       </section>
 
@@ -582,15 +644,18 @@ export default function RentalAnalyzerPrintReport({
             </div>
           </div>
           <div className="ra-print-meta-col right">
-            <div className="ra-print-address-sm">{inputs.propertyAddress || 'Subject Investment Property'}</div>
-            <div className="ra-print-submeta-sm">{formattedDate}</div>
+            <div className="ra-print-address-sm">{headerPropertyTitle}</div>
+            <div className="ra-print-submeta-sm">Print Date: {shortPrintDate}</div>
           </div>
         </header>
 
         {/* 10-Year Annual Operating & Equity Pro-Forma Schedule Table */}
         <div className="ra-print-table-section">
           <div className="ra-print-section-title">
-            <span>10-Year Annual Operating &amp; Equity Pro-Forma Schedule</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+              <span className="ra-print-num-badge">{proformaNum}</span>
+              <span>10-Year Annual Operating &amp; Equity Pro-Forma Schedule</span>
+            </span>
             <span className="ra-print-section-sub">
               Compounding {(inputs.annualRentGrowth * 100).toFixed(1)}% rent, {(inputs.annualAppreciation * 100).toFixed(1)}% apprec, {((inputs.propertyTaxGrowthRate ?? 0.02) * 100).toFixed(0)}% tax &amp; {((inputs.insuranceGrowthRate ?? 0.05) * 100).toFixed(0)}% ins escalation
             </span>
@@ -793,11 +858,11 @@ export default function RentalAnalyzerPrintReport({
           </table>
         </div>
 
-        {/* Section 6: Investment Underwriting Analysis */}
+        {/* Investment Underwriting Analysis */}
         <div className="ra-print-ai-section">
           <div className="ra-print-ai-header">
             <div className="ra-print-ai-title">
-              <span className="ra-print-num-badge dark">6</span>
+              <span className="ra-print-num-badge dark">{analysisNum}</span>
               <span>Investment Underwriting Analysis</span>
             </div>
             <span className="ra-print-deal-badge">✦ {badgeText}</span>
@@ -934,9 +999,9 @@ export default function RentalAnalyzerPrintReport({
 
         {/* Page 2 Footer */}
         <footer className="ra-print-page-footer">
-          <span>Insider Mortgage · www.insidermortgage.com</span>
-          <span>NMLS #135622 · Equal Housing Opportunity</span>
-          <span>Page 2 of 2</span>
+          <span>Insider Mortgage · Investment Property Underwriting Report</span>
+          <span>Confidential &amp; Proprietary Analysis</span>
+          <span>Print Date: {shortPrintDate} &nbsp; Page 2 of 2</span>
         </footer>
       </section>
     </div>

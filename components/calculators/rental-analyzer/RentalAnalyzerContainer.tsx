@@ -129,6 +129,8 @@ export default function RentalAnalyzerContainer({
   const [activeMathMetric, setActiveMathMetric] = useState<MathMetricKey | null>(null);
   const [savedScenarios, setSavedScenarios] = useState<SavedScenario[]>([]);
   const [featuredDeals, setFeaturedDeals] = useState<FeaturedDeal[]>(FEATURED_DEALS);
+  const [loadedCuratedDeal, setLoadedCuratedDeal] = useState<FeaturedDeal | null>(null);
+  const [loadedCuratedSnapshot, setLoadedCuratedSnapshot] = useState<string | null>(null);
   const pendingUrlDealIdRef = useRef<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState(false);
   const saveFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -234,27 +236,54 @@ export default function RentalAnalyzerContainer({
           const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
             merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
           );
-          setUnitCache(nextUnits);
-          setInputs({
+          const finalInputs: UnderwriteInputs = {
             ...merged,
             units: nextUnits.slice(0, merged.unitCount || 1),
-          });
+          };
+          setUnitCache(nextUnits);
+          setInputs(finalInputs);
           setActivePreset(matchedDeal ? matchedDeal.id : 'custom');
+          if (matchedDeal) {
+            const origMerged: UnderwriteInputs = {
+              ...INITIAL_DUPLEX_INPUTS,
+              ...matchedDeal.inputs,
+              listingUrl: matchedDeal.listingUrl ?? matchedDeal.inputs.listingUrl ?? '',
+              propertyNotes: matchedDeal.inputs.propertyNotes ?? '',
+            };
+            const origUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
+              origMerged.units && origMerged.units[idx] ? { ...u, ...origMerged.units[idx] } : { ...u }
+            );
+            setLoadedCuratedDeal(matchedDeal);
+            setLoadedCuratedSnapshot(
+              JSON.stringify({
+                ...origMerged,
+                units: origUnits.slice(0, origMerged.unitCount || 1),
+              })
+            );
+          } else {
+            setLoadedCuratedDeal(null);
+            setLoadedCuratedSnapshot(null);
+          }
         }
       } else if (matchedDeal) {
         const merged: UnderwriteInputs = {
           ...INITIAL_DUPLEX_INPUTS,
           ...matchedDeal.inputs,
+          listingUrl: matchedDeal.listingUrl ?? matchedDeal.inputs.listingUrl ?? '',
+          propertyNotes: matchedDeal.inputs.propertyNotes ?? '',
         };
         const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
           merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
         );
-        setUnitCache(nextUnits);
-        setInputs({
+        const finalInputs: UnderwriteInputs = {
           ...merged,
           units: nextUnits.slice(0, merged.unitCount || 1),
-        });
+        };
+        setUnitCache(nextUnits);
+        setInputs(finalInputs);
         setActivePreset(matchedDeal.id);
+        setLoadedCuratedDeal(matchedDeal);
+        setLoadedCuratedSnapshot(JSON.stringify(finalInputs));
       }
     } catch {
       // ignore invalid URL parameter
@@ -279,12 +308,15 @@ export default function RentalAnalyzerContainer({
           const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
             merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
           );
-          setUnitCache(nextUnits);
-          setInputs({
+          const finalInputs: UnderwriteInputs = {
             ...merged,
             units: nextUnits.slice(0, merged.unitCount || 1),
-          });
+          };
+          setUnitCache(nextUnits);
+          setInputs(finalInputs);
           setActivePreset(found.id);
+          setLoadedCuratedDeal(found);
+          setLoadedCuratedSnapshot(JSON.stringify(finalInputs));
         }
       }
     });
@@ -326,6 +358,8 @@ export default function RentalAnalyzerContainer({
   const clearPropertyOptions = () => {
     const freshBlank = BLANK_UNITS_CACHE.map((u) => ({ ...u }));
     setActivePreset('custom');
+    setLoadedCuratedDeal(null);
+    setLoadedCuratedSnapshot(null);
     setUnitCache(freshBlank);
     setInputs({
       ...INITIAL_DUPLEX_INPUTS,
@@ -353,12 +387,15 @@ export default function RentalAnalyzerContainer({
     const nextUnits: UnitInput[] = BLANK_UNITS_CACHE.map((u, idx) =>
       merged.units && merged.units[idx] ? { ...u, ...merged.units[idx] } : { ...u }
     );
-    setActivePreset(deal.id);
-    setUnitCache(nextUnits);
-    setInputs({
+    const finalInputs: UnderwriteInputs = {
       ...merged,
       units: nextUnits.slice(0, merged.unitCount || 1),
-    });
+    };
+    setActivePreset(deal.id);
+    setLoadedCuratedDeal(deal);
+    setLoadedCuratedSnapshot(JSON.stringify(finalInputs));
+    setUnitCache(nextUnits);
+    setInputs(finalInputs);
     if (options?.reveal !== false) {
       triggerResultsReveal();
     }
@@ -369,6 +406,16 @@ export default function RentalAnalyzerContainer({
   const activeFeaturedDeal = useMemo(
     () => featuredDeals.find((d) => d.id === activePreset) || null,
     [featuredDeals, activePreset]
+  );
+
+  const isCuratedModified = useMemo(
+    () =>
+      Boolean(
+        loadedCuratedDeal &&
+          loadedCuratedSnapshot &&
+          JSON.stringify(inputs) !== loadedCuratedSnapshot
+      ),
+    [loadedCuratedDeal, loadedCuratedSnapshot, inputs]
   );
 
   const availableCompareScenarios = useMemo<ComparableScenarioItem[]>(() => {
@@ -627,6 +674,8 @@ export default function RentalAnalyzerContainer({
       units: nextUnits.slice(0, merged.unitCount || 1),
     });
     setActivePreset(`saved:${scenario.id}`);
+    setLoadedCuratedDeal(null);
+    setLoadedCuratedSnapshot(null);
     triggerResultsReveal();
   };
 
@@ -655,7 +704,12 @@ export default function RentalAnalyzerContainer({
   return (
     <div className="rental-analyzer-root" style={{ paddingBottom: '4rem' }}>
       {/* 2-Page Executive Printable PDF Report (Hidden on Screen, Visible on Print) */}
-      <RentalAnalyzerPrintReport inputs={inputs} summary={summary} />
+      <RentalAnalyzerPrintReport
+        inputs={inputs}
+        summary={summary}
+        featuredDeal={loadedCuratedDeal}
+        isCuratedModified={isCuratedModified}
+      />
 
       <div className="rental-analyzer-screen-content">
       {/* Top Hero Banner */}

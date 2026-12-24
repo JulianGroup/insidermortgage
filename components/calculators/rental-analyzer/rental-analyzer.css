@@ -943,13 +943,15 @@
   .ra-print-header {
     display: flex !important;
     justify-content: space-between !important;
-    align-items: flex-end !important;
-    border-bottom: 2.5px solid #060A2D !important;
-    padding-bottom: 5px !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+    border-bottom: 2px solid #060A2D !important;
+    padding-bottom: 6px !important;
     margin-bottom: 7px !important;
   }
 
   .ra-print-header.mini {
+    align-items: flex-end !important;
     border-bottom: 1.5px solid #060A2D !important;
     padding-bottom: 4px !important;
     margin-bottom: 6px !important;
@@ -958,6 +960,50 @@
   .ra-print-brand-col {
     display: flex !important;
     flex-direction: column !important;
+  }
+
+  .ra-print-main-title {
+    font-size: 14pt !important;
+    font-weight: 900 !important;
+    color: #060A2D !important;
+    line-height: 1.12 !important;
+    letter-spacing: 0.02em !important;
+    text-transform: uppercase !important;
+  }
+
+  .ra-print-source-meta {
+    margin-top: 4px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1.5px !important;
+    font-size: 7.8pt !important;
+    line-height: 1.25 !important;
+  }
+
+  .ra-print-source-line {
+    color: #475569 !important;
+    font-weight: 600 !important;
+  }
+
+  .ra-print-source-email {
+    color: #B45309 !important;
+    font-weight: 600 !important;
+  }
+
+  .ra-print-source-phone {
+    color: #475569 !important;
+    font-weight: 500 !important;
+  }
+
+  .ra-print-source-modified {
+    color: #B45309 !important;
+    font-weight: 800 !important;
+    margin-top: 1px !important;
+  }
+
+  .ra-print-source-spacer {
+    font-size: 7.8pt !important;
+    line-height: 1.25 !important;
   }
 
   .ra-print-logo-row {
@@ -993,6 +1039,10 @@
 
   .ra-print-meta-col {
     text-align: right !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-end !important;
+    gap: 2px !important;
   }
 
   .ra-print-meta-col.right {
@@ -1002,10 +1052,36 @@
   }
 
   .ra-print-address {
-    font-size: 10.5pt !important;
+    font-size: 11.5pt !important;
     font-weight: 800 !important;
     color: #060A2D !important;
     line-height: 1.2 !important;
+  }
+
+  .ra-print-area-line {
+    font-size: 8.2pt !important;
+    color: #64748B !important;
+    font-weight: 500 !important;
+    line-height: 1.25 !important;
+    min-height: 10pt !important;
+  }
+
+  .ra-print-units-line {
+    font-size: 8.2pt !important;
+    font-weight: 800 !important;
+    color: #060A2D !important;
+    line-height: 1.25 !important;
+  }
+
+  .ra-print-listing-line {
+    font-size: 7.8pt !important;
+    line-height: 1.25 !important;
+  }
+
+  .ra-print-listing-line a {
+    color: #B45309 !important;
+    font-weight: 600 !important;
+    text-decoration: none !important;
   }
 
   .ra-print-address-sm {
@@ -1195,33 +1271,42 @@
   .ra-print-pitia-head {
     display: flex !important;
     justify-content: space-between !important;
-    align-items: center !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
     margin-bottom: 3px !important;
   }
 
+  .ra-print-pitia-title-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    margin-bottom: 2px !important;
+  }
+
   .ra-print-pitia-sub {
-    font-size: 6.2pt !important;
+    font-size: 6pt !important;
     font-weight: 800 !important;
     color: #0468E9 !important;
     text-transform: uppercase !important;
-    letter-spacing: 0.04em !important;
-    line-height: 1.1 !important;
+    letter-spacing: 0.03em !important;
+    line-height: 1.15 !important;
   }
 
   .ra-print-pitia-title {
-    font-size: 9.2pt !important;
+    font-size: 8.8pt !important;
     font-weight: 800 !important;
     color: #060A2D !important;
     line-height: 1.15 !important;
   }
 
   .ra-print-pitia-badge {
-    font-size: 9.8pt !important;
+    flex-shrink: 0 !important;
+    font-size: 9.2pt !important;
     font-weight: 900 !important;
-    color: #EFB51E !important;
-    background: #060A2D !important;
-    padding: 2.5px 7px !important;
-    border-radius: 4px !important;
+    color: #060A2D !important;
+    background: #EFB51E !important;
+    padding: 3px 7px !important;
+    border-radius: 5px !important;
     white-space: nowrap !important;
   }
 
@@ -1358,11 +1443,16 @@
     font-weight: 700 !important;
   }
 
-  /* 2-Column Design for Financial Snapshot KPIs (2x3 Grid) */
+  /* 2-Column Design for Financial Snapshot KPIs (2x3 Grid, centered & narrower per mockup) */
   .ra-print-hero-kpis.two-col {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
-    gap: 5.5px !important;
+    gap: 5.5px 10px !important;
+  }
+
+  .ra-print-hero-kpis.two-col.centered {
+    width: 88% !important;
+    margin: 0 auto !important;
   }
 
   .ra-print-kpi-box.light {
@@ -1453,11 +1543,18 @@
     margin-bottom: 4.5px !important;
   }
 
+  .ra-print-horizon-sub-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-bottom: 2px !important;
+  }
+
   .ra-print-horizon-sub {
-    font-size: 6.2pt !important;
+    font-size: 8.5pt !important;
     font-weight: 800 !important;
-    color: #64748B !important;
-    letter-spacing: 0.05em !important;
+    color: #475569 !important;
+    letter-spacing: 0.04em !important;
     text-transform: uppercase !important;
   }
 
@@ -1538,16 +1635,68 @@
     font-weight: 700 !important;
   }
 
-  /* Engine Assumptions Box (Clear & Prominent Font Size) */
+  /* Curator's Highlights & Property Notes Boxes (above Assumptions) */
+  .ra-print-notes-grid {
+    display: grid !important;
+    gap: 8px !important;
+    margin-bottom: 7px !important;
+  }
+
+  .ra-print-notes-grid.two-col {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  .ra-print-notes-grid.one-col {
+    grid-template-columns: 1fr !important;
+  }
+
+  .ra-print-note-card {
+    background: #F8FAFC !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 6px !important;
+    padding: 6px 9px !important;
+  }
+
+  .ra-print-note-card.curator {
+    background: #FFFBEB !important;
+    border-color: #E2D9B8 !important;
+  }
+
+  .ra-print-note-head {
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    font-size: 8.2pt !important;
+    font-weight: 900 !important;
+    color: #060A2D !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    margin-bottom: 3px !important;
+  }
+
+  .ra-print-note-body {
+    font-size: 7.4pt !important;
+    line-height: 1.38 !important;
+    color: #334155 !important;
+    white-space: pre-wrap !important;
+  }
+
+  /* Assumptions Box */
   .ra-print-assumptions-box {
     background: #F8FAFC !important;
     border: 1.5px solid #CBD5E1 !important;
     border-radius: 6px !important;
-    padding: 6.5px 11px !important;
+    padding: 6px 10px !important;
     display: flex !important;
     flex-direction: column !important;
-    gap: 3.5px !important;
+    gap: 3px !important;
     margin-bottom: 6px !important;
+  }
+
+  .ra-print-assumptions-head {
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
   }
 
   .ra-print-assumptions-row {

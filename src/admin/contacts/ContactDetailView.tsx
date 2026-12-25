@@ -74,6 +74,10 @@ interface ContactDetailViewProps {
   onOpenVault: () => void;
   onBack: () => void;
   backRequestTick?: number;
+  helpCommand?: { seq: number; type: 'tab' | 'viewMode'; value: string } | null;
+  onScreenContextChange?: (
+    ctx: 'people' | 'properties' | 'loans' | 'connections' | 'notes' | 'vendor'
+  ) => void;
   onSaved: (updated: CrmContact, indexEntry: CrmIndexEntry) => void;
   onDeleted: (id: string) => void;
   onNavigateContact: (contactId: string) => void;
@@ -151,6 +155,8 @@ export default function ContactDetailView({
   onOpenVault,
   onBack,
   backRequestTick = 0,
+  helpCommand = null,
+  onScreenContextChange,
   onSaved,
   onDeleted,
   onNavigateContact,
@@ -455,6 +461,24 @@ export default function ContactDetailView({
       requestLeave(onBack);
     }
   }, [backRequestTick, onBack, requestLeave]);
+
+  // Report current screen context to the Level 3 CRM Help Co-Pilot
+  useEffect(() => {
+    onScreenContextChange?.(viewMode === 'vendor' ? 'vendor' : tab);
+  }, [viewMode, tab, onScreenContextChange]);
+
+  // Execute safe navigation commands from the Level 3 CRM Help Co-Pilot
+  const lastHelpSeqRef = useRef(0);
+  useEffect(() => {
+    if (!helpCommand || helpCommand.seq === lastHelpSeqRef.current) return;
+    lastHelpSeqRef.current = helpCommand.seq;
+    if (helpCommand.type === 'viewMode') {
+      setViewMode(helpCommand.value === 'vendor' ? 'vendor' : 'client');
+    } else if (helpCommand.type === 'tab') {
+      setViewMode('client');
+      setTab(helpCommand.value as DetailTab);
+    }
+  }, [helpCommand]);
 
   const handleDelete = async () => {
     const ok = window.confirm(
@@ -2395,22 +2419,20 @@ export default function ContactDetailView({
                               </button>
                             </>
                           )}
-                          {isOwner && (
-                            <button
-                              type="button"
-                              style={{ ...crmStyles.btnSecondary, padding: '0.18rem 0.4rem', fontSize: '0.72rem' }}
-                              onClick={() => {
-                                if (!vault) {
-                                  onOpenVault();
-                                  return;
-                                }
-                                setEditingSsnFor(member.id);
-                                setSsnInput('');
-                              }}
-                            >
-                              {member.ssnVault ? 'Edit' : '+ Add'}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            style={{ ...crmStyles.btnSecondary, padding: '0.18rem 0.4rem', fontSize: '0.72rem' }}
+                            onClick={() => {
+                              if (!vault) {
+                                onOpenVault();
+                                return;
+                              }
+                              setEditingSsnFor(member.id);
+                              setSsnInput('');
+                            }}
+                          >
+                            {member.ssnVault ? 'Edit' : '+ Add'}
+                          </button>
                         </div>
                       </div>
                     )}

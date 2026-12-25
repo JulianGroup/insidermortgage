@@ -21,6 +21,7 @@ import {
 } from '../crmTypes';
 import { parsePointWorkbook } from '../crmPointParser';
 import { fmtCurrency, fmtRate } from '../../admin/contacts/crmStyles';
+import { getGuidesForUser, searchLocalGuides } from '../../admin/contacts/crmHelpKnowledge';
 
 describe('crmCrypto — Zero-Knowledge AES-256-GCM SSN Vault', () => {
   it('generates a passphrase-wrapped key file, unlocks, encrypts & decrypts SSNs accurately', async () => {
@@ -142,6 +143,25 @@ describe('crmTypes — Agent Normalization & Age 55+', () => {
     ]);
     expect(notes.map((n) => n.id)).toEqual(['n2', 'n3', 'n1']);
     expect(getNoteDisplayDate(notes[1])).toBe('2024-08-15');
+  });
+
+  it('allows authorized Staff to unlock SSNs while keeping Point import & Bulk Cleanup Owner-only', () => {
+    const ownerGuides = getGuidesForUser(true);
+    const staffGuides = getGuidesForUser(false);
+    expect(ownerGuides.some((g) => g.ownerOnly)).toBe(true);
+    expect(staffGuides.some((g) => g.ownerOnly)).toBe(false);
+
+    // Authorized Staff CAN unlock SSNs
+    const staffSsn = searchLocalGuides('How do I unlock the SSN vault?', false, true);
+    expect(staffSsn.actions.some((a) => a.id === 'open_ssn_vault')).toBe(true);
+
+    // Bulk Cleanup / Point Import remain Owner-only
+    const staffBulk = searchLocalGuides('How do I run Bulk Cleanup mass archive?', false, false);
+    expect(staffBulk.answer.toLowerCase()).toContain('owner');
+    expect(staffBulk.actions).toEqual([]);
+
+    const ownerBulk = searchLocalGuides('How do I run Bulk Cleanup mass archive?', true, false);
+    expect(ownerBulk.actions.some((a) => a.id === 'open_cleanup_tab')).toBe(true);
   });
 });
 

@@ -34,6 +34,8 @@ import ContactDetailView from './ContactDetailView';
 import WebsiteLeadsTab from './WebsiteLeadsTab';
 import BulkCleanupTab from './BulkCleanupTab';
 import FamilyWebModal from './FamilyWebModal';
+import CrmHelpDrawer from './CrmHelpDrawer';
+import type { HelpActionDef, HelpScreenContext } from './crmHelpKnowledge';
 
 type MainTab = 'directory' | 'leads' | 'cleanup';
 type SmartFilter =
@@ -117,6 +119,14 @@ function ContactsWorkspace() {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [familyWebModalGroup, setFamilyWebModalGroup] = useState<string | null>(null);
   const [backRequestTick, setBackRequestTick] = useState(0);
+  const [detailContext, setDetailContext] = useState<
+    'people' | 'properties' | 'loans' | 'connections' | 'notes' | 'vendor'
+  >('people');
+  const [helpCommand, setHelpCommand] = useState<{
+    seq: number;
+    type: 'tab' | 'viewMode';
+    value: string;
+  } | null>(null);
   const lastActivityRef = useRef<number>(Date.now());
 
   const defaultOwnerAgent = useMemo(() => {
@@ -217,6 +227,121 @@ function ContactsWorkspace() {
     setSelectedContact(blank);
     setMainTab('directory');
   };
+
+  const currentHelpContext: HelpScreenContext = selectedContact
+    ? detailContext
+    : mainTab === 'leads'
+    ? 'leads'
+    : mainTab === 'cleanup'
+    ? 'cleanup'
+    : 'directory';
+
+  const handleExecuteHelpAction = useCallback(
+    (act: HelpActionDef) => {
+      const goDirectory = () => {
+        if (selectedContact) setSelectedContact(null);
+        setMainTab('directory');
+      };
+      switch (act.id) {
+        case 'filter_active':
+          goDirectory();
+          setSmartFilter('active');
+          break;
+        case 'filter_clients':
+          goDirectory();
+          setSmartFilter('clients');
+          break;
+        case 'filter_partners':
+          goDirectory();
+          setSmartFilter('partners');
+          break;
+        case 'filter_rate_watch':
+          goDirectory();
+          if (typeof act.minRate === 'number' && act.minRate > 0) {
+            setMinRateWatch(act.minRate);
+          }
+          setSmartFilter('rate_watch');
+          break;
+        case 'filter_age_55':
+          goDirectory();
+          setSmartFilter('age_55');
+          break;
+        case 'filter_arm_heloc':
+          goDirectory();
+          setSmartFilter('arm_heloc');
+          break;
+        case 'filter_ins_renewal':
+          goDirectory();
+          setSmartFilter('ins_renewal');
+          break;
+        case 'filter_follow_ups':
+          goDirectory();
+          setSmartFilter('follow_ups');
+          break;
+        case 'filter_needs_review':
+          goDirectory();
+          setSmartFilter('needs_review');
+          break;
+        case 'filter_archived':
+          goDirectory();
+          setSmartFilter('archived');
+          break;
+        case 'toggle_unfunded_only':
+          goDirectory();
+          setIncludeUnfundedOnly(true);
+          break;
+        case 'open_leads_tab':
+          if (selectedContact) setSelectedContact(null);
+          setMainTab('leads');
+          break;
+        case 'open_cleanup_tab':
+          if (!isOwner) return;
+          if (selectedContact) setSelectedContact(null);
+          setMainTab('cleanup');
+          break;
+        case 'open_point_import':
+          if (!isOwner) return;
+          setImportModalOpen(true);
+          break;
+        case 'open_ssn_vault':
+          setVaultModalMode('unlock');
+          setVaultModalOpen(true);
+          break;
+        case 'new_client':
+          handleCreateNewContact();
+          break;
+        case 'new_vendor':
+          handleCreateNewVendor();
+          break;
+        case 'goto_tab_people':
+          setHelpCommand((prev) => ({ seq: (prev?.seq || 0) + 1, type: 'tab', value: 'people' }));
+          break;
+        case 'goto_tab_properties':
+          setHelpCommand((prev) => ({ seq: (prev?.seq || 0) + 1, type: 'tab', value: 'properties' }));
+          break;
+        case 'goto_tab_loans':
+          setHelpCommand((prev) => ({ seq: (prev?.seq || 0) + 1, type: 'tab', value: 'loans' }));
+          break;
+        case 'goto_tab_connections':
+          setHelpCommand((prev) => ({ seq: (prev?.seq || 0) + 1, type: 'tab', value: 'connections' }));
+          break;
+        case 'goto_tab_notes':
+          setHelpCommand((prev) => ({ seq: (prev?.seq || 0) + 1, type: 'tab', value: 'notes' }));
+          break;
+        case 'switch_client_screen':
+          setHelpCommand((prev) => ({ seq: (prev?.seq || 0) + 1, type: 'viewMode', value: 'client' }));
+          break;
+        case 'switch_vendor_screen':
+          setHelpCommand((prev) => ({ seq: (prev?.seq || 0) + 1, type: 'viewMode', value: 'vendor' }));
+          break;
+        case 'go_back_directory':
+          setBackRequestTick((t) => t + 1);
+          break;
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isOwner, selectedContact]
+  );
 
   // Unique agent dropdown list
   const agentOptions = useMemo(() => {
@@ -622,6 +747,8 @@ function ContactsWorkspace() {
           }}
           onBack={() => setSelectedContact(null)}
           backRequestTick={backRequestTick}
+          helpCommand={helpCommand}
+          onScreenContextChange={setDetailContext}
           onSaved={(updated, idxEntry) => {
             setSelectedContact(updated);
             setEntries((prev) => {
@@ -1084,6 +1211,14 @@ function ContactsWorkspace() {
           }}
         />
       )}
+
+      {/* Level 3 Interactive CRM Help Co-Pilot (Role-aware & Zero-PII) */}
+      <CrmHelpDrawer
+        isOwner={isOwner}
+        screenContext={currentHelpContext}
+        hasOpenContact={Boolean(selectedContact)}
+        onExecuteAction={handleExecuteHelpAction}
+      />
     </div>
   );
 }

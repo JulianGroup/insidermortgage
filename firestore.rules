@@ -50,9 +50,9 @@ service cloud.firestore {
       allow write: if isOwner();
     }
 
-    // Portal settings (e.g. Gemini AI key, team integrations)
+    // Portal settings (e.g. Gemini AI key for Blog Studio & CRM Help Co-Pilot)
     match /settings/{settingId} {
-      allow read: if hasPermission('blog');
+      allow read: if hasPermission('blog') || canAccessContacts();
       allow write: if isOwner();
     }
 

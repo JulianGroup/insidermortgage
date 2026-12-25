@@ -2393,17 +2393,30 @@ export default function ContactDetailView({
               role="tab"
               aria-selected={isActive}
               style={{
-                padding: '0.36rem 0.85rem',
+                padding: '0.36rem 0.88rem',
                 borderRadius: '999px',
                 fontSize: '0.84rem',
-                fontWeight: isActive ? 700 : 600,
+                fontWeight: 700,
                 cursor: 'pointer',
                 border: isActive
-                  ? '1px solid #FFFFFF'
-                  : '1px solid rgba(255, 255, 255, 0.22)',
-                background: isActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)',
-                color: isActive ? '#060A2D' : '#E2E8F0',
-                boxShadow: isActive ? '0 1px 3px rgba(0, 0, 0, 0.2)' : 'none',
+                  ? '2px solid #FFFFFF'
+                  : '2px solid rgba(255, 255, 255, 0.78)',
+                background: isActive ? '#FFFFFF' : '#1A245C',
+                color: isActive ? '#060A2D' : '#FFFFFF',
+                boxShadow: isActive ? '0 1px 4px rgba(0, 0, 0, 0.28)' : 'none',
+                transition: 'background 120ms ease, border-color 120ms ease',
+              }}
+              onMouseEnter={(ev) => {
+                if (!isActive) {
+                  ev.currentTarget.style.background = '#26347D';
+                  ev.currentTarget.style.borderColor = '#FFFFFF';
+                }
+              }}
+              onMouseLeave={(ev) => {
+                if (!isActive) {
+                  ev.currentTarget.style.background = '#1A245C';
+                  ev.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.78)';
+                }
               }}
               onClick={() => setTab(key)}
             >

@@ -307,6 +307,9 @@ function ContactsWorkspace() {
           setVaultModalMode('unlock');
           setVaultModalOpen(true);
           break;
+        case 'export_csv':
+          handleExportCsv();
+          break;
         case 'new_client':
           handleCreateNewContact();
           break;

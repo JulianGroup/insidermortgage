@@ -38,6 +38,7 @@ export type HelpActionId =
   | 'open_cleanup_tab'
   | 'open_point_import'
   | 'open_ssn_vault'
+  | 'export_csv'
   | 'new_client'
   | 'new_vendor'
   | 'goto_tab_people'
@@ -85,6 +86,7 @@ export const HELP_ACTION_CATALOG: Record<HelpActionId, HelpActionDef> = {
   open_cleanup_tab: { id: 'open_cleanup_tab', label: 'Open Bulk Cleanup by LO', ownerOnly: true },
   open_point_import: { id: 'open_point_import', label: 'Open Point (.xlsx) Import', ownerOnly: true },
   open_ssn_vault: { id: 'open_ssn_vault', label: 'Open SSN Vault Unlock' },
+  export_csv: { id: 'export_csv', label: 'Export Current Directory View to CSV (No SSN)' },
   new_client: { id: 'new_client', label: '+ New Client Record' },
   new_vendor: { id: 'new_vendor', label: '+ New Vendor / Partner' },
   goto_tab_people: { id: 'goto_tab_people', label: 'Open People & Household Tab', requiresContactOpen: true },
@@ -245,6 +247,20 @@ export const CRM_HELP_GUIDES: CrmHelpGuide[] = [
       'Owners can click "Edit" on any saved note to adjust its date, text, or attachments later.',
     ],
     actions: ['goto_tab_notes'],
+  },
+  {
+    id: 'export-csv-list',
+    title: 'Export Names, Emails & Contact Lists to CSV (No SSN)',
+    category: 'Directory & Search',
+    contexts: ['directory'],
+    keywords: ['csv', 'export', 'excel', 'spreadsheet', 'mailing list', 'email list', 'export names', 'download list', 'holiday card'],
+    summary: 'Export your current filtered directory view (names, emails, phones, addresses, rates, tags) to Excel/CSV — SSNs are strictly excluded.',
+    steps: [
+      'Go to the main Contact Directory and apply any filters you want (e.g., Clients, Age 55+, Rate Watch, Loan Officer, Tag like "Holiday Card List", or Hobby).',
+      'Click "Export CSV (No SSN)" in the top-right toolbar of the Directory.',
+      'A `.csv` file downloads immediately with Display Name, Member Names, Emails, Phones, Addresses, Lead Agent, Funded Loans, Max Active Rate, Trust, Hobbies, Tags, and Next Follow-Up (SSNs are never included).',
+    ],
+    actions: ['export_csv', 'filter_clients'],
   },
   {
     id: 'smart-filters',
@@ -409,9 +425,11 @@ export function searchLocalGuides(
       let score = 0;
       const hay = `${g.title} ${g.summary} ${g.keywords.join(' ')} ${g.steps.join(' ')}`.toLowerCase();
       for (const kw of g.keywords) {
-        if (q.includes(kw)) score += 6;
+        if (q.includes(kw)) score += kw.includes(' ') ? 10 : 7;
       }
+      const stopWords = new Set(['can', 'the', 'and', 'for', 'with', 'how', 'what', 'this', 'that', 'from', 'into', 'have', 'are', 'you', 'our']);
       for (const w of words) {
+        if (stopWords.has(w)) continue;
         if (g.title.toLowerCase().includes(w)) score += 4;
         else if (hay.includes(w)) score += 1;
       }
@@ -461,7 +479,37 @@ export interface HelpChatTurn {
   text: string;
 }
 
-const HELP_MODEL_CANDIDATES = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const HELP_MODEL_CANDIDATES = [
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-flash-latest',
+];
+
+async function discoverActiveFlashModel(apiKey: string): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    };
+    const usable = (data.models || [])
+      .filter(
+        (m) =>
+          m.name &&
+          m.supportedGenerationMethods?.includes('generateContent') &&
+          /flash/i.test(m.name) &&
+          !/2\.0|1\.5|1\.0|tts|image|audio|thinking/i.test(m.name)
+      )
+      .map((m) => m.name!.replace(/^models\//, ''));
+    return usable[0] || null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Ask Gemini (Level 3 Co-Pilot) for a concise, role-aware CRM help answer plus
@@ -515,7 +563,7 @@ export async function askCrmHelpWithAI({
     '1. Answer ONLY using the CRM Manual below. Be concise, friendly, and give crisp numbered steps naming the exact buttons/tabs on screen.',
     '2. If the user is STAFF and asks about Point imports, Bulk Cleanup, permanent deletion, generating a new SSN key file, or audit logs, clearly explain that those are Owner-only (Rakesh & David) and never suggest owner-only action IDs. Authorized Staff CAN unlock and reveal SSNs using the local key file + passphrase provided by an Owner.',
     '3. Never ask the user to paste client SSNs or sensitive PII into this chat.',
-    '4. Return valid JSON ONLY with keys: "answer" (string, plain text / numbered steps, no markdown tables), "actionIds" (array of 0 to 3 matching action IDs from the Allowed Actions list below), and optional "minRate" (number, ONLY if user asked for a specific Rate Watch threshold like 6.5).',
+    '4. Return a single JSON object ONLY (no markdown prose outside JSON) with keys: "answer" (string, plain text / numbered steps), "actionIds" (array of 0 to 3 matching action IDs from Allowed Action IDs), and optional "minRate" (number, ONLY if user asked for a specific Rate Watch threshold like 6.5).',
     '',
     'ALLOWED ACTION IDs:',
     actionListText,
@@ -533,75 +581,95 @@ export async function askCrmHelpWithAI({
     ? `Recent conversation:\n${recentTurns}\n\nNew question: ${question}`
     : question;
 
-  const responseSchema = {
-    type: 'OBJECT',
-    properties: {
-      answer: { type: 'STRING' },
-      actionIds: { type: 'ARRAY', items: { type: 'STRING' } },
-      minRate: { type: 'NUMBER' },
-    },
-    required: ['answer', 'actionIds'],
+  const callModel = async (model: string) => {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          response_mime_type: 'application/json',
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => null);
+      const msg = errJson?.error?.message || `HTTP ${res.status}`;
+      const err = new Error(`Gemini ${model} (${res.status}): ${msg}`) as Error & { status?: number };
+      err.status = res.status;
+      throw err;
+    }
+    const data = await res.json();
+    let rawText = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+    if (rawText.startsWith('```')) {
+      rawText = rawText.replace(/^```[a-z]*\n?/i, '').replace(/```$/i, '').trim();
+    }
+    const parsed = JSON.parse(rawText) as {
+      answer?: string;
+      actionIds?: string[];
+      minRate?: number;
+    };
+
+    const validActionIds = new Set(allowedActions.map((a) => a.id));
+    const actions: HelpActionDef[] = (parsed.actionIds || [])
+      .filter((id): id is HelpActionId => validActionIds.has(id as HelpActionId))
+      .slice(0, 3)
+      .map((id) => {
+        const base = HELP_ACTION_CATALOG[id];
+        if (id === 'filter_rate_watch' && typeof parsed.minRate === 'number' && parsed.minRate > 0) {
+          return {
+            ...base,
+            label: `Open Rate Watch (≥ ${parsed.minRate.toFixed(3)}%)`,
+            minRate: parsed.minRate,
+          };
+        }
+        return base;
+      });
+
+    return {
+      answer: (parsed.answer || '').trim() || 'Here is how to do that in the CRM.',
+      actions,
+      usedAI: true,
+    };
   };
 
-  let lastErr: Error | null = null;
+  let primaryErr: Error | null = null;
+  let sawOnly404 = true;
   for (const model of HELP_MODEL_CANDIDATES) {
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json',
-            responseSchema,
-          },
-        }),
-      });
-      if (!res.ok) {
-        const body = await res.text().catch(() => '');
-        throw new Error(`Gemini ${model} (${res.status}): ${body.slice(0, 140)}`);
-      }
-      const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const parsed = JSON.parse(rawText) as {
-        answer?: string;
-        actionIds?: string[];
-        minRate?: number;
-      };
-
-      const validActionIds = new Set(allowedActions.map((a) => a.id));
-      const actions: HelpActionDef[] = (parsed.actionIds || [])
-        .filter((id): id is HelpActionId => validActionIds.has(id as HelpActionId))
-        .slice(0, 3)
-        .map((id) => {
-          const base = HELP_ACTION_CATALOG[id];
-          if (id === 'filter_rate_watch' && typeof parsed.minRate === 'number' && parsed.minRate > 0) {
-            return {
-              ...base,
-              label: `Open Rate Watch (≥ ${parsed.minRate.toFixed(3)}%)`,
-              minRate: parsed.minRate,
-            };
-          }
-          return base;
-        });
-
-      return {
-        answer: (parsed.answer || '').trim() || 'Here is how to do that in the CRM.',
-        actions,
-        usedAI: true,
-      };
+      return await callModel(model);
     } catch (err) {
-      lastErr = err instanceof Error ? err : new Error(String(err));
+      const e = (err instanceof Error ? err : new Error(String(err))) as Error & { status?: number };
+      if (e.status !== 404) {
+        sawOnly404 = false;
+        if (!primaryErr) primaryErr = e;
+        // Don't retry other models on auth/key errors (400/401/403)
+        if (e.status === 400 || e.status === 401 || e.status === 403) break;
+      } else if (!primaryErr) {
+        primaryErr = e;
+      }
+    }
+  }
+
+  // If every static model returned 404, auto-discover the newest active Flash model
+  if (sawOnly404) {
+    const discovered = await discoverActiveFlashModel(cleanKey);
+    if (discovered && !HELP_MODEL_CANDIDATES.includes(discovered)) {
+      try {
+        return await callModel(discovered);
+      } catch (err) {
+        primaryErr = err instanceof Error ? err : new Error(String(err));
+      }
     }
   }
 
   // Graceful fallback to instant local search if Gemini is unreachable
   const fallback = searchLocalGuides(question, isOwner, hasOpenContact);
   return {
-    answer: `${fallback.answer}\n\n(Offline Quick Guide — AI unavailable: ${lastErr?.message || 'network error'})`,
+    answer: `${fallback.answer}\n\n(Offline Quick Guide — ${primaryErr?.message || 'AI unavailable'})`,
     actions: fallback.actions,
     usedAI: false,
   };

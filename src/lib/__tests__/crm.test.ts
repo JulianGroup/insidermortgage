@@ -162,6 +162,11 @@ describe('crmTypes — Agent Normalization & Age 55+', () => {
 
     const ownerBulk = searchLocalGuides('How do I run Bulk Cleanup mass archive?', true, false);
     expect(ownerBulk.actions.some((a) => a.id === 'open_cleanup_tab')).toBe(true);
+
+    // CSV export question matches the CSV export guide accurately
+    const csvRes = searchLocalGuides('can I export a list of names and email address in a csv format', true, false);
+    expect(csvRes.answer.toLowerCase()).toContain('export csv');
+    expect(csvRes.actions.some((a) => a.id === 'export_csv')).toBe(true);
   });
 });
 

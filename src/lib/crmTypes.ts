@@ -138,6 +138,7 @@ export interface CrmPerson {
   id: string;
   role: 'primary' | 'co_borrower' | 'other';
   firstName: string;
+  nickname?: string;
   middleName: string;
   lastName: string;
   formerNames: string[];
@@ -700,6 +701,7 @@ export function createEmptyPerson(role: 'primary' | 'co_borrower' | 'other' = 'p
     id: makeId('per'),
     role,
     firstName: '',
+    nickname: '',
     middleName: '',
     lastName: '',
     formerNames: [],
@@ -976,6 +978,10 @@ export function buildIndexEntry(c: CrmContact): CrmIndexEntry {
   for (const m of c.members || []) {
     const full = formatPersonName(m);
     if (full) memberNames.push(full);
+    if (m.nickname?.trim()) {
+      const nick = m.nickname.trim();
+      memberNames.push(m.lastName ? `${nick} ${m.lastName}`.trim() : nick);
+    }
     for (const fn of m.formerNames || []) {
       if (fn) memberNames.push(fn);
     }

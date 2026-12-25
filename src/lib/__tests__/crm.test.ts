@@ -259,8 +259,9 @@ describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active
     const jane = hh.members.find((m) => m.firstName === 'Jane')!;
     expect(jane.formerNames).toContain('Jane Doe');
 
-    // Check phone-in-email cleanup on John
+    // Check phone-in-email cleanup on John & nickname indexing
     const john = hh.members.find((m) => m.firstName === 'John')!;
+    john.nickname = 'Johnny';
     expect(john.phones).toContain('858-555-0101');
     expect(john.emails).toContain('john.smith@example.com');
 
@@ -282,8 +283,9 @@ describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active
     expect(cancelled.status).toBe('unfunded_cancelled');
     expect(cancelled.isActiveLoan).toBe(false);
 
-    // Index entry reflects active rate 3.75% (not 7.25% cancelled or 6.5% paid-off)
+    // Index entry reflects active rate 3.75% (not 7.25% cancelled or 6.5% paid-off) and includes nickname
     const idx = buildIndexEntry(hh);
+    expect(idx.memberNames).toContain('Johnny Smith');
     expect(idx.fundedCount).toBe(2);
     expect(idx.outsideLoanCount).toBeUndefined();
     expect(idx.unfundedCount).toBe(1);

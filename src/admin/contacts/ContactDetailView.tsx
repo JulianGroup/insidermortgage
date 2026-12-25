@@ -2479,7 +2479,7 @@ export default function ContactDetailView({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <h3 style={{ margin: 0, color: '#060A2D' }}>
                       {member.firstName || member.lastName
-                        ? `${member.firstName} ${member.middleName} ${member.lastName}`.replace(/\s+/g, ' ')
+                        ? `${member.firstName}${member.nickname?.trim() ? ` "${member.nickname.trim()}"` : ''} ${member.middleName} ${member.lastName}`.replace(/\s+/g, ' ').trim()
                         : `Member ${mIdx + 1}`}
                     </h3>
                     <span style={crmStyles.badge}>
@@ -2526,9 +2526,9 @@ export default function ContactDetailView({
                   )}
                 </div>
 
-                {/* Core identity fields (including compact SSN right next to DOB) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '0.75rem' }}>
-                  <div>
+                {/* Core identity fields (width-fitted single row: First, Nickname, Middle, Last, DOB, click-to-edit SSN) */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'flex-end' }}>
+                  <div style={{ flex: '1 1 125px', minWidth: '110px' }}>
                     <label style={crmStyles.label}>First Name</label>
                     <input
                       style={crmStyles.input}
@@ -2536,7 +2536,16 @@ export default function ContactDetailView({
                       onChange={(e) => updateMember(member.id, { firstName: e.target.value })}
                     />
                   </div>
-                  <div>
+                  <div style={{ flex: '1 1 105px', minWidth: '90px' }}>
+                    <label style={crmStyles.label}>Nickname</label>
+                    <input
+                      style={crmStyles.input}
+                      placeholder="e.g. Tony"
+                      value={member.nickname || ''}
+                      onChange={(e) => updateMember(member.id, { nickname: e.target.value })}
+                    />
+                  </div>
+                  <div style={{ flex: '0 1 90px', minWidth: '72px' }}>
                     <label style={crmStyles.label}>Middle Name</label>
                     <input
                       style={crmStyles.input}
@@ -2544,7 +2553,7 @@ export default function ContactDetailView({
                       onChange={(e) => updateMember(member.id, { middleName: e.target.value })}
                     />
                   </div>
-                  <div>
+                  <div style={{ flex: '1 1 130px', minWidth: '110px' }}>
                     <label style={crmStyles.label}>Last Name</label>
                     <input
                       style={crmStyles.input}
@@ -2552,20 +2561,21 @@ export default function ContactDetailView({
                       onChange={(e) => updateMember(member.id, { lastName: e.target.value })}
                     />
                   </div>
-                  <div>
+                  <div style={{ width: '142px' }}>
                     <label style={crmStyles.label}>Date of Birth</label>
                     <input
                       type="date"
-                      style={crmStyles.input}
+                      style={{ ...crmStyles.input, padding: '0.45rem 0.5rem' }}
                       value={member.dob || ''}
                       onChange={(e) => updateMember(member.id, { dob: e.target.value })}
                     />
                   </div>
-                  <div>
+                  <div style={{ flex: '0 1 195px', minWidth: '165px' }}>
                     <label style={crmStyles.label}>SSN</label>
                     {editingSsnFor === member.id ? (
                       <div style={{ display: 'flex', gap: '0.3rem', alignItems: 'center' }}>
                         <input
+                          autoFocus
                           style={{ ...crmStyles.input, padding: '0.45rem 0.5rem', fontSize: '0.84rem' }}
                           placeholder="123-45-6789"
                           value={ssnInput}
@@ -2604,21 +2614,40 @@ export default function ContactDetailView({
                           boxSizing: 'border-box',
                         }}
                       >
-                        <span
+                        <button
+                          type="button"
+                          title={
+                            member.ssnVault
+                              ? 'Click SSN to edit'
+                              : 'Click to add SSN'
+                          }
+                          onClick={() => {
+                            if (!vault) {
+                              onOpenVault();
+                              return;
+                            }
+                            setEditingSsnFor(member.id);
+                            setSsnInput(rev ? formatSsn(rev.digits) : '');
+                          }}
                           style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            cursor: 'pointer',
                             fontFamily: 'monospace',
-                            fontSize: '0.88rem',
+                            fontSize: '0.86rem',
                             fontWeight: rev ? 700 : 500,
                             color: member.ssnVault ? (rev ? '#060A2D' : '#64748B') : '#94A3B8',
                             whiteSpace: 'nowrap',
+                            textAlign: 'left',
                           }}
                         >
                           {member.ssnVault
                             ? rev
                               ? formatSsn(rev.digits)
                               : '•••-••-••••'
-                            : 'None'}
-                        </span>
+                            : 'Click to add'}
+                        </button>
                         <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center' }}>
                           {member.ssnVault && !rev && (
                             <button
@@ -2655,20 +2684,6 @@ export default function ContactDetailView({
                               </button>
                             </>
                           )}
-                          <button
-                            type="button"
-                            style={{ ...crmStyles.btnSecondary, padding: '0.18rem 0.4rem', fontSize: '0.72rem' }}
-                            onClick={() => {
-                              if (!vault) {
-                                onOpenVault();
-                                return;
-                              }
-                              setEditingSsnFor(member.id);
-                              setSsnInput('');
-                            }}
-                          >
-                            {member.ssnVault ? 'Edit' : '+ Add'}
-                          </button>
                         </div>
                       </div>
                     )}

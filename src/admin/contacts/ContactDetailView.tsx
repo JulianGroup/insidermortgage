@@ -2359,28 +2359,58 @@ export default function ContactDetailView({
         );
       })()}
 
-      {/* CLIENT SCREEN: Sub-navigation Tabs */}
+      {/* CLIENT SCREEN: Sub-navigation Tab Bar */}
       {viewMode === 'client' && (
       <>
-      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.65rem' }}>
+      <div
+        role="tablist"
+        style={{
+          display: 'flex',
+          gap: '0.45rem',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          background: '#060A2D',
+          padding: '0.42rem 0.55rem',
+          borderRadius: '10px',
+          marginBottom: '0.7rem',
+          boxShadow: '0 2px 6px rgba(6, 10, 45, 0.14)',
+        }}
+      >
         {(
           [
-            ['people', `People & Household (${draft.members.length})`],
-            ['properties', `Properties & Holdings (${draft.properties.length})`],
-            ['loans', `Loan & Refi History (${fundedLoans.length} funded${outsideLoans.length ? ` · ${outsideLoans.length} outside` : ''}${unfundedLoans.length ? ` · ${unfundedLoans.length} unfunded` : ''})`],
+            ['people', `People (${draft.members.length})`],
             ['connections', `Connections & Referrals (${draft.connections.length})`],
+            ['properties', `Properties (${draft.properties.length})`],
+            ['loans', `Loan History (${fundedLoans.length} funded${outsideLoans.length ? ` · ${outsideLoans.length} outside` : ''}${unfundedLoans.length ? ` · ${unfundedLoans.length} unfunded` : ''})`],
             ['notes', `Notes & Activity (${draft.notes.length})`],
           ] as [DetailTab, string][]
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            style={tab === key ? crmStyles.pillActive : crmStyles.pill}
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </button>
-        ))}
+        ).map(([key, label]) => {
+          const isActive = tab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              style={{
+                padding: '0.36rem 0.85rem',
+                borderRadius: '999px',
+                fontSize: '0.84rem',
+                fontWeight: isActive ? 700 : 600,
+                cursor: 'pointer',
+                border: isActive
+                  ? '1px solid #FFFFFF'
+                  : '1px solid rgba(255, 255, 255, 0.22)',
+                background: isActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)',
+                color: isActive ? '#060A2D' : '#E2E8F0',
+                boxShadow: isActive ? '0 1px 3px rgba(0, 0, 0, 0.2)' : 'none',
+              }}
+              onClick={() => setTab(key)}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       {/* TAB 1: PEOPLE, EMPLOYMENT + HR, HOBBIES, SSN, TRUST, VENDOR PROFILE */}

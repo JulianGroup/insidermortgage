@@ -1549,9 +1549,18 @@ export default function ContactDetailView({
       .slice(0, 15);
   }, [allEntries, mergeSearch, draft.id]);
 
-  // Ordered properties (active/owned first, sold at bottom) + loan counts per property
+  // Ordered properties: owned Primary first, then 2nd Home / Investment, Sold at bottom
   const orderedProperties = useMemo(() => {
-    const active = (draft.properties || []).filter((p) => p.ownershipStatus !== 'sold');
+    const occRank = (p: CrmProperty) => {
+      const isOwned =
+        p.ownershipStatus === 'owned' || p.ownershipStatus === 'never_financed_owned';
+      if (isOwned && p.occupancy === 'primary') return 0;
+      if (isOwned && p.occupancy === 'second_home') return 1;
+      return 2;
+    };
+    const active = (draft.properties || [])
+      .filter((p) => p.ownershipStatus !== 'sold')
+      .sort((a, b) => occRank(a) - occRank(b));
     const sold = (draft.properties || []).filter((p) => p.ownershipStatus === 'sold');
     return [...active, ...sold];
   }, [draft.properties]);

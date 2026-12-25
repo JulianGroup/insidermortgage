@@ -105,7 +105,7 @@ export const DEFAULT_TAGS: string[] = [
 ];
 
 export type ContactStatus = 'active' | 'archived' | 'prospect';
-export type LoanStatus = 'funded' | 'unfunded_cancelled';
+export type LoanStatus = 'funded' | 'outside_lender' | 'unfunded_cancelled';
 export type LoanCategory = 'Fixed' | 'ARM' | 'HELOC' | '2nd TD' | 'FHA' | 'VA' | 'Reverse' | 'Other';
 export type PropertyOwnershipStatus = 'owned' | 'sold' | 'never_financed_owned' | 'other';
 export type PropertyOccupancy = 'primary' | 'second_home' | 'investment' | 'unknown';
@@ -301,7 +301,13 @@ export interface CrmNote {
 }
 
 export function formatTransactionShortLabel(tx: CrmTransaction): string {
-  const datePart = tx.fundDate || (tx.applicationDate ? `App ${tx.applicationDate}` : 'Unfunded');
+  const datePart =
+    tx.fundDate ||
+    (tx.status === 'outside_lender'
+      ? 'Outside Lender'
+      : tx.applicationDate
+      ? `App ${tx.applicationDate}`
+      : 'Unfunded');
   const street = (tx.propertyAddress || '').split(',')[0].trim();
   const amt =
     tx.loanAmount !== null && tx.loanAmount !== undefined && !Number.isNaN(tx.loanAmount)
@@ -312,7 +318,8 @@ export function formatTransactionShortLabel(tx: CrmTransaction): string {
       ? `${Number(tx.rate).toFixed(3)}%`
       : '';
   const amtRate = amt && rate ? `${amt} @ ${rate}` : amt || rate;
-  return [datePart, street, amtRate, tx.lender].filter(Boolean).join(' · ');
+  const outsideTag = tx.status === 'outside_lender' && tx.fundDate ? '[Outside]' : '';
+  return [outsideTag, datePart, street, amtRate, tx.lender].filter(Boolean).join(' · ');
 }
 
 export function getNoteDisplayDate(note: CrmNote): string {
@@ -407,6 +414,7 @@ export interface CrmIndexEntry {
   reviewFlags: string[];
   hasTrust: boolean;
   fundedCount: number;
+  outsideLoanCount?: number;
   unfundedCount: number;
   lastFundDate: string;
   maxActiveRate: number | null;
@@ -847,15 +855,20 @@ export function buildIndexEntry(c: CrmContact): CrmIndexEntry {
   }
 
   let fundedCount = 0;
+  let outsideLoanCount = 0;
   let unfundedCount = 0;
   let lastFundDate = '';
   let maxActiveRate: number | null = null;
   let hasActiveArmOrHeloc = false;
 
   for (const tx of c.transactions || []) {
-    if (tx.status === 'funded') {
-      fundedCount++;
-      if (tx.fundDate && tx.fundDate > lastFundDate) lastFundDate = tx.fundDate;
+    if (tx.status === 'funded' || tx.status === 'outside_lender') {
+      if (tx.status === 'funded') {
+        fundedCount++;
+        if (tx.fundDate && tx.fundDate > lastFundDate) lastFundDate = tx.fundDate;
+      } else {
+        outsideLoanCount++;
+      }
       if (tx.isActiveLoan) {
         if (typeof tx.rate === 'number' && !Number.isNaN(tx.rate)) {
           if (maxActiveRate === null || tx.rate > maxActiveRate) maxActiveRate = tx.rate;
@@ -896,6 +909,7 @@ export function buildIndexEntry(c: CrmContact): CrmIndexEntry {
     reviewFlags: c.reviewFlags || [],
     hasTrust: Boolean(c.trust?.hasTrust),
     fundedCount,
+    ...(outsideLoanCount > 0 ? { outsideLoanCount } : {}),
     unfundedCount,
     lastFundDate,
     maxActiveRate,

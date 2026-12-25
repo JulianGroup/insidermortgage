@@ -373,7 +373,14 @@ function ContactsWorkspace() {
         if (e.status !== 'archived') return false;
       } else {
         if (e.status === 'archived') return false;
-        if (!includeUnfundedOnly && smartFilter === 'active' && e.fundedCount === 0 && e.unfundedCount > 0 && e.roles.every((r) => r === 'client')) {
+        if (
+          !includeUnfundedOnly &&
+          smartFilter === 'active' &&
+          e.fundedCount === 0 &&
+          !(e.outsideLoanCount && e.outsideLoanCount > 0) &&
+          e.unfundedCount > 0 &&
+          e.roles.every((r) => r === 'client')
+        ) {
           return false;
         }
         if (smartFilter === 'clients' && !e.roles.includes('client')) return false;
@@ -1005,7 +1012,10 @@ function ContactsWorkspace() {
                     {pagedEntries.map((e) => {
                       const checked = selectedIds.includes(e.id);
                       const is55 = (e.dobs || []).some((d) => isAge55Plus(d));
-                      const isUnfundedOnly = e.fundedCount === 0 && e.unfundedCount > 0;
+                      const isUnfundedOnly =
+                        e.fundedCount === 0 &&
+                        !(e.outsideLoanCount && e.outsideLoanCount > 0) &&
+                        e.unfundedCount > 0;
                       return (
                         <tr
                           key={e.id}
@@ -1084,6 +1094,11 @@ function ContactsWorkspace() {
                           <td style={{ padding: '0.6rem 0.7rem', whiteSpace: 'nowrap' }}>
                             <div style={{ fontWeight: 600 }}>
                               {e.fundedCount} funded
+                              {e.outsideLoanCount ? (
+                                <span style={{ color: '#0F766E' }}>
+                                  {' '}· {e.outsideLoanCount} outside
+                                </span>
+                              ) : null}
                               {e.maxActiveRate !== null ? ` · ${fmtRate(e.maxActiveRate)}` : ''}
                             </div>
                             <div style={{ fontSize: '0.74rem', color: '#64748B' }}>

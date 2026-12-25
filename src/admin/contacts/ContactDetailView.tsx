@@ -642,12 +642,20 @@ export default function ContactDetailView({
   const handleAddLoan = (e: React.FormEvent) => {
     e.preventDefault();
     const chosenProp = draft.properties.find((p) => p.id === loanForm.propertyId);
+    const resolvedStatus: CrmTransaction['status'] = loanForm.status || 'funded';
+    const isActiveCapable = resolvedStatus === 'funded' || resolvedStatus === 'outside_lender';
+    const defaultAgent =
+      resolvedStatus === 'outside_lender'
+        ? 'Outside Lender'
+        : draft.primaryAgent || 'Rakesh Jain';
     const newTx: CrmTransaction = {
       id: makeId('tx'),
-      sourceFilename: loanForm.sourceFilename || 'Manual Entry',
-      status: loanForm.status || 'funded',
-      agent: loanForm.agent || draft.primaryAgent || 'Rakesh Jain',
-      agentRaw: loanForm.agent || draft.primaryAgent || 'Rakesh Jain',
+      sourceFilename:
+        loanForm.sourceFilename ||
+        (resolvedStatus === 'outside_lender' ? 'Outside Lender' : 'Manual Entry'),
+      status: resolvedStatus,
+      agent: (loanForm.agent || '').trim() || defaultAgent,
+      agentRaw: (loanForm.agent || '').trim() || defaultAgent,
       propertyId: loanForm.propertyId || '',
       propertyAddress:
         loanForm.propertyAddress ||
@@ -668,11 +676,11 @@ export default function ContactDetailView({
         (loanForm.loanAmount && loanForm.appraisedValue
           ? Math.round((loanForm.loanAmount / loanForm.appraisedValue) * 10000) / 100
           : null),
-      fundDate: loanForm.fundDate || '',
+      fundDate: isActiveCapable ? loanForm.fundDate || '' : '',
       applicationDate: loanForm.applicationDate || '',
       impounds: Boolean(loanForm.impounds),
       borrowerNames: draft.displayName,
-      isActiveLoan: Boolean(loanForm.isActiveLoan),
+      isActiveLoan: isActiveCapable ? Boolean(loanForm.isActiveLoan) : false,
       notes: loanForm.notes || '',
     };
     updateDraft((prev) => {
@@ -683,10 +691,15 @@ export default function ContactDetailView({
         nextTags = nextTags.filter((t) => t !== 'Unfunded Only');
         if (!nextTags.includes('Past Client')) nextTags.push('Past Client');
       }
+      const nextAgents =
+        resolvedStatus === 'outside_lender'
+          ? prev.agents || []
+          : [...new Set([...(prev.agents || []), newTx.agent].filter(Boolean))];
       return {
         ...prev,
         transactions: nextTxs,
         tags: nextTags,
+        agents: nextAgents,
       };
     });
     setAddingLoan(false);
@@ -780,7 +793,7 @@ export default function ContactDetailView({
     setTab('loans');
     setSelectedPropertyFilter('all');
     if (target) {
-      if (target.status !== 'funded') setShowUnfunded(true);
+      if (target.status === 'unfunded_cancelled') setShowUnfunded(true);
       startEditLoan(target, false);
     }
   };
@@ -790,6 +803,7 @@ export default function ContactDetailView({
     if (!editingLoanId) return;
     const chosenProp = draft.properties.find((p) => p.id === editLoanForm.propertyId);
     const resolvedStatus: CrmTransaction['status'] = editLoanForm.status || 'funded';
+    const isActiveCapable = resolvedStatus === 'funded' || resolvedStatus === 'outside_lender';
     const resolvedAmount = editLoanForm.loanAmount ?? null;
     const resolvedAv = editLoanForm.appraisedValue ?? null;
     const computedLtv =
@@ -805,7 +819,7 @@ export default function ContactDetailView({
         return {
           ...tx,
           status: resolvedStatus,
-          fundDate: resolvedStatus === 'funded' ? editLoanForm.fundDate || '' : '',
+          fundDate: isActiveCapable ? editLoanForm.fundDate || '' : '',
           applicationDate: editLoanForm.applicationDate || '',
           loanAmount: resolvedAmount,
           rate: editLoanForm.rate ?? null,
@@ -813,7 +827,11 @@ export default function ContactDetailView({
           program: editLoanForm.program || '',
           loanCategory: (editLoanForm.loanCategory as LoanCategory) || tx.loanCategory || 'Fixed',
           lender: editLoanForm.lender || '',
-          agent: editLoanForm.agent || tx.agent || prev.primaryAgent || 'Rakesh Jain',
+          agent:
+            (editLoanForm.agent || '').trim() ||
+            (resolvedStatus === 'outside_lender'
+              ? 'Outside Lender'
+              : tx.agent || prev.primaryAgent || 'Rakesh Jain'),
           propertyId: editLoanForm.propertyId ?? tx.propertyId,
           propertyAddress:
             chosenProp
@@ -824,7 +842,7 @@ export default function ContactDetailView({
           appraisedValue: resolvedAv,
           ltv: computedLtv,
           impounds: Boolean(editLoanForm.impounds),
-          isActiveLoan: resolvedStatus === 'funded' ? Boolean(editLoanForm.isActiveLoan) : false,
+          isActiveLoan: isActiveCapable ? Boolean(editLoanForm.isActiveLoan) : false,
           notes: editLoanForm.notes || '',
         };
       });
@@ -841,7 +859,10 @@ export default function ContactDetailView({
         nextTags = nextTags.filter((t) => t !== 'Unfunded Only');
         if (!nextTags.includes('Past Client')) nextTags.push('Past Client');
       }
-      const nextAgents = [...new Set([...(prev.agents || []), editLoanForm.agent || ''].filter(Boolean))];
+      const nextAgents =
+        resolvedStatus === 'outside_lender'
+          ? prev.agents || []
+          : [...new Set([...(prev.agents || []), editLoanForm.agent || ''].filter(Boolean))];
       return {
         ...prev,
         transactions: nextTxs,
@@ -1362,15 +1383,20 @@ export default function ContactDetailView({
   }, [orderedProperties, draft.transactions, txMatchesProperty]);
 
   const fundedLoans = (draft.transactions || []).filter((t) => t.status === 'funded');
-  const unfundedLoans = (draft.transactions || []).filter((t) => t.status !== 'funded');
+  const outsideLoans = (draft.transactions || []).filter((t) => t.status === 'outside_lender');
+  const unfundedLoans = (draft.transactions || []).filter((t) => t.status === 'unfunded_cancelled');
 
   const propertyFilteredLoans = useMemo(
     () => (draft.transactions || []).filter((t) => txMatchesProperty(t, selectedPropertyFilter)),
     [draft.transactions, selectedPropertyFilter, txMatchesProperty]
   );
-  const filteredFundedLoans = propertyFilteredLoans.filter((t) => t.status === 'funded');
-  const filteredUnfundedLoans = propertyFilteredLoans.filter((t) => t.status !== 'funded');
-  const visibleLoans = showUnfunded ? propertyFilteredLoans : filteredFundedLoans;
+  const filteredDisplayLoans = propertyFilteredLoans.filter(
+    (t) => t.status === 'funded' || t.status === 'outside_lender'
+  );
+  const filteredUnfundedLoans = propertyFilteredLoans.filter(
+    (t) => t.status === 'unfunded_cancelled'
+  );
+  const visibleLoans = showUnfunded ? propertyFilteredLoans : filteredDisplayLoans;
 
   return (
     <div>
@@ -2131,7 +2157,7 @@ export default function ContactDetailView({
           [
             ['people', `People & Household (${draft.members.length})`],
             ['properties', `Properties & Holdings (${draft.properties.length})`],
-            ['loans', `Loan & Refi History (${fundedLoans.length} funded${unfundedLoans.length ? ` · ${unfundedLoans.length} unfunded` : ''})`],
+            ['loans', `Loan & Refi History (${fundedLoans.length} funded${outsideLoans.length ? ` · ${outsideLoans.length} outside` : ''}${unfundedLoans.length ? ` · ${unfundedLoans.length} unfunded` : ''})`],
             ['connections', `Connections & Referrals (${draft.connections.length})`],
             ['notes', `Notes & Activity (${draft.notes.length})`],
           ] as [DetailTab, string][]
@@ -2979,7 +3005,9 @@ export default function ContactDetailView({
                 const isFirstSoldAfterActive =
                   prop.ownershipStatus === 'sold' && idx === activeCount && activeCount > 0;
                 const propAllLoans = (draft.transactions || []).filter((t) => txMatchesProperty(t, prop.id));
-                const propLoans = propAllLoans.filter((t) => showUnfunded || t.status === 'funded');
+                const propLoans = propAllLoans.filter(
+                  (t) => showUnfunded || t.status !== 'unfunded_cancelled'
+                );
                 return (
                   <React.Fragment key={prop.id}>
                   {isFirstSoldAfterActive && (
@@ -3791,7 +3819,7 @@ export default function ContactDetailView({
                               .slice(0, 4)
                               .map(
                                 (l) =>
-                                  `${l.fundDate || 'Unfunded'} · ${fmtCurrency(l.loanAmount)} @ ${fmtRate(l.rate)} (${l.program || l.loanCategory})${l.isActiveLoan ? ' [Active]' : ''}`
+                                  `${l.fundDate || (l.status === 'outside_lender' ? 'Outside' : 'Unfunded')} · ${fmtCurrency(l.loanAmount)} @ ${fmtRate(l.rate)}${l.piPayment ? ` (P&I ${fmtCurrency(l.piPayment)})` : ''} (${l.program || l.loanCategory})${l.status === 'outside_lender' ? ' [Outside]' : ''}${l.isActiveLoan ? ' [Active]' : ''}`
                               )
                               .join('  |  ')
                           : `${propAllLoans.length} unfunded / cancelled`}
@@ -3884,7 +3912,7 @@ export default function ContactDetailView({
                   setAddingLoan(!addingLoan);
                 }}
               >
-                {addingLoan ? 'Close Form' : '+ Add Funded / Unfunded Loan'}
+                {addingLoan ? 'Close Form' : '+ Add Loan'}
               </button>
             </div>
           </div>
@@ -3893,8 +3921,11 @@ export default function ContactDetailView({
             <form
               onSubmit={handleAddLoan}
               style={{
-                background: '#F8FAFC',
-                border: '1px solid #CBD5E1',
+                background: loanForm.status === 'outside_lender' ? '#F0FDFA' : '#F8FAFC',
+                border:
+                  loanForm.status === 'outside_lender'
+                    ? '1px solid #99F6E4'
+                    : '1px solid #CBD5E1',
                 borderRadius: '10px',
                 padding: '1rem',
                 marginBottom: '1rem',
@@ -3906,16 +3937,37 @@ export default function ContactDetailView({
                   <select
                     style={{ ...crmStyles.select, width: '100%' }}
                     value={loanForm.status || 'funded'}
-                    onChange={(e) =>
-                      setLoanForm({ ...loanForm, status: e.target.value as CrmTransaction['status'] })
-                    }
+                    onChange={(e) => {
+                      const nextStatus = e.target.value as CrmTransaction['status'];
+                      const defaultOwnerAgent = draft.primaryAgent || 'Rakesh Jain';
+                      const nextAgent =
+                        nextStatus === 'outside_lender'
+                          ? !loanForm.agent || loanForm.agent === defaultOwnerAgent
+                            ? 'Outside Lender'
+                            : loanForm.agent
+                          : loanForm.agent === 'Outside Lender'
+                          ? defaultOwnerAgent
+                          : loanForm.agent || defaultOwnerAgent;
+                      setLoanForm({
+                        ...loanForm,
+                        status: nextStatus,
+                        agent: nextAgent,
+                        isActiveLoan:
+                          nextStatus === 'unfunded_cancelled'
+                            ? false
+                            : loanForm.isActiveLoan ?? true,
+                      });
+                    }}
                   >
-                    <option value="funded">Funded</option>
+                    <option value="funded">Funded (Insider Mortgage)</option>
+                    <option value="outside_lender">Outside Lender (Held Elsewhere)</option>
                     <option value="unfunded_cancelled">Unfunded / Cancelled</option>
                   </select>
                 </div>
                 <div>
-                  <label style={crmStyles.label}>Fund Date</label>
+                  <label style={crmStyles.label}>
+                    {loanForm.status === 'outside_lender' ? 'Close / Origination Date' : 'Fund Date'}
+                  </label>
                   <input
                     type="date"
                     style={crmStyles.input}
@@ -3959,6 +4011,24 @@ export default function ContactDetailView({
                   />
                 </div>
                 <div>
+                  <label style={crmStyles.label}>P&amp;I Payment ($)</label>
+                  <NumericFormat
+                    style={crmStyles.input}
+                    thousandSeparator=","
+                    decimalScale={0}
+                    allowNegative={false}
+                    placeholder="e.g. 4,250"
+                    value={loanForm.piPayment ?? ''}
+                    onValueChange={(v, src) => {
+                      if (src.source !== 'event') return;
+                      setLoanForm({
+                        ...loanForm,
+                        piPayment: v.floatValue !== undefined ? v.floatValue : null,
+                      });
+                    }}
+                  />
+                </div>
+                <div>
                   <label style={crmStyles.label}>Category</label>
                   <select
                     style={{ ...crmStyles.select, width: '100%' }}
@@ -3990,13 +4060,19 @@ export default function ContactDetailView({
                   <label style={crmStyles.label}>Lender</label>
                   <input
                     style={crmStyles.input}
-                    placeholder="e.g. UWM, Pennymac"
+                    placeholder={
+                      loanForm.status === 'outside_lender'
+                        ? 'e.g. Chase, Rocket, BofA'
+                        : 'e.g. UWM, Pennymac'
+                    }
                     value={loanForm.lender || ''}
                     onChange={(e) => setLoanForm({ ...loanForm, lender: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label style={crmStyles.label}>Lead Agent</label>
+                  <label style={crmStyles.label}>
+                    {loanForm.status === 'outside_lender' ? 'Originator / Note' : 'Lead Agent'}
+                  </label>
                   <input
                     style={crmStyles.input}
                     value={loanForm.agent || ''}
@@ -4036,15 +4112,27 @@ export default function ContactDetailView({
                   />
                 </div>
               </div>
-              <div style={{ marginTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.84rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(loanForm.isActiveLoan)}
-                    onChange={(e) => setLoanForm({ ...loanForm, isActiveLoan: e.target.checked })}
-                  />
-                  Mark as Active Current Loan (included in Rate Watch)
-                </label>
+              <div style={{ marginTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                  {loanForm.status !== 'unfunded_cancelled' && (
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(loanForm.isActiveLoan)}
+                        onChange={(e) => setLoanForm({ ...loanForm, isActiveLoan: e.target.checked })}
+                      />
+                      Active Current Loan (included in Rate Watch)
+                    </label>
+                  )}
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.84rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(loanForm.impounds)}
+                      onChange={(e) => setLoanForm({ ...loanForm, impounds: e.target.checked })}
+                    />
+                    Impounds
+                  </label>
+                </div>
                 <button type="submit" style={crmStyles.btnPrimary}>
                   Add Loan to History
                 </button>
@@ -4054,7 +4142,7 @@ export default function ContactDetailView({
 
           {visibleLoans.length === 0 ? (
             <div style={{ padding: '1.5rem', textAlign: 'center', color: '#64748B' }}>
-              No funded loans to display{selectedPropertyFilter !== 'all' ? ' for this property' : ''}.
+              No funded or outside-lender loans to display{selectedPropertyFilter !== 'all' ? ' for this property' : ''}.
               {filteredUnfundedLoans.length > 0 && !showUnfunded && (
                 <button
                   type="button"
@@ -4082,7 +4170,8 @@ export default function ContactDetailView({
                 </thead>
                 <tbody>
                   {visibleLoans.map((tx) => {
-                    const isUnfunded = tx.status !== 'funded';
+                    const isUnfunded = tx.status === 'unfunded_cancelled';
+                    const isOutside = tx.status === 'outside_lender';
                     const isEditing = editingLoanId === tx.id;
                     return (
                       <React.Fragment key={tx.id}>
@@ -4090,12 +4179,23 @@ export default function ContactDetailView({
                         style={{
                           borderBottom: isEditing ? 'none' : '1px solid #E2E8F0',
                           opacity: isUnfunded && !isEditing ? 0.68 : 1,
-                          background: isEditing ? '#FFFBEB' : isUnfunded ? '#F8FAFC' : '#FFFFFF',
+                          background: isEditing
+                            ? '#FFFBEB'
+                            : isOutside
+                            ? '#F0FDFA'
+                            : isUnfunded
+                            ? '#F8FAFC'
+                            : '#FFFFFF',
                         }}
                       >
                         <td style={{ padding: '0.55rem 0.65rem', whiteSpace: 'nowrap' }}>
                           <div style={{ fontWeight: 600 }}>
-                            {tx.fundDate || (isUnfunded ? 'Unfunded' : 'Funded (no date)')}
+                            {tx.fundDate ||
+                              (isOutside
+                                ? 'Outside Lender'
+                                : isUnfunded
+                                ? 'Unfunded'
+                                : 'Funded (no date)')}
                           </div>
                           {tx.applicationDate && (
                             <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
@@ -4123,7 +4223,21 @@ export default function ContactDetailView({
                           {fmtRate(tx.rate)}
                         </td>
                         <td style={{ padding: '0.55rem 0.65rem' }}>
-                          <div>{tx.program || tx.loanCategory}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                            <span>{tx.program || tx.loanCategory}</span>
+                            {isOutside && (
+                              <span
+                                style={{
+                                  ...crmStyles.badge,
+                                  background: '#CCFBF1',
+                                  color: '#0F766E',
+                                  fontSize: '0.7rem',
+                                }}
+                              >
+                                Outside Lender
+                              </span>
+                            )}
+                          </div>
                           <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
                             {tx.loanCategory}
                             {tx.lender ? ` · ${tx.lender}` : ''}
@@ -4175,15 +4289,30 @@ export default function ContactDetailView({
                                 style={{
                                   padding: '0.2rem 0.5rem',
                                   borderRadius: '999px',
-                                  border: 'none',
+                                  border: isOutside && tx.isActiveLoan ? '1px solid #5EEAD4' : 'none',
                                   cursor: 'pointer',
                                   fontSize: '0.74rem',
                                   fontWeight: 700,
-                                  background: tx.isActiveLoan ? '#DCFCE7' : '#F1F5F9',
-                                  color: tx.isActiveLoan ? '#166534' : '#64748B',
+                                  background: tx.isActiveLoan
+                                    ? isOutside
+                                      ? '#CCFBF1'
+                                      : '#DCFCE7'
+                                    : '#F1F5F9',
+                                  color: tx.isActiveLoan
+                                    ? isOutside
+                                      ? '#0F766E'
+                                      : '#166534'
+                                    : '#64748B',
                                 }}
+                                title="Click to toggle Active / Paid Off (Active loans feed Rate Watch)"
                               >
-                                {tx.isActiveLoan ? 'Active' : 'Paid Off'}
+                                {isOutside
+                                  ? tx.isActiveLoan
+                                    ? 'Outside · Active'
+                                    : 'Outside · Paid Off'
+                                  : tx.isActiveLoan
+                                  ? 'Active'
+                                  : 'Paid Off'}
                               </button>
                             )}
                             <button
@@ -4236,7 +4365,7 @@ export default function ContactDetailView({
                                   Edit Loan Transaction {tx.sourceFilename ? `(${tx.sourceFilename})` : ''}
                                 </strong>
                                 <span style={{ fontSize: '0.76rem', color: '#78350F' }}>
-                                  Switch Status to &ldquo;Funded&rdquo; &amp; enter Fund Date, then click Apply &amp; Save Changes.
+                                  Set Status to &ldquo;Funded&rdquo; or &ldquo;Outside Lender&rdquo;, then click Apply &amp; Save Changes.
                                 </span>
                               </div>
                               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.55rem' }}>
@@ -4250,11 +4379,15 @@ export default function ContactDetailView({
                                       setEditLoanForm({
                                         ...editLoanForm,
                                         status: nextStatus,
-                                        isActiveLoan: nextStatus === 'funded' ? editLoanForm.isActiveLoan ?? true : false,
+                                        isActiveLoan:
+                                          nextStatus === 'funded' || nextStatus === 'outside_lender'
+                                            ? editLoanForm.isActiveLoan ?? true
+                                            : false,
                                       });
                                     }}
                                   >
-                                    <option value="funded">Funded</option>
+                                    <option value="funded">Funded (Insider Mortgage)</option>
+                                    <option value="outside_lender">Outside Lender (Held Elsewhere)</option>
                                     <option value="unfunded_cancelled">Unfunded / Cancelled</option>
                                   </select>
                                 </div>
@@ -4426,7 +4559,8 @@ export default function ContactDetailView({
 
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginTop: '0.7rem' }}>
                                 <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.82rem' }}>
-                                  {editLoanForm.status === 'funded' && (
+                                  {(editLoanForm.status === 'funded' ||
+                                    editLoanForm.status === 'outside_lender') && (
                                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
                                       <input
                                         type="checkbox"

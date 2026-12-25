@@ -116,6 +116,22 @@ export const CRM_HELP_GUIDES: CrmHelpGuide[] = [
     actions: ['open_ssn_vault', 'open_cleanup_tab'],
   },
   {
+    id: 'outside-lender-loans',
+    title: 'Track a Client’s Loan Held With Another Lender (Outside Lender)',
+    category: 'Loans & Refinances',
+    contexts: ['loans', 'properties', 'directory'],
+    keywords: ['outside lender', 'another lender', 'other lender', 'held elsewhere', 'competitor', 'pi payment', 'p&i', 'rate watch', 'refinance elsewhere'],
+    summary: 'Record a property’s current rate, loan amount, and P&I payment held at another lender so it feeds Rate Watch without inflating Insider Mortgage funded counts.',
+    steps: [
+      'First make sure the property exists under "Properties & Holdings" (if Insider Mortgage never financed it, click "+ Add Property" and set Ownership Status to "Owned (Never Financed by Us)").',
+      'Open "Loan & Refi History" and click "+ Add Loan".',
+      'Set Status to "Outside Lender (Held Elsewhere)", pick the Property, and enter the Lender (e.g. Chase, Rocket), Loan Amount, Rate (x.xxx%), P&I Payment ($), and Close Date.',
+      'Leave "Active Current Loan" checked so this loan feeds the Directory’s "Rate Watch" and "ARM / HELOC" filters for future refinance outreach.',
+      'Outside Lender rows appear with a teal "Outside · Active" pill and count separately from your Insider Mortgage funded loan total. Click "Save Changes *" to save.',
+    ],
+    actions: ['goto_tab_loans', 'goto_tab_properties', 'filter_rate_watch'],
+  },
+  {
     id: 'mark-unfunded-funded',
     title: 'Mark an Unfunded Loan as Funded & Edit Loan Details',
     category: 'Loans & Refinances',

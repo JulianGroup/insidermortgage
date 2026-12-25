@@ -284,7 +284,41 @@ describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active
     // Index entry reflects active rate 3.75% (not 7.25% cancelled or 6.5% paid-off)
     const idx = buildIndexEntry(hh);
     expect(idx.fundedCount).toBe(2);
+    expect(idx.outsideLoanCount).toBeUndefined();
     expect(idx.unfundedCount).toBe(1);
     expect(idx.maxActiveRate).toBe(3.75);
+
+    // Adding an active Outside Lender loan (held elsewhere) should feed Rate Watch & ARM/HELOC
+    // without inflating Insider Mortgage's fundedCount
+    hh.transactions.push({
+      id: 'tx_outside_1',
+      sourceFilename: 'Outside Lender',
+      status: 'outside_lender',
+      agent: 'Outside Lender',
+      agentRaw: 'Outside Lender',
+      propertyId: 'prop_primary_other',
+      propertyAddress: '200 Oak Ave, San Diego, CA, 92130',
+      lender: 'Chase',
+      loanAmount: 950000,
+      rate: 7.125,
+      program: '7/6 SOFR ARM',
+      loanCategory: 'ARM',
+      piPayment: 6400,
+      appraisedValue: 1400000,
+      ltv: 67.86,
+      fundDate: '2025-11-15',
+      applicationDate: '',
+      impounds: false,
+      borrowerNames: hh.displayName,
+      isActiveLoan: true,
+      notes: 'Refinanced primary elsewhere',
+    });
+
+    const idxWithOutside = buildIndexEntry(hh);
+    expect(idxWithOutside.fundedCount).toBe(2);
+    expect(idxWithOutside.outsideLoanCount).toBe(1);
+    expect(idxWithOutside.unfundedCount).toBe(1);
+    expect(idxWithOutside.maxActiveRate).toBe(7.125);
+    expect(idxWithOutside.hasActiveArmOrHeloc).toBe(true);
   }, 15_000);
 });

@@ -39,6 +39,7 @@ import type { HelpActionDef, HelpScreenContext } from './crmHelpKnowledge';
 
 type MainTab = 'directory' | 'leads' | 'cleanup';
 type SmartFilter =
+  | 'wip'
   | 'active'
   | 'clients'
   | 'partners'
@@ -98,8 +99,8 @@ function ContactsWorkspace() {
   const [selectedContact, setSelectedContact] = useState<CrmContact | null>(null);
   const [loadingContact, setLoadingContact] = useState(false);
 
-  // Filters
-  const [smartFilter, setSmartFilter] = useState<SmartFilter>('active');
+  // Filters (default to WIP — Work in Progress)
+  const [smartFilter, setSmartFilter] = useState<SmartFilter>('wip');
   const [search, setSearch] = useState('');
   const [agentFilter, setAgentFilter] = useState('all');
   const [roleFilter, setRoleFilter] = useState<string>('all');
@@ -243,6 +244,10 @@ function ContactsWorkspace() {
         setMainTab('directory');
       };
       switch (act.id) {
+        case 'filter_wip':
+          goDirectory();
+          setSmartFilter('wip');
+          break;
         case 'filter_active':
           goDirectory();
           setSmartFilter('active');
@@ -367,12 +372,16 @@ function ContactsWorkspace() {
     const todayIso = new Date().toISOString().slice(0, 10);
     const in60Days = new Date(Date.now() + 60 * 86400 * 1000).toISOString().slice(0, 10);
 
-    return entries.filter((e) => {
+    const list = entries.filter((e) => {
       // Smart filter bucket
       if (smartFilter === 'archived') {
         if (e.status !== 'archived') return false;
       } else {
         if (e.status === 'archived') return false;
+        // On WIP view: show WIP-tagged contacts when browsing; auto-search all active contacts when typing
+        if (smartFilter === 'wip' && !q) {
+          if (!(e.tags || []).includes('WIP')) return false;
+        }
         if (
           !includeUnfundedOnly &&
           smartFilter === 'active' &&
@@ -435,6 +444,21 @@ function ContactsWorkspace() {
 
       return true;
     });
+
+    // On WIP view: sort most recently updated first (or boost WIP matches to top when searching)
+    if (smartFilter === 'wip') {
+      return [...list].sort((a, b) => {
+        const aWip = (a.tags || []).includes('WIP') ? 0 : 1;
+        const bWip = (b.tags || []).includes('WIP') ? 0 : 1;
+        if (aWip !== bWip) return aWip - bWip;
+        if (!q) {
+          return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+        }
+        return a.displayName.localeCompare(b.displayName);
+      });
+    }
+
+    return list;
   }, [
     entries,
     smartFilter,
@@ -460,6 +484,7 @@ function ContactsWorkspace() {
 
   // Summary metrics
   const stats = useMemo(() => {
+    let wipCount = 0;
     let activeClients = 0;
     let partners = 0;
     let fundedTotal = 0;
@@ -471,6 +496,7 @@ function ContactsWorkspace() {
         archivedCount++;
         continue;
       }
+      if ((e.tags || []).includes('WIP')) wipCount++;
       if (e.roles.includes('client')) activeClients++;
       if (e.roles.some((r) => r !== 'client')) partners++;
       fundedTotal += e.fundedCount || 0;
@@ -478,7 +504,7 @@ function ContactsWorkspace() {
       if (e.reviewFlags?.length) reviewCount++;
     }
     const newLeads = leads.filter((l) => (l.leadStatus || 'new') === 'new').length;
-    return { activeClients, partners, fundedTotal, age55Count, reviewCount, archivedCount, newLeads };
+    return { wipCount, activeClients, partners, fundedTotal, age55Count, reviewCount, archivedCount, newLeads };
   }, [entries, leads]);
 
   const handleExportCsv = () => {
@@ -805,6 +831,7 @@ function ContactsWorkspace() {
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
             {(
               [
+                ['wip', `WIP (${stats.wipCount.toLocaleString()})`],
                 ['active', 'All Active'],
                 ['clients', 'Clients'],
                 ['partners', 'Agents & Vendors'],
@@ -984,11 +1011,37 @@ function ContactsWorkspace() {
                 </button>
               </div>
             </div>
+          ) : smartFilter === 'wip' && !search.trim() && filteredEntries.length === 0 ? (
+            <div style={{ padding: '2.25rem 1.5rem', textAlign: 'center', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '10px' }}>
+              <h3 style={{ margin: '0 0 0.45rem', color: '#92400E', fontSize: '1.05rem' }}>
+                Work in Progress (WIP) is clear
+              </h3>
+              <p style={{ color: '#78350F', maxWidth: '520px', margin: '0 auto 1rem', fontSize: '0.88rem', lineHeight: 1.5 }}>
+                Type any name, address, email, or phone in the search box above (it searches all active contacts automatically),
+                then toggle the <strong>WIP</strong> tag on any contact to pin them to this default workbench.
+              </p>
+              <button
+                type="button"
+                style={crmStyles.btnPrimary}
+                onClick={() => setSmartFilter('active')}
+              >
+                View All Active Contacts
+              </button>
+            </div>
           ) : (
             <>
-              <div style={{ fontSize: '0.82rem', color: '#64748B', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <div style={{ fontSize: '0.82rem', color: '#64748B', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
                 <span>
                   Showing {pagedEntries.length} of {filteredEntries.length.toLocaleString()} matching households
+                  {smartFilter === 'wip' && search.trim() ? (
+                    <span style={{ marginLeft: '0.45rem', color: '#92400E', fontWeight: 600 }}>
+                      · Searching all active contacts (clear search to return to WIP)
+                    </span>
+                  ) : smartFilter === 'wip' ? (
+                    <span style={{ marginLeft: '0.45rem', color: '#92400E', fontWeight: 600 }}>
+                      · Sorted by most recently updated
+                    </span>
+                  ) : null}
                 </span>
                 <span>
                   Page {page} of {totalPages}
@@ -1111,6 +1164,19 @@ function ContactsWorkspace() {
                           </td>
                           <td style={{ padding: '0.6rem 0.7rem' }}>
                             <div style={{ display: 'flex', gap: '0.28rem', flexWrap: 'wrap' }}>
+                              {(e.tags || []).includes('WIP') && (
+                                <span
+                                  style={{
+                                    ...crmStyles.badge,
+                                    background: '#FEF3C7',
+                                    color: '#92400E',
+                                    border: '1px solid #F59E0B',
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  WIP
+                                </span>
+                              )}
                               {e.familyGroup && (
                                 <button
                                   type="button"

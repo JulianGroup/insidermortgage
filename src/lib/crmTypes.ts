@@ -93,6 +93,7 @@ export const DEFAULT_HOBBIES: string[] = [
 ];
 
 export const DEFAULT_TAGS: string[] = [
+  'WIP',
   'VIP',
   'Past Client',
   'Refi Watch',

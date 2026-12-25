@@ -23,6 +23,7 @@ export type HelpScreenContext =
   | 'vendor';
 
 export type HelpActionId =
+  | 'filter_wip'
   | 'filter_active'
   | 'filter_clients'
   | 'filter_partners'
@@ -71,6 +72,7 @@ export interface CrmHelpGuide {
 }
 
 export const HELP_ACTION_CATALOG: Record<HelpActionId, HelpActionDef> = {
+  filter_wip: { id: 'filter_wip', label: 'Show WIP (Work in Progress)' },
   filter_active: { id: 'filter_active', label: 'Show All Active Contacts' },
   filter_clients: { id: 'filter_clients', label: 'Show All Clients' },
   filter_partners: { id: 'filter_partners', label: 'Show Agents & Vendors' },
@@ -286,11 +288,12 @@ export const CRM_HELP_GUIDES: CrmHelpGuide[] = [
     keywords: ['rate watch', '55+', 'reverse', 'heloc', 'arm', 'insurance renewal', 'follow up', 'filter', 'search', 'csv'],
     summary: 'Instantly segment your entire database for refinance calls, Reverse HELOC 55+ outreach, or renewal check-ins.',
     steps: [
-      'Use the filter pills at the top of the Directory: "Rate Watch ≥ 6.250%" (adjustable), "Age 55+", "ARM / HELOC", "Insurance Renewing ≤ 60d", and "Follow-Ups Due".',
-      'The search box matches names, former/maiden names, Family Group names, non-client family members, emails, phones, addresses, companies, hobbies, and tags.',
+      'The Contact Directory defaults to "WIP" (Work in Progress) sorted by most recently updated — toggle the amber "WIP" tag on any contact record to pin or unpin them from your active workbench. Typing in the Search box automatically searches all active contacts.',
+      'Use the other Smart Filter pills: "Rate Watch ≥ 6.250%" (adjustable), "Age 55+", "ARM / HELOC", "Insurance Renewing ≤ 60d", and "Follow-Ups Due".',
+      'The search box matches names, nicknames, former/maiden names, Family Group names, non-client family members, emails, phones, addresses, companies, hobbies, and tags.',
       'Click "Export CSV (No SSN)" to export whatever filtered view you are currently looking at (SSNs are strictly excluded).',
     ],
-    actions: ['filter_rate_watch', 'filter_age_55', 'filter_arm_heloc', 'filter_ins_renewal', 'filter_follow_ups'],
+    actions: ['filter_wip', 'filter_rate_watch', 'filter_age_55', 'filter_arm_heloc', 'filter_ins_renewal', 'filter_follow_ups'],
   },
   {
     id: 'lo-dropdown-zero-rows',

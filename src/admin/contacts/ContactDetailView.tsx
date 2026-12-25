@@ -522,10 +522,12 @@ export default function ContactDetailView({
     () => [...new Set([...DEFAULT_HOBBIES, ...customHobbies])].sort(),
     [customHobbies]
   );
-  const allTags = useMemo(
-    () => [...new Set([...DEFAULT_TAGS, ...customTags])].sort(),
-    [customTags]
-  );
+  const allTags = useMemo(() => {
+    const rest = [...new Set([...DEFAULT_TAGS, ...customTags])]
+      .filter((t) => t !== 'WIP')
+      .sort();
+    return ['WIP', ...rest];
+  }, [customTags]);
 
   const hasNonClientRole = useMemo(
     () => (draft.roles || []).some((r) => r !== 'client'),
@@ -1939,20 +1941,40 @@ export default function ContactDetailView({
           <span style={{ fontSize: '0.76rem', fontWeight: 600, color: '#64748B' }}>Tags:</span>
           {allTags.map((t) => {
             const on = (draft.tags || []).includes(t);
+            const isWip = t === 'WIP';
             return (
               <button
                 key={t}
                 type="button"
+                title={isWip ? 'Mark as Work in Progress (appears on default WIP view)' : undefined}
                 onClick={() => toggleTag(t)}
                 style={{
                   padding: '0.18rem 0.55rem',
                   borderRadius: '999px',
                   fontSize: '0.74rem',
-                  fontWeight: 600,
+                  fontWeight: isWip ? 700 : 600,
                   cursor: 'pointer',
-                  border: on ? '1px solid #060A2D' : '1px solid #E2E8F0',
-                  background: on ? '#EEF2FF' : '#FFFFFF',
-                  color: on ? '#1E3A8A' : '#64748B',
+                  border: isWip
+                    ? on
+                      ? '1px solid #B45309'
+                      : '1px solid #F59E0B'
+                    : on
+                    ? '1px solid #060A2D'
+                    : '1px solid #E2E8F0',
+                  background: isWip
+                    ? on
+                      ? '#FEF3C7'
+                      : '#FFFBEB'
+                    : on
+                    ? '#EEF2FF'
+                    : '#FFFFFF',
+                  color: isWip
+                    ? on
+                      ? '#92400E'
+                      : '#B45309'
+                    : on
+                    ? '#1E3A8A'
+                    : '#64748B',
                 }}
               >
                 {on ? '✓ ' : ''}

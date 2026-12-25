@@ -13,6 +13,7 @@ import {
   buildIndexEntry,
   computeAge,
   createEmptyHoa,
+  estimateCurrentLoanBalance,
   getHoaState,
   getNoteDisplayDate,
   isAge55Plus,
@@ -321,4 +322,116 @@ describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active
     expect(idxWithOutside.maxActiveRate).toBe(7.125);
     expect(idxWithOutside.hasActiveArmOrHeloc).toBe(true);
   }, 15_000);
+
+  it('estimates current balance from P&I (amortizing & I/O), fallback term, and skips HELOCs', () => {
+    const refDate = new Date(2026, 11, 25); // Dec 25, 2026
+
+    // 1. Exact 30-yr amortizing 5yr ARM from P&I ($980k @ 2.500%, P&I $3,872, funded 2022-07-13)
+    const armEst = estimateCurrentLoanBalance(
+      {
+        status: 'outside_lender',
+        isActiveLoan: true,
+        loanCategory: 'ARM',
+        loanAmount: 980_000,
+        rate: 2.5,
+        piPayment: 3872,
+        fundDate: '2022-07-13',
+        program: '5yr ARM',
+      },
+      refDate
+    );
+    expect(armEst).not.toBeNull();
+    expect(armEst!.paymentsMade).toBe(52);
+    expect(armEst!.firstPaymentDate).toBe('2022-09-01');
+    expect(armEst!.method).toBe('from_pi');
+    expect(armEst!.scheduleLabel).toBe('30-yr schedule');
+    expect(armEst!.armResetPassed).toBe(false);
+    expect(armEst!.balance).toBeGreaterThan(878_000);
+    expect(armEst!.balance).toBeLessThan(881_000);
+
+    // 2. Interest-Only auto-detected when P&I matches monthly interest ($2,042)
+    const ioEst = estimateCurrentLoanBalance(
+      {
+        status: 'outside_lender',
+        isActiveLoan: true,
+        loanCategory: 'Fixed',
+        loanAmount: 980_000,
+        rate: 2.5,
+        piPayment: 2042,
+        fundDate: '2022-07-13',
+        program: '30 yr I/O',
+      },
+      refDate
+    );
+    expect(ioEst?.method).toBe('interest_only');
+    expect(ioEst?.balance).toBe(980_000);
+
+    // 3. Blank P&I falls back to program term (15-yr Fixed)
+    const fifteenEst = estimateCurrentLoanBalance(
+      {
+        status: 'funded',
+        isActiveLoan: true,
+        loanCategory: 'Fixed',
+        loanAmount: 500_000,
+        rate: 3.0,
+        piPayment: null,
+        fundDate: '2021-10-15',
+        program: '15 Year Fix Conforming',
+      },
+      refDate
+    );
+    expect(fifteenEst?.method).toBe('assumed_term');
+    expect(fifteenEst?.scheduleLabel).toBe('15-yr est.');
+    expect(fifteenEst!.balance).toBeLessThan(375_000);
+
+    // 4. ARM past initial 5-yr fixed period flags armResetPassed
+    const oldArm = estimateCurrentLoanBalance(
+      {
+        status: 'outside_lender',
+        isActiveLoan: true,
+        loanCategory: 'ARM',
+        loanAmount: 600_000,
+        rate: 3.25,
+        piPayment: null,
+        fundDate: '2020-01-15',
+        program: '5/1 ARM',
+      },
+      refDate
+    );
+    expect(oldArm?.armResetPassed).toBe(true);
+    expect(oldArm?.scheduleLabel).toBe('30-yr est.');
+
+    // 5. HELOC & inactive loans return null
+    expect(
+      estimateCurrentLoanBalance(
+        {
+          status: 'funded',
+          isActiveLoan: true,
+          loanCategory: 'HELOC',
+          loanAmount: 200_000,
+          rate: 8.5,
+          piPayment: 1417,
+          fundDate: '2024-01-10',
+          program: 'HELOC',
+        },
+        refDate
+      )
+    ).toBeNull();
+
+    expect(
+      estimateCurrentLoanBalance(
+        {
+          status: 'funded',
+          isActiveLoan: false,
+          loanCategory: 'Fixed',
+          loanAmount: 500_000,
+          rate: 4.0,
+          piPayment: 2387,
+          fundDate: '2018-05-01',
+          program: '30 Year Fixed',
+        },
+        refDate
+      )
+    ).toBeNull();
+  });
 });

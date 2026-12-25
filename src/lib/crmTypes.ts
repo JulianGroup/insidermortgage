@@ -300,6 +300,162 @@ export interface CrmNote {
   updatedBy?: string;
 }
 
+export interface EstimatedLoanBalance {
+  balance: number;
+  paymentsMade: number;
+  firstPaymentDate: string; // YYYY-MM-01
+  method: 'from_pi' | 'interest_only' | 'assumed_term';
+  scheduleLabel: string; // e.g. '30-yr schedule', 'I/O', '15-yr est.'
+  armResetPassed: boolean;
+}
+
+/**
+ * Estimate the current remaining principal balance on an active amortizing or
+ * interest-only loan using standard mortgage first-payment timing (1st of month + 2).
+ *
+ * Priority:
+ *  1. If `piPayment` is present: uses the actual P&I payment directly (solves any
+ *     amortization term AND auto-detects Interest-Only when P&I <= Loan * Rate / 12).
+ *  2. If `piPayment` is missing: checks `program` for Interest-Only or explicit term
+ *     (10/15/20/25/30/40 yr for non-ARMs), otherwise defaults to a 30-year schedule.
+ *  3. Returns null for inactive, unfunded, HELOC, Reverse, or incomplete rows.
+ */
+export function estimateCurrentLoanBalance(
+  tx: Pick<
+    CrmTransaction,
+    'status' | 'isActiveLoan' | 'loanCategory' | 'loanAmount' | 'rate' | 'piPayment' | 'fundDate' | 'program'
+  >,
+  refDate: Date = new Date()
+): EstimatedLoanBalance | null {
+  if (!tx.isActiveLoan) return null;
+  if (tx.status !== 'funded' && tx.status !== 'outside_lender') return null;
+  if (tx.loanCategory === 'HELOC' || tx.loanCategory === 'Reverse') return null;
+
+  const P = tx.loanAmount;
+  const annualRate = tx.rate;
+  if (typeof P !== 'number' || !Number.isFinite(P) || P <= 0) return null;
+  if (typeof annualRate !== 'number' || !Number.isFinite(annualRate) || annualRate < 0) return null;
+
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((tx.fundDate || '').trim());
+  if (!m) return null;
+  const fundYear = Number(m[1]);
+  const fundMonth = Number(m[2]); // 1..12
+  if (fundYear < 1970 || fundMonth < 1 || fundMonth > 12) return null;
+
+  // Standard mortgage convention: 1st payment is the 1st of (fundMonth + 2)
+  const firstPayTotalMonths = fundYear * 12 + (fundMonth - 1) + 2;
+  const firstPayYear = Math.floor(firstPayTotalMonths / 12);
+  const firstPayMonth = (firstPayTotalMonths % 12) + 1;
+  const firstPaymentDate = `${firstPayYear}-${String(firstPayMonth).padStart(2, '0')}-01`;
+
+  const refTotalMonths = refDate.getFullYear() * 12 + refDate.getMonth();
+  const paymentsMade = Math.max(0, refTotalMonths - firstPayTotalMonths + 1);
+
+  const r = annualRate / 100 / 12;
+  const prog = (tx.program || '').trim();
+  const isArm = tx.loanCategory === 'ARM' || /\barm\b/i.test(prog);
+
+  // Detect if an ARM has passed its initial fixed period (e.g. 5yr ARM, 7/6 ARM, 10/1 ARM)
+  let armResetPassed = false;
+  if (isArm) {
+    const armMatch = /\b(3|5|7|10)\s*(?:\/\s*\d+|(?:-|\s)?(?:yr|year))/i.exec(prog);
+    if (armMatch) {
+      const fixedMonths = Number(armMatch[1]) * 12;
+      if (paymentsMade > fixedMonths) armResetPassed = true;
+    }
+  }
+
+  const ioPayment = P * r;
+  const hasPi = typeof tx.piPayment === 'number' && Number.isFinite(tx.piPayment) && tx.piPayment > 0;
+
+  if (hasPi) {
+    const pmt = tx.piPayment as number;
+    // Interest-only check: P&I at or below monthly interest (within $2 rounding tolerance)
+    if (r > 0 && pmt <= ioPayment + 2) {
+      return {
+        balance: Math.round(P),
+        paymentsMade,
+        firstPaymentDate,
+        method: 'interest_only',
+        scheduleLabel: 'I/O',
+        armResetPassed,
+      };
+    }
+
+    let rawBalance: number;
+    if (paymentsMade === 0) {
+      rawBalance = P;
+    } else if (r === 0) {
+      rawBalance = P - pmt * paymentsMade;
+    } else {
+      const growth = Math.pow(1 + r, paymentsMade);
+      rawBalance = P * growth - pmt * ((growth - 1) / r);
+    }
+
+    // Infer approximate schedule term for tooltip readability
+    let scheduleLabel = 'from P&I';
+    if (r > 0 && pmt > ioPayment) {
+      const ratio = 1 - (P * r) / pmt;
+      if (ratio > 0) {
+        const impliedYears = -Math.log(ratio) / Math.log(1 + r) / 12;
+        const standardTerms = [10, 15, 20, 25, 30, 40];
+        const closest = standardTerms.find((t) => Math.abs(impliedYears - t) <= 1.25);
+        if (closest) scheduleLabel = `${closest}-yr schedule`;
+      }
+    }
+
+    return {
+      balance: Math.max(0, Math.min(Math.round(P), Math.round(rawBalance))),
+      paymentsMade,
+      firstPaymentDate,
+      method: 'from_pi',
+      scheduleLabel,
+      armResetPassed,
+    };
+  }
+
+  // Fallback when P&I Payment is blank: check Program text for I/O or explicit term
+  if (/\b(i\/o|interest[\s-]*only)\b/i.test(prog)) {
+    return {
+      balance: Math.round(P),
+      paymentsMade,
+      firstPaymentDate,
+      method: 'interest_only',
+      scheduleLabel: 'I/O (program)',
+      armResetPassed,
+    };
+  }
+
+  let termYears = 30;
+  if (!isArm) {
+    const termMatch = /\b(10|15|20|25|30|40)\s*(?:-|\s)?(?:yr|year)/i.exec(prog);
+    if (termMatch) termYears = Number(termMatch[1]);
+  }
+  const N = termYears * 12;
+
+  let rawBalance: number;
+  if (paymentsMade === 0) {
+    rawBalance = P;
+  } else if (paymentsMade >= N) {
+    rawBalance = 0;
+  } else if (r === 0) {
+    rawBalance = P * (1 - paymentsMade / N);
+  } else {
+    const gN = Math.pow(1 + r, N);
+    const gK = Math.pow(1 + r, paymentsMade);
+    rawBalance = P * ((gN - gK) / (gN - 1));
+  }
+
+  return {
+    balance: Math.max(0, Math.min(Math.round(P), Math.round(rawBalance))),
+    paymentsMade,
+    firstPaymentDate,
+    method: 'assumed_term',
+    scheduleLabel: `${termYears}-yr est.`,
+    armResetPassed,
+  };
+}
+
 export function formatTransactionShortLabel(tx: CrmTransaction): string {
   const datePart =
     tx.fundDate ||

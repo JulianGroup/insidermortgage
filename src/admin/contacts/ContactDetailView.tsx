@@ -37,6 +37,7 @@ import {
   createEmptyEmployment,
   createEmptyPerson,
   createEmptyProperty,
+  estimateCurrentLoanBalance,
   formatTransactionShortLabel,
   getHoaState,
   getNoteDisplayDate,
@@ -4212,7 +4213,26 @@ export default function ContactDetailView({
                           )}
                         </td>
                         <td style={{ padding: '0.55rem 0.65rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                          {fmtCurrency(tx.loanAmount)}
+                          <div>{fmtCurrency(tx.loanAmount)}</div>
+                          {(() => {
+                            const est = estimateCurrentLoanBalance(tx);
+                            if (!est) return null;
+                            const tip = `Est. current balance: ${fmtCurrency(est.balance)} (${est.paymentsMade} pmt${est.paymentsMade === 1 ? '' : 's'} since ${est.firstPaymentDate} · ${est.scheduleLabel} · assumes no extra principal${est.armResetPassed ? ' · ARM initial fixed period has passed' : ''})`;
+                            return (
+                              <div
+                                title={tip}
+                                style={{
+                                  fontSize: '0.73rem',
+                                  color: est.armResetPassed ? '#B45309' : '#0F766E',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                Est. Bal: {fmtCurrency(est.balance)}
+                                {est.method === 'interest_only' ? ' (I/O)' : ''}
+                                {est.armResetPassed ? ' *' : ''}
+                              </div>
+                            );
+                          })()}
                           {tx.piPayment ? (
                             <div style={{ fontSize: '0.73rem', color: '#64748B', fontWeight: 400 }}>
                               P&amp;I: {fmtCurrency(tx.piPayment)}
@@ -4361,9 +4381,41 @@ export default function ContactDetailView({
                           <td colSpan={8} style={{ padding: '0.85rem' }}>
                             <form onSubmit={handleSaveLoanEdit}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                                <strong style={{ color: '#92400E', fontSize: '0.88rem' }}>
-                                  Edit Loan Transaction {tx.sourceFilename ? `(${tx.sourceFilename})` : ''}
-                                </strong>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                                  <strong style={{ color: '#92400E', fontSize: '0.88rem' }}>
+                                    Edit Loan Transaction {tx.sourceFilename ? `(${tx.sourceFilename})` : ''}
+                                  </strong>
+                                  {(() => {
+                                    const liveEst = estimateCurrentLoanBalance({
+                                      status: editLoanForm.status || 'funded',
+                                      isActiveLoan: Boolean(editLoanForm.isActiveLoan),
+                                      loanCategory:
+                                        (editLoanForm.loanCategory as LoanCategory) ||
+                                        tx.loanCategory ||
+                                        'Fixed',
+                                      loanAmount: editLoanForm.loanAmount ?? null,
+                                      rate: editLoanForm.rate ?? null,
+                                      piPayment: editLoanForm.piPayment ?? null,
+                                      fundDate: editLoanForm.fundDate || '',
+                                      program: editLoanForm.program || '',
+                                    });
+                                    if (!liveEst) return null;
+                                    return (
+                                      <span
+                                        title={`${liveEst.paymentsMade} payments since ${liveEst.firstPaymentDate} · ${liveEst.scheduleLabel} · assumes no extra principal`}
+                                        style={{
+                                          ...crmStyles.badge,
+                                          background: liveEst.armResetPassed ? '#FEF3C7' : '#CCFBF1',
+                                          color: liveEst.armResetPassed ? '#92400E' : '#0F766E',
+                                          fontSize: '0.74rem',
+                                        }}
+                                      >
+                                        Est. Current Bal: {fmtCurrency(liveEst.balance)} ({liveEst.scheduleLabel}
+                                        {liveEst.armResetPassed ? ' · ARM reset?' : ''})
+                                      </span>
+                                    );
+                                  })()}
+                                </div>
                                 <span style={{ fontSize: '0.76rem', color: '#78350F' }}>
                                   Set Status to &ldquo;Funded&rdquo; or &ldquo;Outside Lender&rdquo;, then click Apply &amp; Save Changes.
                                 </span>

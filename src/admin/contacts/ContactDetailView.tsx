@@ -6204,6 +6204,36 @@ export default function ContactDetailView({
         />
       )}
 
+      {/* FLOATING QUICK-SAVE BUTTON (stacked cleanly right above the CRM Help button) */}
+      <button
+        type="button"
+        disabled={saving}
+        onClick={handleSave}
+        title={dirty ? 'Save all unsaved changes to Firestore' : 'All changes are saved'}
+        style={{
+          position: 'fixed',
+          right: '1.25rem',
+          bottom: '4.6rem',
+          zIndex: 900,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.4rem',
+          padding: '0.6rem 1.05rem',
+          borderRadius: '999px',
+          border: dirty ? '2px solid #FDE68A' : '2px solid #CBD5E1',
+          background: dirty ? '#B45309' : '#FFFFFF',
+          color: dirty ? '#FFFFFF' : '#166534',
+          fontWeight: 700,
+          fontSize: '0.86rem',
+          cursor: saving ? 'wait' : 'pointer',
+          boxShadow: dirty
+            ? '0 10px 26px rgba(180, 83, 9, 0.38)'
+            : '0 6px 18px rgba(15, 23, 42, 0.14)',
+        }}
+      >
+        {saving ? 'Saving…' : dirty ? 'Save Changes *' : '✓ Saved'}
+      </button>
+
       {/* UNSAVED CHANGES MODAL (Save & Continue / Discard / Cancel) */}
       {pendingLeaveAction && (
         <div style={crmStyles.modalBackdrop} onClick={() => setPendingLeaveAction(null)}>

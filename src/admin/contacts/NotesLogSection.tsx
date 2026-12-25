@@ -9,12 +9,14 @@ import {
   uploadNoteAttachment,
 } from '../../lib/crmService';
 import {
+  formatPropertyShortLabel,
   formatTransactionShortLabel,
   getNoteDisplayDate,
   makeId,
   sortNotesNewestFirst,
   type CrmNote,
   type CrmNoteAttachment,
+  type CrmProperty,
   type CrmTransaction,
 } from '../../lib/crmTypes';
 import { crmStyles } from './crmStyles';
@@ -23,12 +25,14 @@ interface NotesLogSectionProps {
   contactId: string;
   notes: CrmNote[];
   transactions?: CrmTransaction[];
+  properties?: CrmProperty[];
   userEmail: string;
   userName: string;
   isOwner: boolean;
   title?: string;
   placeholder?: string;
   onJumpToTransaction?: (txId: string) => void;
+  onJumpToProperty?: (propId: string) => void;
   onPersistNotes: (nextNotes: CrmNote[], message: string) => Promise<void>;
 }
 
@@ -51,18 +55,21 @@ export default function NotesLogSection({
   contactId,
   notes,
   transactions = [],
+  properties = [],
   userEmail,
   userName,
   isOwner,
   title = 'Notes & Activity Log',
   placeholder = 'Add call notes, refinance ideas, HELOC discussion, family updates…',
   onJumpToTransaction,
+  onJumpToProperty,
   onPersistNotes,
 }: NotesLogSectionProps) {
   // New note composer state
   const [noteDate, setNoteDate] = useState<string>(() => todayLocalIso());
   const [noteText, setNoteText] = useState('');
   const [noteTxId, setNoteTxId] = useState('');
+  const [notePropId, setNotePropId] = useState('');
   const [externalUrl, setExternalUrl] = useState('');
   const [externalLabel, setExternalLabel] = useState('');
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
@@ -76,6 +83,7 @@ export default function NotesLogSection({
   const [editDate, setEditDate] = useState('');
   const [editText, setEditText] = useState('');
   const [editTxId, setEditTxId] = useState('');
+  const [editPropId, setEditPropId] = useState('');
   const [editExtUrl, setEditExtUrl] = useState('');
   const [editExtLabel, setEditExtLabel] = useState('');
   const [editKeepAttachments, setEditKeepAttachments] = useState<CrmNoteAttachment[]>([]);
@@ -89,6 +97,11 @@ export default function NotesLogSection({
     for (const tx of transactions) m.set(tx.id, tx);
     return m;
   }, [transactions]);
+  const propMap = useMemo(() => {
+    const m = new Map<string, CrmProperty>();
+    for (const p of properties) m.set(p.id, p);
+    return m;
+  }, [properties]);
 
   const handleStageNewFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -119,6 +132,7 @@ export default function NotesLogSection({
 
       const nowIso = new Date().toISOString();
       const linkedTx = noteTxId ? txMap.get(noteTxId) : undefined;
+      const linkedProp = notePropId ? propMap.get(notePropId) : undefined;
       const newNote: CrmNote = {
         id: noteId,
         text: cleanText,
@@ -127,6 +141,12 @@ export default function NotesLogSection({
           ? {
               transactionId: linkedTx.id,
               transactionLabel: formatTransactionShortLabel(linkedTx),
+            }
+          : {}),
+        ...(linkedProp
+          ? {
+              propertyId: linkedProp.id,
+              propertyLabel: formatPropertyShortLabel(linkedProp),
             }
           : {}),
         attachments: uploaded,
@@ -148,6 +168,7 @@ export default function NotesLogSection({
       setNoteText('');
       setNoteDate(todayLocalIso());
       setNoteTxId('');
+      setNotePropId('');
       setExternalUrl('');
       setExternalLabel('');
       setStagedFiles([]);
@@ -167,6 +188,7 @@ export default function NotesLogSection({
     setEditDate(getNoteDisplayDate(n) || todayLocalIso());
     setEditText(n.text || '');
     setEditTxId(n.transactionId || '');
+    setEditPropId(n.propertyId || '');
     setEditExtUrl(n.externalUrl || '');
     setEditExtLabel(n.externalLabel || '');
     setEditKeepAttachments(n.attachments || []);
@@ -194,6 +216,7 @@ export default function NotesLogSection({
 
       const nowIso = new Date().toISOString();
       const linkedTx = editTxId ? txMap.get(editTxId) : undefined;
+      const linkedProp = editPropId ? propMap.get(editPropId) : undefined;
       const nextNotes = sortNotesNewestFirst(
         (notes || []).map((n) => {
           if (n.id !== noteId) return n;
@@ -214,6 +237,13 @@ export default function NotesLogSection({
           } else if (editTxId && n.transactionId === editTxId) {
             updated.transactionId = n.transactionId;
             if (n.transactionLabel) updated.transactionLabel = n.transactionLabel;
+          }
+          if (linkedProp) {
+            updated.propertyId = linkedProp.id;
+            updated.propertyLabel = formatPropertyShortLabel(linkedProp);
+          } else if (editPropId && n.propertyId === editPropId) {
+            updated.propertyId = n.propertyId;
+            if (n.propertyLabel) updated.propertyLabel = n.propertyLabel;
           }
           if (cleanUrl) {
             updated.externalUrl = cleanUrl;
@@ -328,6 +358,23 @@ export default function NotesLogSection({
                 onChange={(e) => setNoteDate(e.target.value)}
               />
             </div>
+            {properties.length > 0 && (
+              <div>
+                <label style={crmStyles.label}>Link to Property (optional)</label>
+                <select
+                  style={{ ...crmStyles.select, width: '100%', padding: '0.42rem 0.5rem', fontSize: '0.8rem' }}
+                  value={notePropId}
+                  onChange={(e) => setNotePropId(e.target.value)}
+                >
+                  <option value="">None</option>
+                  {properties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {formatPropertyShortLabel(p)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {transactions.length > 0 && (
               <div>
                 <label style={crmStyles.label}>Link to Loan (optional)</label>
@@ -481,6 +528,23 @@ export default function NotesLogSection({
                           onChange={(e) => setEditDate(e.target.value)}
                         />
                       </div>
+                      {properties.length > 0 && (
+                        <div>
+                          <label style={crmStyles.label}>Linked Property</label>
+                          <select
+                            style={{ ...crmStyles.select, width: '100%', padding: '0.4rem 0.45rem', fontSize: '0.78rem' }}
+                            value={editPropId}
+                            onChange={(e) => setEditPropId(e.target.value)}
+                          >
+                            <option value="">None</option>
+                            {properties.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {formatPropertyShortLabel(p)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                       {transactions.length > 0 && (
                         <div>
                           <label style={crmStyles.label}>Linked Loan</label>
@@ -663,6 +727,41 @@ export default function NotesLogSection({
                       {formatReadableDate(displayDate)}
                     </span>
                     <strong style={{ color: '#334155' }}>{n.authorName || n.authorEmail}</strong>
+                    {(() => {
+                      const liveProp = n.propertyId ? propMap.get(n.propertyId) : undefined;
+                      const label = liveProp
+                        ? formatPropertyShortLabel(liveProp)
+                        : n.propertyLabel;
+                      if (!label) return null;
+                      return n.propertyId && onJumpToProperty ? (
+                        <button
+                          type="button"
+                          onClick={() => onJumpToProperty(n.propertyId!)}
+                          title="Jump to this property"
+                          style={{
+                            ...crmStyles.badge,
+                            background: '#CCFBF1',
+                            color: '#0F766E',
+                            border: '1px solid #5EEAD4',
+                            cursor: 'pointer',
+                            fontWeight: 600,
+                          }}
+                        >
+                          🏠 {label} →
+                        </button>
+                      ) : (
+                        <span
+                          style={{
+                            ...crmStyles.badge,
+                            background: '#CCFBF1',
+                            color: '#0F766E',
+                            fontWeight: 600,
+                          }}
+                        >
+                          🏠 {label}
+                        </span>
+                      );
+                    })()}
                     {(() => {
                       const liveTx = n.transactionId ? txMap.get(n.transactionId) : undefined;
                       const label = liveTx

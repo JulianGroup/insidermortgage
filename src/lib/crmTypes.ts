@@ -292,6 +292,8 @@ export interface CrmNote {
   noteDate?: string; // Editable YYYY-MM-DD (back-dating allowed; defaults to createdAt date)
   transactionId?: string; // Optional link to a specific CrmTransaction
   transactionLabel?: string; // Human-readable summary of linked transaction
+  propertyId?: string; // Optional link to a specific CrmProperty
+  propertyLabel?: string; // Human-readable address label of linked property
   attachments?: CrmNoteAttachment[];
   externalUrl?: string; // Optional Dropbox / Google Drive / web link
   externalLabel?: string;
@@ -456,6 +458,12 @@ export function estimateCurrentLoanBalance(
     scheduleLabel: `${termYears}-yr est.`,
     armResetPassed,
   };
+}
+
+export function formatPropertyShortLabel(
+  prop: Pick<CrmProperty, 'street' | 'city' | 'state'>
+): string {
+  return [prop.street, prop.city].filter(Boolean).join(', ') || prop.state || 'Property';
 }
 
 export function formatTransactionShortLabel(tx: CrmTransaction): string {

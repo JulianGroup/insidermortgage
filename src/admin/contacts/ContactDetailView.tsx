@@ -38,6 +38,7 @@ import {
   createEmptyPerson,
   createEmptyProperty,
   estimateCurrentLoanBalance,
+  formatPropertyShortLabel,
   formatTransactionShortLabel,
   getHoaState,
   getNoteDisplayDate,
@@ -412,6 +413,12 @@ export default function ContactDetailView({
   const [addingLoan, setAddingLoan] = useState(false);
   const [editingLoanId, setEditingLoanId] = useState<string | null>(null);
   const [editLoanForm, setEditLoanForm] = useState<Partial<CrmTransaction>>({});
+  // Compact inline Property Note composer state (inside Property Edit drawer)
+  const [propNoteDate, setPropNoteDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [propNoteText, setPropNoteText] = useState('');
+  const [propNoteFiles, setPropNoteFiles] = useState<File[]>([]);
+  const [propNoteBusy, setPropNoteBusy] = useState(false);
+  const propNoteFileRef = useRef<HTMLInputElement | null>(null);
   // Compact inline Loan Note composer state (inside Loan Edit drawer)
   const [loanNoteDate, setLoanNoteDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [loanNoteText, setLoanNoteText] = useState('');
@@ -929,6 +936,75 @@ export default function ContactDetailView({
           }
         : {}),
     });
+  };
+
+  const handleAddPropertyNote = async (prop: CrmProperty) => {
+    const clean = propNoteText.trim();
+    if (!clean && propNoteFiles.length === 0) {
+      setError('Enter a note or attach a file for this property.');
+      return;
+    }
+    setPropNoteBusy(true);
+    setError('');
+    try {
+      const noteId = makeId('note');
+      const uploaded: CrmNoteAttachment[] = [];
+      for (const file of propNoteFiles) {
+        const att = await uploadNoteAttachment(draft.id, noteId, file, userEmail);
+        uploaded.push(att);
+      }
+      const nowIso = new Date().toISOString();
+      const newNote: CrmNote = {
+        id: noteId,
+        text: clean,
+        noteDate: propNoteDate || nowIso.slice(0, 10),
+        propertyId: prop.id,
+        propertyLabel: formatPropertyShortLabel(prop),
+        attachments: uploaded,
+        authorEmail: userEmail,
+        authorName: userName || userEmail,
+        createdAt: nowIso,
+      };
+      const nextNotes = sortNotesNewestFirst([newNote, ...(draft.notes || [])]);
+      await handlePersistNotes(
+        nextNotes,
+        uploaded.length > 0
+          ? `Property note saved with ${uploaded.length} attachment${uploaded.length === 1 ? '' : 's'} (also in Notes & Activity).`
+          : 'Property note saved (also appears in Notes & Activity).'
+      );
+      setPropNoteText('');
+      setPropNoteFiles([]);
+      setPropNoteDate(new Date().toISOString().slice(0, 10));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save property note.');
+    } finally {
+      setPropNoteBusy(false);
+    }
+  };
+
+  const handleDeletePropertyNote = async (note: CrmNote) => {
+    if (!window.confirm('Delete this property note?')) return;
+    setPropNoteBusy(true);
+    try {
+      const nextNotes = (draft.notes || []).filter((n) => n.id !== note.id);
+      await handlePersistNotes(nextNotes, 'Property note deleted.');
+      for (const att of note.attachments || []) {
+        deleteNoteAttachment(att.storagePath).catch(() => {});
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete property note.');
+    } finally {
+      setPropNoteBusy(false);
+    }
+  };
+
+  const handleJumpToProperty = (propId: string) => {
+    setTab('properties');
+    setSelectedPropertyFilter('all');
+    setEditingPropId(propId);
+    setPropNoteDate(new Date().toISOString().slice(0, 10));
+    setPropNoteText('');
+    setPropNoteFiles([]);
   };
 
   const handleAddLoanNote = async (tx: CrmTransaction) => {
@@ -3433,6 +3509,37 @@ export default function ContactDetailView({
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                      {(() => {
+                        const propNoteCount = (draft.notes || []).filter(
+                          (n) => n.propertyId === prop.id
+                        ).length;
+                        if (propNoteCount === 0) return null;
+                        return (
+                          <button
+                            type="button"
+                            title={`${propNoteCount} linked property note${propNoteCount === 1 ? '' : 's'} — click to view`}
+                            onClick={() => {
+                              const next = isEditingProp ? null : prop.id;
+                              setEditingPropId(next);
+                              if (next) {
+                                setPropNoteDate(new Date().toISOString().slice(0, 10));
+                                setPropNoteText('');
+                                setPropNoteFiles([]);
+                              }
+                            }}
+                            style={{
+                              ...crmStyles.badge,
+                              background: '#CCFBF1',
+                              color: '#0F766E',
+                              border: '1px solid #5EEAD4',
+                              cursor: 'pointer',
+                              fontSize: '0.72rem',
+                            }}
+                          >
+                            📝 {propNoteCount}
+                          </button>
+                        );
+                      })()}
                       {propAllLoans.length > 0 && (
                         <button
                           type="button"
@@ -3453,7 +3560,15 @@ export default function ContactDetailView({
                             ? { ...crmStyles.btnPrimary, padding: '0.2rem 0.6rem', fontSize: '0.75rem' }
                             : { ...crmStyles.btnSecondary, padding: '0.2rem 0.6rem', fontSize: '0.75rem' }
                         }
-                        onClick={() => setEditingPropId(isEditingProp ? null : prop.id)}
+                        onClick={() => {
+                          const next = isEditingProp ? null : prop.id;
+                          setEditingPropId(next);
+                          if (next) {
+                            setPropNoteDate(new Date().toISOString().slice(0, 10));
+                            setPropNoteText('');
+                            setPropNoteFiles([]);
+                          }
+                        }}
                       >
                         {isEditingProp ? 'Done' : 'Edit'}
                       </button>
@@ -3692,6 +3807,70 @@ export default function ContactDetailView({
                       </div>
                     </div>
                   )}
+
+                  {!isEditingProp && (() => {
+                    const propNotes = sortNotesNewestFirst(
+                      (draft.notes || []).filter((n) => n.propertyId === prop.id)
+                    );
+                    if (propNotes.length === 0) return null;
+                    const latest = propNotes[0];
+                    return (
+                      <div
+                        style={{
+                          marginTop: '0.4rem',
+                          padding: '0.32rem 0.55rem',
+                          background: '#F0FDFA',
+                          border: '1px solid #99F6E4',
+                          borderRadius: '6px',
+                          fontSize: '0.76rem',
+                          color: '#0F172A',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div style={{ flex: 1, minWidth: '200px' }}>
+                          <strong style={{ color: '#0F766E', marginRight: '0.35rem' }}>
+                            📝 {getNoteDisplayDate(latest)}:
+                          </strong>
+                          <span>
+                            {latest.text ||
+                              (latest.attachments?.length
+                                ? `📎 ${latest.attachments.map((a) => a.name).join(', ')}`
+                                : '')}
+                          </span>
+                          {propNotes.length > 1 && (
+                            <span style={{ color: '#0F766E', fontWeight: 600, marginLeft: '0.4rem' }}>
+                              (+{propNotes.length - 1} more)
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPropId(prop.id);
+                            setPropNoteDate(new Date().toISOString().slice(0, 10));
+                            setPropNoteText('');
+                            setPropNoteFiles([]);
+                          }}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            color: '#0F766E',
+                            fontWeight: 700,
+                            fontSize: '0.74rem',
+                            cursor: 'pointer',
+                            textDecoration: 'underline',
+                          }}
+                        >
+                          View / Add Notes
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                   {/* COMPACT INLINE EDITOR (Opens on Edit or + Add Property) */}
                   {isEditingProp && (
@@ -4442,6 +4621,196 @@ export default function ContactDetailView({
                           </div>
                         </div>
                       </div>
+
+                      {/* Compact Property Notes Strip (synced with main Notes & Activity Log) */}
+                      {(() => {
+                        const propNotes = sortNotesNewestFirst(
+                          (draft.notes || []).filter((n) => n.propertyId === prop.id)
+                        );
+                        return (
+                          <div
+                            style={{
+                              marginTop: '0.6rem',
+                              paddingTop: '0.55rem',
+                              borderTop: '1px dashed #94A3B8',
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                gap: '0.4rem',
+                                marginBottom: '0.4rem',
+                              }}
+                            >
+                              <strong style={{ fontSize: '0.8rem', color: '#060A2D' }}>
+                                Property Notes ({propNotes.length})
+                              </strong>
+                              <span style={{ fontSize: '0.73rem', color: '#475569' }}>
+                                Saved automatically to Notes &amp; Activity with a link to this property
+                              </span>
+                            </div>
+
+                            {propNotes.length > 0 && (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem', marginBottom: '0.45rem' }}>
+                                {propNotes.map((n) => (
+                                  <div
+                                    key={n.id}
+                                    style={{
+                                      background: '#F8FAFC',
+                                      border: '1px solid #E2E8F0',
+                                      borderRadius: '7px',
+                                      padding: '0.36rem 0.6rem',
+                                      display: 'flex',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'flex-start',
+                                      gap: '0.5rem',
+                                    }}
+                                  >
+                                    <div style={{ fontSize: '0.8rem', color: '#0F172A', flex: 1 }}>
+                                      <span
+                                        style={{
+                                          ...crmStyles.badge,
+                                          background: '#CCFBF1',
+                                          color: '#0F766E',
+                                          fontSize: '0.7rem',
+                                          marginRight: '0.4rem',
+                                        }}
+                                      >
+                                        {getNoteDisplayDate(n)}
+                                      </span>
+                                      <span style={{ whiteSpace: 'pre-wrap' }}>{n.text}</span>
+                                      {(n.attachments || []).length > 0 && (
+                                        <span style={{ display: 'inline-flex', gap: '0.3rem', flexWrap: 'wrap', marginLeft: '0.45rem' }}>
+                                          {n.attachments!.map((att) => (
+                                            <button
+                                              key={att.id}
+                                              type="button"
+                                              onClick={() =>
+                                                openNoteAttachment(att).catch((e) =>
+                                                  setError(e instanceof Error ? e.message : 'Could not open attachment.')
+                                                )
+                                              }
+                                              style={{
+                                                background: '#FFFFFF',
+                                                border: '1px solid #CBD5E1',
+                                                borderRadius: '5px',
+                                                padding: '0.08rem 0.4rem',
+                                                fontSize: '0.72rem',
+                                                color: '#0369A1',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                              }}
+                                            >
+                                              📎 {att.name}
+                                            </button>
+                                          ))}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={propNoteBusy}
+                                      onClick={() => handleDeletePropertyNote(n)}
+                                      style={{
+                                        background: 'none',
+                                        border: 'none',
+                                        color: '#94A3B8',
+                                        cursor: 'pointer',
+                                        fontSize: '0.72rem',
+                                      }}
+                                    >
+                                      Delete
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Compact 1-row quick composer */}
+                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                              <input
+                                type="date"
+                                style={{ ...crmStyles.input, width: '142px', padding: '0.34rem 0.45rem', fontSize: '0.8rem' }}
+                                value={propNoteDate}
+                                onChange={(e) => setPropNoteDate(e.target.value)}
+                              />
+                              <input
+                                style={{ ...crmStyles.input, flex: '1 1 240px', padding: '0.36rem 0.6rem', fontSize: '0.82rem' }}
+                                placeholder="Add note for this property (e.g. rent roll, lease terms, remodel, tax bill, appraisal)…"
+                                value={propNoteText}
+                                onChange={(e) => setPropNoteText(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleAddPropertyNote(prop);
+                                  }
+                                }}
+                              />
+                              <input
+                                ref={propNoteFileRef}
+                                type="file"
+                                multiple
+                                style={{ display: 'none' }}
+                                onChange={(e) => {
+                                  const files = Array.from(e.target.files || []);
+                                  if (files.length) setPropNoteFiles((prev) => [...prev, ...files]);
+                                  if (propNoteFileRef.current) propNoteFileRef.current.value = '';
+                                }}
+                              />
+                              <button
+                                type="button"
+                                style={{ ...crmStyles.btnSecondary, padding: '0.34rem 0.55rem', fontSize: '0.78rem' }}
+                                onClick={() => propNoteFileRef.current?.click()}
+                              >
+                                📎 Attach{propNoteFiles.length ? ` (${propNoteFiles.length})` : ''}
+                              </button>
+                              <button
+                                type="button"
+                                style={{ ...crmStyles.btnPrimary, padding: '0.34rem 0.7rem', fontSize: '0.78rem' }}
+                                disabled={propNoteBusy || (!propNoteText.trim() && propNoteFiles.length === 0)}
+                                onClick={() => handleAddPropertyNote(prop)}
+                              >
+                                {propNoteBusy ? 'Saving…' : '+ Add Property Note'}
+                              </button>
+                            </div>
+
+                            {propNoteFiles.length > 0 && (
+                              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
+                                {propNoteFiles.map((f, fIdx) => (
+                                  <span
+                                    key={`${f.name}-${fIdx}`}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.3rem',
+                                      padding: '0.12rem 0.45rem',
+                                      borderRadius: '999px',
+                                      background: '#FFFFFF',
+                                      border: '1px solid #CBD5E1',
+                                      fontSize: '0.72rem',
+                                      color: '#334155',
+                                    }}
+                                  >
+                                    📎 {f.name} ({formatFileSize(f.size)})
+                                    <button
+                                      type="button"
+                                      style={{ background: 'none', border: 'none', color: '#B91C1C', cursor: 'pointer', padding: 0, fontWeight: 700 }}
+                                      onClick={() =>
+                                        setPropNoteFiles((prev) => prev.filter((_, i) => i !== fIdx))
+                                      }
+                                    >
+                                      ✕
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>
@@ -6073,12 +6442,14 @@ export default function ContactDetailView({
           contactId={draft.id}
           notes={draft.notes || []}
           transactions={draft.transactions || []}
+          properties={draft.properties || []}
           userEmail={userEmail}
           userName={userName}
           isOwner={isOwner}
           title="Notes & Activity Log"
           placeholder="Add call notes, refinance ideas, HELOC discussion, family updates…"
           onJumpToTransaction={handleJumpToTransaction}
+          onJumpToProperty={handleJumpToProperty}
           onPersistNotes={handlePersistNotes}
         />
       )}

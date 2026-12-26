@@ -110,6 +110,29 @@ export type LoanStatus = 'funded' | 'outside_lender' | 'unfunded_cancelled';
 export type LoanCategory = 'Fixed' | 'ARM' | 'HELOC' | '2nd TD' | 'FHA' | 'VA' | 'Reverse' | 'Other';
 export type PropertyOwnershipStatus = 'owned' | 'sold' | 'never_financed_owned' | 'other';
 export type PropertyOccupancy = 'primary' | 'second_home' | 'investment' | 'unknown';
+export type PropertyType =
+  | ''
+  | 'Detached Condo'
+  | 'Condo'
+  | 'Hi-Rise Condo'
+  | 'SFR'
+  | 'Attached PUD'
+  | 'Detached PUD'
+  | '2-Unit'
+  | '3-Unit'
+  | '4-Unit';
+
+export const PROPERTY_TYPE_OPTIONS: Exclude<PropertyType, ''>[] = [
+  'Detached Condo',
+  'Condo',
+  'Hi-Rise Condo',
+  'SFR',
+  'Attached PUD',
+  'Detached PUD',
+  '2-Unit',
+  '3-Unit',
+  '4-Unit',
+];
 export type SolarStatus = 'none' | 'owned_paid_off' | 'financed' | 'leased_ppa';
 export type EmploymentType = 'W-2' | 'Self-Employed' | '1099' | 'Retired' | 'Other';
 
@@ -232,6 +255,7 @@ export interface CrmProperty {
   normalizedKey: string;
   ownershipStatus: PropertyOwnershipStatus;
   occupancy: PropertyOccupancy;
+  propertyType?: PropertyType;
   estimatedValue: number | null;
   lastAppraisedValue: number | null;
   lastAppraisedDate: string;
@@ -751,6 +775,7 @@ export function createEmptyProperty(): CrmProperty {
     normalizedKey: '',
     ownershipStatus: 'owned',
     occupancy: 'primary',
+    propertyType: '',
     estimatedValue: null,
     lastAppraisedValue: null,
     lastAppraisedDate: '',

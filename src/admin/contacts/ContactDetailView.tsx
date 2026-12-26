@@ -32,6 +32,7 @@ import {
   DEFAULT_HOBBIES,
   DEFAULT_TAGS,
   EXTENDED_FAMILY_RELATIONSHIPS,
+  PROPERTY_TYPE_OPTIONS,
   computeAge,
   createEmptyContact,
   createEmptyEmployment,
@@ -58,6 +59,7 @@ import {
   type LoanCategory,
   type PropertyOccupancy,
   type PropertyOwnershipStatus,
+  type PropertyType,
   type SolarStatus,
 } from '../../lib/crmTypes';
 import { crmStyles, fmtCurrency, fmtRate } from './crmStyles';
@@ -3496,6 +3498,11 @@ export default function ContactDetailView({
                           {occLabel}
                         </span>
                       )}
+                      {prop.propertyType && (
+                        <span style={{ ...crmStyles.badge, fontSize: '0.7rem', background: '#EEF2FF', color: '#3730A3' }}>
+                          {prop.propertyType}
+                        </span>
+                      )}
                       {prop.estimatedValue !== null && prop.estimatedValue !== undefined && (
                         <span style={{ ...crmStyles.badge, fontSize: '0.7rem', background: '#ECFDF5', color: '#065F46' }}>
                           Est. {fmtCurrency(prop.estimatedValue)}
@@ -3956,6 +3963,25 @@ export default function ContactDetailView({
                             <option value="second_home">2nd Home</option>
                             <option value="investment">Investment / Rental</option>
                             <option value="unknown">Unknown</option>
+                          </select>
+                        </div>
+                        <div style={{ width: '148px' }}>
+                          <label style={compactLabel}>Property Type</label>
+                          <select
+                            style={compactSelect}
+                            value={prop.propertyType || ''}
+                            onChange={(e) =>
+                              updateProperty(prop.id, {
+                                propertyType: e.target.value as PropertyType,
+                              })
+                            }
+                          >
+                            <option value="">Select type…</option>
+                            {PROPERTY_TYPE_OPTIONS.map((pt) => (
+                              <option key={pt} value={pt}>
+                                {pt}
+                              </option>
+                            ))}
                           </select>
                         </div>
                         <div style={{ width: '122px' }}>

@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Preview: Box 2 Loan Program Options (Fixed, ARM &amp; I/O) | Insider Mortgage</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 56px;
+      background: #E2E8F0;
+      color: #0F172A;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .preview-shell { max-width: 1380px; margin: 0 auto; }
+
+    /* Sticky Top Preview Toolbar */
+    .preview-toolbar {
+      position: sticky;
+      top: 12px;
+      z-index: 100;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    .preview-toolbar h1 { margin: 0; font-size: 16.5px; font-weight: 800; color: #060A2D; }
+    .preview-toolbar p { margin: 3px 0 0; font-size: 12.5px; color: #475569; }
+    .toolbar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .seg-control {
+      display: inline-flex; flex-wrap: wrap; gap: 4px;
+      background: #F1F5F9; padding: 4px; border-radius: 10px; border: 1px solid #CBD5E1;
+    }
+    .seg-control button {
+      border: none; background: transparent; color: #475569;
+      font-size: 12.5px; font-weight: 700; padding: 7px 12px; border-radius: 7px;
+      cursor: pointer; transition: all 0.14s ease; font-family: inherit;
+    }
+    .seg-control button:hover { color: #060A2D; }
+    .seg-control button.is-active {
+      background: #060A2D; color: #FFFFFF; box-shadow: 0 2px 6px rgba(6, 10, 45, 0.2);
+    }
+    .seg-control button.is-active .gold-dot { color: #EFB51E; }
+
+    /* Stage */
+    .stage { display: flex; flex-direction: column; gap: 28px; align-items: center; }
+    .frame-block { width: 100%; display: flex; flex-direction: column; align-items: center; }
+    .frame-block.is-hidden { display: none; }
+    .frame-label {
+      width: 100%; max-width: 1180px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; font-size: 12px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.06em; color: #334155;
+    }
+    .frame-label.mobile-lbl { max-width: 406px; }
+    .frame-badge {
+      background: #060A2D; color: #EFB51E; padding: 3px 9px; border-radius: 999px; font-size: 10.5px;
+    }
+
+    .desktop-frame {
+      width: 100%; max-width: 1180px;
+      background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 16px;
+      overflow: hidden; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+    }
+    .browser-chrome {
+      background: #0F172A; padding: 9px 14px; display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid #1E293B;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .dot-r { background: #EF4444; }
+    .dot-y { background: #F59E0B; }
+    .dot-g { background: #10B981; }
+    .url-bar {
+      margin-left: 8px; background: rgba(255,255,255,0.1); color: #CBD5E1;
+      font-size: 11.5px; padding: 4px 12px; border-radius: 6px; flex: 1; max-width: 440px;
+    }
+
+    .mobile-bezel {
+      width: 406px; max-width: 100%; background: #0F172A;
+      border-radius: 36px; padding: 12px; box-shadow: 0 22px 48px rgba(15, 23, 42, 0.24);
+    }
+    .mobile-notch {
+      width: 110px; height: 18px; background: #0F172A;
+      border-radius: 0 0 12px 12px; margin: 0 auto -12px; position: relative; z-index: 5;
+    }
+    .mobile-screen {
+      width: 100%; background: #F8FAFC; border-radius: 26px;
+      overflow: hidden; border: 1px solid #1E293B;
+    }
+
+    /* Mockup App Layout */
+    .app-wrap { padding: 22px; background: #F8FAFC; }
+    .app-wrap.is-mobile { padding: 24px 14px 18px; }
+    .two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 6.1fr) minmax(0, 5.9fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .app-wrap.is-mobile .two-col { grid-template-columns: 1fr; gap: 14px; }
+
+    /* Box 2 Card */
+    .ra-card {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px;
+      padding: 22px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+    }
+    .app-wrap.is-mobile .ra-card { padding: 15px; }
+    .card-hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .num-badge {
+      width: 28px; height: 28px; border-radius: 50%; background: #060A2D; color: #EFB51E;
+      display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13.5px;
+      flex-shrink: 0;
+    }
+    .card-hdr h2 { margin: 0; font-size: 18px; font-weight: 800; color: #060A2D; }
+    .app-wrap.is-mobile .card-hdr h2 { font-size: 16px; }
+
+    .three-col {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px;
+    }
+    .app-wrap.is-mobile .three-col { grid-template-columns: 1fr; gap: 10px; }
+    .field-lbl {
+      display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; white-space: nowrap;
+    }
+    .ra-input {
+      width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 9px;
+      font-size: 13.5px; font-weight: 700; color: #0F172A; background: #FFFFFF; font-family: inherit;
+    }
+    .field-sub { display: block; font-size: 11px; color: #64748B; margin-top: 4px; }
+
+    .slider-block { margin-bottom: 16px; }
+    .slider-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-wrap: wrap; margin-bottom: 6px;
+    }
+    .slider-lbl-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .slider-lbl { font-size: 13px; font-weight: 700; color: #334155; }
+    .change-program-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11.5px; font-weight: 700; color: #0468E9;
+      background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 999px;
+      padding: 2px 9px; cursor: pointer; font-family: inherit; transition: all 0.14s ease;
+    }
+    .change-program-btn:hover { background: #DBEAFE; }
+    .change-program-btn.is-custom {
+      background: #FEF3C7; color: #92400E; border-color: #F59E0B;
+    }
+    .rate-input-wrap { display: flex; align-items: center; gap: 5px; }
+    .rate-input {
+      width: 82px; padding: 5px 8px; border: 1px solid #CBD5E1; border-radius: 8px;
+      font-size: 13.5px; font-weight: 700; text-align: right; color: #060A2D; font-family: inherit;
+    }
+    input[type="range"] {
+      width: 100%; accent-color: #060A2D; cursor: pointer; margin: 4px 0;
+    }
+    .slider-ticks {
+      display: flex; justify-content: space-between; font-size: 11px; color: #94A3B8; margin-top: 2px;
+    }
+
+    /* Progressive Disclosure Panel for Loan Program / ARM / I/O */
+    .loan-options-panel {
+      margin-top: 12px;
+      padding: 12px 13px;
+      background: #F8FAFC;
+      border: 1.5px solid #BFDBFE;
+      border-left: 4px solid #0468E9;
+      border-radius: 11px;
+    }
+    .loan-options-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;
+    }
+    .loan-options-title {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #0468E9;
+    }
+    .done-link {
+      font-size: 11px; font-weight: 700; color: #475569; background: #FFFFFF;
+      border: 1px solid #CBD5E1; border-radius: 999px; padding: 2px 9px; cursor: pointer; font-family: inherit;
+    }
+    .loan-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .program-select {
+      flex: 1 1 180px; padding: 7px 10px; border: 1px solid #CBD5E1; border-radius: 8px;
+      font-size: 13px; font-weight: 700; color: #060A2D; background: #FFFFFF; font-family: inherit;
+    }
+    .io-toggle {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 7px 11px; border-radius: 8px; background: #FFFFFF;
+      border: 1px solid #CBD5E1; font-size: 12.5px; font-weight: 700; color: #060A2D;
+      cursor: pointer; user-select: none;
+    }
+    .io-toggle.is-checked {
+      background: #EFF6FF; border-color: #0468E9; color: #0468E9;
+    }
+    .io-toggle.is-disabled {
+      opacity: 0.48; cursor: not-allowed; background: #F1F5F9;
+    }
+    .io-toggle input { width: 15px; height: 15px; accent-color: #0468E9; cursor: pointer; }
+
+    .post-fixed-box {
+      margin-top: 10px; padding-top: 10px; border-top: 1px dashed #CBD5E1;
+    }
+    .post-fixed-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .post-fixed-lbl { font-size: 12px; font-weight: 700; color: #334155; }
+    .disclosure {
+      margin: 7px 0 0; font-size: 11px; color: #64748B; line-height: 1.45;
+    }
+
+    /* Live Impact Preview Card (Right Column) */
+    .navy-card {
+      background: linear-gradient(135deg, #060A2D 0%, #0C1764 100%);
+      color: #FFFFFF; border-radius: 16px; padding: 20px;
+      box-shadow: 0 12px 28px rgba(6, 10, 45, 0.22);
+    }
+    .app-wrap.is-mobile .navy-card { padding: 15px; }
+    .program-pill-live {
+      display: inline-block; padding: 3px 10px; border-radius: 999px;
+      background: rgba(239, 181, 30, 0.18); border: 1px solid rgba(239, 181, 30, 0.5);
+      color: #EFB51E; font-size: 11px; font-weight: 800; letter-spacing: 0.03em;
+    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+    .kpi-box {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 11px; padding: 12px 13px;
+    }
+    .kpi-lbl { font-size: 10.5px; font-weight: 700; color: #CBD5E1; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 21px; font-weight: 800; color: #FFFFFF; margin: 4px 0 2px; }
+    .kpi-val.gold { color: #EFB51E; }
+    .kpi-val.green { color: #4ADE80; }
+    .kpi-sub { font-size: 10.5px; color: #94A3B8; line-height: 1.35; }
+
+    .recast-card {
+      margin-top: 12px;
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-left: 4px solid #EFB51E;
+      border-radius: 12px; padding: 13px 15px;
+    }
+    .recast-title {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
+      color: #92400E; margin-bottom: 4px;
+    }
+    .recast-body { font-size: 12.5px; color: #1E293B; line-height: 1.48; }
+    .recast-body strong { color: #060A2D; }
+  </style>
+</head>
+<body>
+  <div class="preview-shell">
+    <!-- Top Interactive Switcher -->
+    <div class="preview-toolbar">
+      <div>
+        <h1>Preview: Box 2 Loan Program Options (Progressive Disclosure)</h1>
+        <p>Simple "30-Yr Fixed" default for casual users · 1-click "Change Loan Type" for Fixed (30/20/15), ARMs (10/7/5/3), and Interest-Only</p>
+      </div>
+      <div class="toolbar-controls">
+        <div class="seg-control" role="group" aria-label="Preset State">
+          <button type="button" id="btn-default" class="is-active" onclick="applyPreset('default')">
+            <span class="gold-dot">★</span> Default (Casual View)
+          </button>
+          <button type="button" id="btn-arm-io" onclick="applyPreset('arm-io')">
+            Expanded: 7/6 ARM + I/O
+          </button>
+          <button type="button" id="btn-fixed-io" onclick="applyPreset('fixed-io')">
+            Expanded: 30-Yr Fixed + I/O
+          </button>
+        </div>
+        <div class="seg-control" role="group" aria-label="Viewport Mode">
+          <button type="button" id="btn-both" class="is-active" onclick="setViewport('both')">Desktop + Mobile</button>
+          <button type="button" id="btn-desktop" onclick="setViewport('desktop')">Desktop Only</button>
+          <button type="button" id="btn-mobile" onclick="setViewport('mobile')">Mobile Only (390px)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <!-- Desktop View -->
+      <div id="block-desktop" class="frame-block">
+        <div class="frame-label">
+          <span>Desktop View (1180px)</span>
+          <span class="frame-badge" id="desktop-badge">Default — 30-Yr Fixed (Collapsed)</span>
+        </div>
+        <div class="desktop-frame">
+          <div class="browser-chrome">
+            <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+            <div class="url-bar">https://insidermortgage.com/tools/rental-analyzer/</div>
+          </div>
+          <div id="mount-desktop" class="app-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Mobile View -->
+      <div id="block-mobile" class="frame-block">
+        <div class="frame-label mobile-lbl">
+          <span>Mobile View (390px)</span>
+          <span class="frame-badge" id="mobile-badge">Default — 30-Yr Fixed (Collapsed)</span>
+        </div>
+        <div class="mobile-bezel">
+          <div class="mobile-notch"></div>
+          <div class="mobile-screen">
+            <div id="mount-mobile" class="app-wrap is-mobile"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PROGRAMS = [
+      { id: 'fixed-30', label: '30-Yr Fixed', type: 'fixed', termYears: 30, fixedYears: 30, ioAllowed: true, ioYears: 10 },
+      { id: 'fixed-20', label: '20-Yr Fixed', type: 'fixed', termYears: 20, fixedYears: 20, ioAllowed: false, ioYears: 0 },
+      { id: 'fixed-15', label: '15-Yr Fixed', type: 'fixed', termYears: 15, fixedYears: 15, ioAllowed: false, ioYears: 0 },
+      { id: 'arm-10', label: '10/6 ARM (30-Yr)', type: 'arm', termYears: 30, fixedYears: 10, ioAllowed: true, ioYears: 10 },
+      { id: 'arm-7', label: '7/6 ARM (30-Yr)', type: 'arm', termYears: 30, fixedYears: 7, ioAllowed: true, ioYears: 7 },
+      { id: 'arm-5', label: '5/6 ARM (30-Yr)', type: 'arm', termYears: 30, fixedYears: 5, ioAllowed: true, ioYears: 5 },
+      { id: 'arm-3', label: '3/6 ARM (30-Yr)', type: 'arm', termYears: 30, fixedYears: 3, ioAllowed: true, ioYears: 3 },
+    ];
+
+    const state = {
+      viewport: 'both',
+      preset: 'default',
+      price: 880000,
+      downPct: 25,
+      rentMonthly: 5300,
+      rate: 7.25,
+      programId: 'fixed-30',
+      interestOnly: false,
+      postFixedRate: 8.25,
+      panelOpen: false,
+    };
+
+    const fmt = (n) => '$' + Math.round(n).toLocaleString('en-US');
+
+    function calcPmt(principal, annualRatePct, years) {
+      if (principal <= 0 || years <= 0) return 0;
+      const r = (annualRatePct / 100) / 12;
+      const n = years * 12;
+      if (r === 0) return principal / n;
+      return principal * ((r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1));
+    }
+
+    function calcRemainingBal(principal, annualRatePct, totalYears, elapsedYears) {
+      if (principal <= 0) return 0;
+      const r = (annualRatePct / 100) / 12;
+      const n = totalYears * 12;
+      const k = Math.min(n, elapsedYears * 12);
+      if (r === 0) return principal * (1 - k / n);
+      const pmt = calcPmt(principal, annualRatePct, totalYears);
+      return principal * Math.pow(1 + r, k) - pmt * ((Math.pow(1 + r, k) - 1) / r);
+    }
+
+    function getProg() {
+      return PROGRAMS.find((p) => p.id === state.programId) || PROGRAMS[0];
+    }
+
+    function applyPreset(preset) {
+      state.preset = preset;
+      if (preset === 'default') {
+        state.programId = 'fixed-30';
+        state.interestOnly = false;
+        state.rate = 7.25;
+        state.postFixedRate = 8.25;
+        state.panelOpen = false;
+      } else if (preset === 'arm-io') {
+        state.programId = 'arm-7';
+        state.interestOnly = true;
+        state.rate = 6.625;
+        state.postFixedRate = 7.625;
+        state.panelOpen = true;
+      } else if (preset === 'fixed-io') {
+        state.programId = 'fixed-30';
+        state.interestOnly = true;
+        state.rate = 7.125;
+        state.postFixedRate = 7.125;
+        state.panelOpen = true;
+      }
+      syncButtons();
+      renderAll();
+    }
+
+    function setViewport(vp) {
+      state.viewport = vp;
+      document.getElementById('btn-both').classList.toggle('is-active', vp === 'both');
+      document.getElementById('btn-desktop').classList.toggle('is-active', vp === 'desktop');
+      document.getElementById('btn-mobile').classList.toggle('is-active', vp === 'mobile');
+      document.getElementById('block-desktop').classList.toggle('is-hidden', vp === 'mobile');
+      document.getElementById('block-mobile').classList.toggle('is-hidden', vp === 'desktop');
+    }
+
+    function togglePanel() {
+      state.panelOpen = !state.panelOpen;
+      syncButtons();
+      renderAll();
+    }
+
+    function onProgramChange(nextId) {
+      state.programId = nextId;
+      const p = getProg();
+      if (!p.ioAllowed) state.interestOnly = false;
+      if (p.type === 'arm') {
+        state.postFixedRate = Number((state.rate + 1.0).toFixed(3));
+      }
+      state.preset = 'custom';
+      syncButtons();
+      renderAll();
+    }
+
+    function onIoChange(checked) {
+      const p = getProg();
+      if (!p.ioAllowed) return;
+      state.interestOnly = checked;
+      state.preset = 'custom';
+      syncButtons();
+      renderAll();
+    }
+
+    function onRateChange(val) {
+      const n = parseFloat(val);
+      if (!isNaN(n)) {
+        state.rate = Math.min(12, Math.max(3, n));
+        renderAll();
+      }
+    }
+
+    function onPostRateChange(val) {
+      const n = parseFloat(val);
+      if (!isNaN(n)) {
+        state.postFixedRate = Math.min(14, Math.max(3, n));
+        renderAll();
+      }
+    }
+
+    function syncButtons() {
+      document.getElementById('btn-default').classList.toggle('is-active', state.preset === 'default');
+      document.getElementById('btn-arm-io').classList.toggle('is-active', state.preset === 'arm-io');
+      document.getElementById('btn-fixed-io').classList.toggle('is-active', state.preset === 'fixed-io');
+      const p = getProg();
+      const summary = `${p.label}${state.interestOnly ? ' · I/O' : ''} (${state.panelOpen ? 'Expanded' : 'Collapsed'})`;
+      document.getElementById('desktop-badge').textContent = summary;
+      document.getElementById('mobile-badge').textContent = summary;
+    }
+
+    function buildMarkup() {
+      const prog = getProg();
+      const loan = Math.round(state.price * (1 - state.downPct / 100));
+      const downDollar = state.price - loan;
+      const taxInsMonthly = Math.round((state.price * 0.0125) / 12 + (state.price * 0.0035) / 12);
+
+      const initialPi = state.interestOnly
+        ? loan * ((state.rate / 100) / 12)
+        : calcPmt(loan, state.rate, prog.termYears);
+
+      const pitia = initialPi + taxInsMonthly;
+      const dscr = pitia > 0 ? state.rentMonthly / pitia : 0;
+
+      // Compare against standard 30-Yr Fixed amortizing at same rate for intuition
+      const std30Pi = calcPmt(loan, state.rate, 30);
+      const monthlyDiffVsStd = initialPi - std30Pi;
+
+      const isShortArm = prog.type === 'arm' && prog.fixedYears < 10;
+      const remainingYearsAfterReset = prog.termYears - prog.fixedYears;
+
+      let recastHtml = '';
+      if (prog.type === 'arm' && prog.fixedYears < 10) {
+        const balAtReset = state.interestOnly
+          ? loan
+          : calcRemainingBal(loan, state.rate, prog.termYears, prog.fixedYears);
+        const postPmt = calcPmt(balAtReset, state.postFixedRate, remainingYearsAfterReset);
+        const delta = postPmt - initialPi;
+        recastHtml = `
+          <div class="recast-card">
+            <div class="recast-title">Year ${prog.fixedYears + 1}–10 Recast Preview (In 10-Yr Pro-Forma)</div>
+            <div class="recast-body">
+              After the <strong>${prog.fixedYears}-year ${state.interestOnly ? 'Interest-Only ' : ''}fixed period</strong>, the remaining balance (<strong>${fmt(balAtReset)}</strong>) amortizes over <strong>${remainingYearsAfterReset} years</strong> at the assumed <strong>${state.postFixedRate.toFixed(3)}%</strong> rate:
+              <div style="margin-top:6px;font-size:13.5px;">
+                Est. Year ${prog.fixedYears + 1} P&amp;I: <strong>${fmt(postPmt)}/mo</strong>
+                <span style="color:${delta >= 0 ? '#B91C1C' : '#15803D'};font-weight:700;">(${delta >= 0 ? '+' : ''}${fmt(delta)}/mo vs Yr 1)</span>
+              </div>
+            </div>
+          </div>`;
+      } else if (state.interestOnly) {
+        const postIoYears = prog.termYears - prog.ioYears;
+        const postIoPmt = calcPmt(loan, state.rate, postIoYears);
+        recastHtml = `
+          <div class="recast-card">
+            <div class="recast-title">Interest-Only Period Note</div>
+            <div class="recast-body">
+              <strong>Years 1–${prog.ioYears}</strong> are Interest-Only (<strong>${fmt(initialPi)}/mo</strong> — saving <strong>${fmt(Math.abs(monthlyDiffVsStd))}/mo</strong> vs 30-Yr amortizing). In Year ${prog.ioYears + 1}, principal amortization begins over the remaining <strong>${postIoYears} years</strong> (<strong>${fmt(postIoPmt)}/mo</strong> at ${state.rate.toFixed(3)}%).
+            </div>
+          </div>`;
+      } else {
+        recastHtml = `
+          <div class="recast-card" style="border-left-color:#16A34A;">
+            <div class="recast-title" style="color:#166534;">Fully Amortizing Fixed Payment</div>
+            <div class="recast-body">
+              P&amp;I stays locked at <strong>${fmt(initialPi)}/mo</strong> for all ${prog.termYears} years (no rate adjustments or payment recast).
+              ${prog.termYears < 30 ? `<div style="margin-top:4px;color:#475569;">Builds equity faster than a 30-Yr Fixed (+${fmt(monthlyDiffVsStd)}/mo higher payment).</div>` : ''}
+            </div>
+          </div>`;
+      }
+
+      const isCustomProgram = state.programId !== 'fixed-30' || state.interestOnly;
+      const shortBadgeLabel = `${prog.label.replace(' (30-Yr)', '')}${state.interestOnly ? ' · I/O' : ''}`;
+
+      return `
+        <div class="two-col">
+          <!-- Left: Box 2 Acquisition & Financing -->
+          <div class="ra-card">
+            <div class="card-hdr">
+              <span class="num-badge">2</span>
+              <h2>Acquisition &amp; Financing</h2>
+            </div>
+
+            <div class="three-col">
+              <div>
+                <span class="field-lbl">Purchase Price ($)</span>
+                <div class="ra-input">${fmt(state.price)}</div>
+                <span class="field-sub">Loan: ${fmt(loan)}</span>
+              </div>
+              <div>
+                <span class="field-lbl">Closing Costs ($)</span>
+                <div class="ra-input">$0</div>
+                <span class="field-sub">Cash in only</span>
+              </div>
+              <div>
+                <span class="field-lbl">Make-Ready / Rehab ($)</span>
+                <div class="ra-input">$10,000</div>
+                <span class="field-sub">Adds 1:1 to value</span>
+              </div>
+            </div>
+
+            <!-- Down Payment -->
+            <div class="slider-block">
+              <div class="slider-hdr">
+                <span class="slider-lbl">Down Payment</span>
+                <span style="font-size:13px;font-weight:800;color:#060A2D;">${fmt(downDollar)} (${state.downPct}%)</span>
+              </div>
+              <input type="range" min="0" max="100" value="${state.downPct}" disabled />
+              <div class="slider-ticks"><span>0%</span><span>25% Standard Investor</span><span>100% (All Cash)</span></div>
+            </div>
+
+            <!-- Interest Rate + Progressive Disclosure Loan Type Trigger -->
+            <div class="slider-block" style="margin-bottom:0;">
+              <div class="slider-hdr">
+                <div class="slider-lbl-group">
+                  <span class="slider-lbl">Interest Rate (${shortBadgeLabel})</span>
+                  <button
+                    type="button"
+                    class="change-program-btn ${isCustomProgram ? 'is-custom' : ''}"
+                    onclick="togglePanel()"
+                  >
+                    ${state.panelOpen ? 'Hide Loan Type ▴' : (isCustomProgram ? 'Edit Loan Type ▾' : 'Change Loan Type ▾')}
+                  </button>
+                </div>
+                <div class="rate-input-wrap">
+                  <input
+                    type="number"
+                    class="rate-input"
+                    step="0.125"
+                    min="3"
+                    max="12"
+                    value="${state.rate}"
+                    onchange="onRateChange(this.value)"
+                  />
+                  <span style="font-size:13px;font-weight:800;color:#060A2D;">%</span>
+                </div>
+              </div>
+
+              <input
+                type="range"
+                min="4"
+                max="10"
+                step="0.125"
+                value="${state.rate}"
+                oninput="onRateChange(this.value)"
+              />
+              <div class="slider-ticks"><span>4.000%</span><span>7.500% Default</span><span>10.000%</span></div>
+
+              ${state.panelOpen ? `
+                <div class="loan-options-panel">
+                  <div class="loan-options-hdr">
+                    <span class="loan-options-title">Loan Program &amp; Amortization</span>
+                    <button type="button" class="done-link" onclick="togglePanel()">Done</button>
+                  </div>
+
+                  <div class="loan-row">
+                    <select class="program-select" onchange="onProgramChange(this.value)" aria-label="Loan Program">
+                      ${PROGRAMS.map((p) => `<option value="${p.id}" ${p.id === state.programId ? 'selected' : ''}>${p.label}</option>`).join('')}
+                    </select>
+
+                    <label class="io-toggle ${state.interestOnly ? 'is-checked' : ''} ${!prog.ioAllowed ? 'is-disabled' : ''}" title="${prog.ioAllowed ? 'Model interest-only payments during the initial period' : 'Interest-Only is available on 30-Yr Fixed and ARM programs'}">
+                      <input
+                        type="checkbox"
+                        ${state.interestOnly ? 'checked' : ''}
+                        ${!prog.ioAllowed ? 'disabled' : ''}
+                        onchange="onIoChange(this.checked)"
+                      />
+                      <span>Interest-Only (I/O)</span>
+                    </label>
+                  </div>
+
+                  ${isShortArm ? `
+                    <div class="post-fixed-box">
+                      <div class="post-fixed-row">
+                        <span class="post-fixed-lbl">Assumed Post-Fixed Rate (Yr ${prog.fixedYears + 1}–10)</span>
+                        <div class="rate-input-wrap">
+                          <input
+                            type="number"
+                            class="rate-input"
+                            step="0.125"
+                            min="3"
+                            max="14"
+                            value="${state.postFixedRate}"
+                            onchange="onPostRateChange(this.value)"
+                          />
+                          <span style="font-size:12.5px;font-weight:800;color:#060A2D;">%</span>
+                        </div>
+                      </div>
+                      <p class="disclosure">
+                        <strong>Disclosure:</strong> Assumes a 30-yr loan (amortizing over the remaining ${remainingYearsAfterReset} yrs after the ${prog.fixedYears}-yr fixed period). Actual ARM rates adjust every 6 months based on SOFR + margin, subject to caps.
+                      </p>
+                    </div>
+                  ` : `
+                    <p class="disclosure">
+                      ${state.interestOnly
+                        ? `<strong>I/O Note:</strong> Interest-Only for Years 1–${prog.ioYears}; principal amortizes over the remaining ${prog.termYears - prog.ioYears} years starting Year ${prog.ioYears + 1}.`
+                        : prog.type === 'arm'
+                          ? '<strong>10/6 ARM:</strong> Fixed for the entire 10-year pro-forma window; adjusts every 6 months based on SOFR starting Year 11.'
+                          : 'Switch to 15/20-Yr Fixed, a 3/5/7/10-Yr ARM, or Interest-Only to compare financing structures.'}
+                    </p>
+                  `}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Right: Live Financing Impact Preview -->
+          <div>
+            <div class="navy-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <div style="font-size:10.5px;font-weight:800;color:#EFB51E;text-transform:uppercase;letter-spacing:0.06em;">Live Financing Impact</div>
+                  <div style="font-size:18px;font-weight:800;margin-top:2px;">535 Tam O Shanter Dr</div>
+                  <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">${fmt(loan)} Loan · ${state.rate.toFixed(3)}% Initial Rate · ${fmt(state.rentMonthly)}/mo Rent</div>
+                </div>
+                <span class="program-pill-live">${shortBadgeLabel}</span>
+              </div>
+
+              <div class="kpi-grid">
+                <div class="kpi-box">
+                  <div class="kpi-lbl">Year 1 Monthly ${state.interestOnly ? 'I/O' : 'P&amp;I'}</div>
+                  <div class="kpi-val">${fmt(initialPi)}/mo</div>
+                  <div class="kpi-sub">${state.interestOnly ? 'Interest-Only payment' : `${prog.termYears}-yr amortizing P&amp;I`}</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="kpi-lbl">Initial Monthly PITIA</div>
+                  <div class="kpi-val">${fmt(pitia)}/mo</div>
+                  <div class="kpi-sub">Includes ${fmt(taxInsMonthly)}/mo Tax &amp; Ins</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="kpi-lbl">DSCR (Rent ÷ PITIA)</div>
+                  <div class="kpi-val ${dscr >= 1.0 ? 'green' : 'gold'}">${dscr.toFixed(2)}x</div>
+                  <div class="kpi-sub">${fmt(state.rentMonthly)}/mo ÷ ${fmt(pitia)}/mo</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="kpi-lbl">vs. 30-Yr Fixed P&amp;I</div>
+                  <div class="kpi-val ${monthlyDiffVsStd <= 0 ? 'green' : 'gold'}">
+                    ${monthlyDiffVsStd === 0 ? '$0/mo' : (monthlyDiffVsStd < 0 ? '-' : '+') + fmt(Math.abs(monthlyDiffVsStd)) + '/mo'}
+                  </div>
+                  <div class="kpi-sub">At same ${state.rate.toFixed(3)}% rate</div>
+                </div>
+              </div>
+            </div>
+
+            ${recastHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const html = buildMarkup();
+      document.getElementById('mount-desktop').innerHTML = html;
+      document.getElementById('mount-mobile').innerHTML = html;
+    }
+
+    syncButtons();
+    renderAll();
+  </script>
+</body>
+</html>

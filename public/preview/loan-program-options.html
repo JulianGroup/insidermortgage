@@ -477,7 +477,7 @@
         const delta = postPmt - initialPi;
         recastHtml = `
           <div class="recast-card">
-            <div class="recast-title">Year ${prog.fixedYears + 1}–10 Recast Preview (In 10-Yr Pro-Forma)</div>
+            <div class="recast-title">FINANCING NOTE: Year ${prog.fixedYears + 1}–10 Recast Preview (In 10-Yr Pro-Forma)</div>
             <div class="recast-body">
               After the <strong>${prog.fixedYears}-year ${state.interestOnly ? 'Interest-Only ' : ''}fixed period</strong>, the remaining balance (<strong>${fmt(balAtReset)}</strong>) amortizes over <strong>${remainingYearsAfterReset} years</strong> at the assumed <strong>${state.postFixedRate.toFixed(3)}%</strong> rate:
               <div style="margin-top:6px;font-size:13.5px;">
@@ -491,7 +491,7 @@
         const postIoPmt = calcPmt(loan, state.rate, postIoYears);
         recastHtml = `
           <div class="recast-card">
-            <div class="recast-title">Interest-Only Period Note</div>
+            <div class="recast-title">FINANCING NOTE: Interest-Only Payment Period</div>
             <div class="recast-body">
               <strong>Years 1–${prog.ioYears}</strong> are Interest-Only (<strong>${fmt(initialPi)}/mo</strong> — saving <strong>${fmt(Math.abs(monthlyDiffVsStd))}/mo</strong> vs 30-Yr amortizing). In Year ${prog.ioYears + 1}, principal amortization begins over the remaining <strong>${postIoYears} years</strong> (<strong>${fmt(postIoPmt)}/mo</strong> at ${state.rate.toFixed(3)}%).
             </div>
@@ -499,7 +499,7 @@
       } else {
         recastHtml = `
           <div class="recast-card" style="border-left-color:#16A34A;">
-            <div class="recast-title" style="color:#166534;">Fully Amortizing Fixed Payment</div>
+            <div class="recast-title" style="color:#166534;">FINANCING NOTE: Fully Amortizing Fixed Payment</div>
             <div class="recast-body">
               P&amp;I stays locked at <strong>${fmt(initialPi)}/mo</strong> for all ${prog.termYears} years (no rate adjustments or payment recast).
               ${prog.termYears < 30 ? `<div style="margin-top:4px;color:#475569;">Builds equity faster than a 30-Yr Fixed (+${fmt(monthlyDiffVsStd)}/mo higher payment).</div>` : ''}
@@ -625,7 +625,7 @@
                         </div>
                       </div>
                       <p class="disclosure">
-                        <strong>Disclosure:</strong> Assumes a 30-yr loan (amortizing over the remaining ${remainingYearsAfterReset} yrs after the ${prog.fixedYears}-yr fixed period). Actual ARM rates adjust every 6 months based on SOFR + margin, subject to caps.
+                        <strong>Disclosure:</strong> Assumes a 30-yr loan (amortizing over the remaining ${remainingYearsAfterReset} yrs after the ${prog.fixedYears}-yr fixed period). Typical ARM rate programs adjust every 6 months based on SOFR + margin, subject to caps.
                       </p>
                     </div>
                   ` : `
@@ -633,7 +633,7 @@
                       ${state.interestOnly
                         ? `<strong>I/O Note:</strong> Interest-Only for Years 1–${prog.ioYears}; principal amortizes over the remaining ${prog.termYears - prog.ioYears} years starting Year ${prog.ioYears + 1}.`
                         : prog.type === 'arm'
-                          ? '<strong>10/6 ARM:</strong> Fixed for the entire 10-year pro-forma window; adjusts every 6 months based on SOFR starting Year 11.'
+                          ? '<strong>10/6 ARM:</strong> Fixed for the entire 10-year pro-forma window; typical ARM rate programs adjust every 6 months based on SOFR + margin starting Year 11, subject to caps.'
                           : 'Switch to 15/20-Yr Fixed, a 3/5/7/10-Yr ARM, or Interest-Only to compare financing structures.'}
                     </p>
                   `}

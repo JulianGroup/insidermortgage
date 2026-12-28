@@ -39,6 +39,7 @@ export type HelpActionId =
   | 'open_cleanup_tab'
   | 'open_point_import'
   | 'open_ssn_vault'
+  | 'export_all_emails'
   | 'export_csv'
   | 'new_client'
   | 'new_vendor'
@@ -88,7 +89,8 @@ export const HELP_ACTION_CATALOG: Record<HelpActionId, HelpActionDef> = {
   open_cleanup_tab: { id: 'open_cleanup_tab', label: 'Open Bulk Cleanup by LO', ownerOnly: true },
   open_point_import: { id: 'open_point_import', label: 'Open Point (.xlsx) Import', ownerOnly: true },
   open_ssn_vault: { id: 'open_ssn_vault', label: 'Open SSN Vault Unlock' },
-  export_csv: { id: 'export_csv', label: 'Export Current Directory View to CSV (No SSN)' },
+  export_all_emails: { id: 'export_all_emails', label: 'Export All Emails CSV (3 cols)', ownerOnly: true },
+  export_csv: { id: 'export_csv', label: 'Export Current Directory View to CSV (No SSN)', ownerOnly: true },
   new_client: { id: 'new_client', label: '+ New Client Record' },
   new_vendor: { id: 'new_vendor', label: '+ New Vendor / Partner' },
   goto_tab_people: { id: 'goto_tab_people', label: 'Open People Tab', requiresContactOpen: true },
@@ -268,17 +270,18 @@ export const CRM_HELP_GUIDES: CrmHelpGuide[] = [
   },
   {
     id: 'export-csv-list',
-    title: 'Export Names, Emails & Contact Lists to CSV (No SSN)',
-    category: 'Directory & Search',
+    title: 'Export Names, Emails & Contact Lists to CSV (Owner Utilities)',
+    category: 'Owner Tools',
+    ownerOnly: true,
     contexts: ['directory'],
-    keywords: ['csv', 'export', 'excel', 'spreadsheet', 'mailing list', 'email list', 'export names', 'download list', 'holiday card'],
-    summary: 'Export your current filtered directory view (names, emails, phones, addresses, rates, tags) to Excel/CSV — SSNs are strictly excluded.',
+    keywords: ['csv', 'export', 'excel', 'spreadsheet', 'mailing list', 'email list', 'export names', 'download list', 'holiday card', 'icontact', 'owner utilities'],
+    summary: 'Export either everyone’s email list (3 columns) or your current filtered directory view (16 columns) from Owner Utilities — SSNs are strictly excluded.',
     steps: [
-      'Go to the main Contact Directory and apply any filters you want (e.g., Clients, Age 55+, Rate Watch, Loan Officer, Tag like "Holiday Card List", or Hobby).',
-      'Click "Export CSV (No SSN)" in the top-right toolbar of the Directory.',
-      'A `.csv` file downloads immediately with Display Name, Member Names, Emails, Phones, Addresses, Lead Agent, Funded Loans, Max Active Rate, Trust, Hobbies, Tags, and Next Follow-Up (SSNs are never included).',
+      'Open "Owner Utilities ▾" in the top-right toolbar of the Contact Directory.',
+      'Choose "1. Export All Emails (CSV)" to download every valid email in the entire database in 3 columns (Email Address, First Name using Nickname, Last Name — shared couple emails merged as "John and Mary").',
+      'Or apply any Directory filters first (e.g., Clients, Age 55+, Rate Watch, Loan Officer) and choose "2. Export Directory CSV" to export CSV for your current filtered view with 16 CRM columns (SSNs are never included).',
     ],
-    actions: ['export_csv', 'filter_clients'],
+    actions: ['export_all_emails', 'export_csv', 'filter_clients'],
   },
   {
     id: 'smart-filters',

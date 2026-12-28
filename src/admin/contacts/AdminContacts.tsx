@@ -116,6 +116,26 @@ function ContactsWorkspace() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [exportingEmails, setExportingEmails] = useState(false);
   const [exportStatusMsg, setExportStatusMsg] = useState('');
+  const [ownerMenuOpen, setOwnerMenuOpen] = useState(false);
+  const ownerMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!ownerMenuOpen) return;
+    const onOutside = (ev: MouseEvent) => {
+      if (ownerMenuRef.current && !ownerMenuRef.current.contains(ev.target as Node)) {
+        setOwnerMenuOpen(false);
+      }
+    };
+    const onEsc = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setOwnerMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [ownerMenuOpen]);
 
   // Modals & SSN Vault (kept strictly in JS memory with idle auto-lock)
   const [vault, setVault] = useState<UnlockedVault | null>(null);
@@ -316,7 +336,12 @@ function ContactsWorkspace() {
           setVaultModalMode('unlock');
           setVaultModalOpen(true);
           break;
+        case 'export_all_emails':
+          if (!isOwner) return;
+          handleExportAllEmailsCsv();
+          break;
         case 'export_csv':
+          if (!isOwner) return;
           handleExportCsv();
           break;
         case 'new_client':
@@ -675,65 +700,182 @@ function ContactsWorkspace() {
 
         {!selectedContact && (
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            {/* SSN Vault Status Button */}
-            {vault ? (
-              <>
-                <span
-                  style={{
-                    padding: '0.45rem 0.8rem',
-                    borderRadius: '8px',
-                    background: '#DCFCE7',
-                    color: '#166534',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                  }}
-                >
-                  SSN Vault Unlocked ({vault.keyId})
-                </span>
-                <button
-                  type="button"
-                  style={crmStyles.btnSecondary}
-                  onClick={() => setVault(null)}
-                >
-                  Lock Vault
-                </button>
-              </>
-            ) : (
+            {/* Show compact green Lock button only while SSN Vault is actively unlocked */}
+            {vault && (
               <button
                 type="button"
-                style={crmStyles.btnSecondary}
-                onClick={() => {
-                  setVaultModalMode('unlock');
-                  setVaultModalOpen(true);
+                onClick={() => setVault(null)}
+                title={`SSN Vault unlocked (${vault.keyId}) — auto-locks after 15 min idle. Click to lock now.`}
+                style={{
+                  padding: '0.45rem 0.78rem',
+                  borderRadius: '8px',
+                  border: '1px solid #86EFAC',
+                  background: '#DCFCE7',
+                  color: '#166534',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
                 }}
               >
-                🔒 Unlock SSN Vault
+                🔓 Vault Unlocked · Lock
               </button>
             )}
 
+            {/* Owner Utilities Dropdown Menu (keeps main toolbar clean & restricts mass exports to Owners) */}
             {isOwner && (
-              <button
-                type="button"
-                style={crmStyles.btnSecondary}
-                onClick={() => setImportModalOpen(true)}
-              >
-                Import Point (.xlsx)
-              </button>
+              <div ref={ownerMenuRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={ownerMenuOpen}
+                  style={{
+                    ...crmStyles.btnSecondary,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    borderColor: ownerMenuOpen ? '#060A2D' : '#CBD5E1',
+                  }}
+                  onClick={() => setOwnerMenuOpen((o) => !o)}
+                >
+                  {exportingEmails ? 'Exporting Emails…' : 'Owner Utilities ▾'}
+                </button>
+
+                {ownerMenuOpen && (
+                  <div
+                    role="menu"
+                    style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 6px)',
+                      right: 0,
+                      zIndex: 60,
+                      minWidth: '290px',
+                      background: '#FFFFFF',
+                      border: '1px solid #CBD5E1',
+                      borderRadius: '10px',
+                      boxShadow: '0 12px 28px rgba(6, 10, 45, 0.16)',
+                      padding: '0.35rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.15rem',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={exportingEmails}
+                      onClick={() => {
+                        setOwnerMenuOpen(false);
+                        handleExportAllEmailsCsv();
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        background: 'transparent',
+                        border: 'none',
+                        borderRadius: '7px',
+                        padding: '0.5rem 0.65rem',
+                        cursor: exportingEmails ? 'wait' : 'pointer',
+                      }}
+                      onMouseEnter={(ev) => (ev.currentTarget.style.background = '#F1F5F9')}
+                      onMouseLeave={(ev) => (ev.currentTarget.style.background = 'transparent')}
+                    >
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#060A2D' }}>
+                        1. Export All Emails (CSV)
+                      </div>
+                      <div style={{ fontSize: '0.73rem', color: '#64748B', marginTop: '0.1rem' }}>
+                        Entire database · 3 columns (Email, First, Last)
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOwnerMenuOpen(false);
+                        handleExportCsv();
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        background: 'transparent',
+                        border: 'none',
+                        borderRadius: '7px',
+                        padding: '0.5rem 0.65rem',
+                        cursor: 'pointer',
+                      }}
+                      onMouseEnter={(ev) => (ev.currentTarget.style.background = '#F1F5F9')}
+                      onMouseLeave={(ev) => (ev.currentTarget.style.background = 'transparent')}
+                    >
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#060A2D' }}>
+                        2. Export Directory CSV ({filteredEntries.length.toLocaleString()})
+                      </div>
+                      <div style={{ fontSize: '0.73rem', color: '#64748B', marginTop: '0.1rem' }}>
+                        Current filtered view · 16-column Excel sheet (No SSN)
+                      </div>
+                    </button>
+
+                    <div style={{ height: '1px', background: '#E2E8F0', margin: '0.25rem 0.4rem' }} />
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOwnerMenuOpen(false);
+                        setImportModalOpen(true);
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        background: 'transparent',
+                        border: 'none',
+                        borderRadius: '7px',
+                        padding: '0.5rem 0.65rem',
+                        cursor: 'pointer',
+                      }}
+                      onMouseEnter={(ev) => (ev.currentTarget.style.background = '#F1F5F9')}
+                      onMouseLeave={(ev) => (ev.currentTarget.style.background = 'transparent')}
+                    >
+                      <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
+                        Import Point (.xlsx)
+                      </div>
+                      <div style={{ fontSize: '0.73rem', color: '#64748B', marginTop: '0.1rem' }}>
+                        Bulk-import historical Calyx Point backup
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOwnerMenuOpen(false);
+                        if (vault) {
+                          setVault(null);
+                        } else {
+                          setVaultModalMode('unlock');
+                          setVaultModalOpen(true);
+                        }
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        background: 'transparent',
+                        border: 'none',
+                        borderRadius: '7px',
+                        padding: '0.5rem 0.65rem',
+                        cursor: 'pointer',
+                      }}
+                      onMouseEnter={(ev) => (ev.currentTarget.style.background = '#F1F5F9')}
+                      onMouseLeave={(ev) => (ev.currentTarget.style.background = 'transparent')}
+                    >
+                      <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#334155' }}>
+                        {vault ? '🔒 Lock SSN Vault Now' : '🔒 SSN Vault (Unlock / Generate Key)'}
+                      </div>
+                      <div style={{ fontSize: '0.73rem', color: '#64748B', marginTop: '0.1rem' }}>
+                        {vault
+                          ? `Unlocked (${vault.keyId}) · Auto-locks after 15 min idle`
+                          : 'Unlock session or generate local AES-256-GCM key'}
+                      </div>
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
-
-            <button
-              type="button"
-              style={crmStyles.btnSecondary}
-              disabled={exportingEmails}
-              onClick={handleExportAllEmailsCsv}
-              title="Exports every valid email in the entire database (3 columns: Email Address, First Name, Last Name — uses Nickname, merges shared emails as 'John and Mary')"
-            >
-              {exportingEmails ? 'Exporting Emails…' : 'Export All Emails (CSV)'}
-            </button>
-
-            <button type="button" style={crmStyles.btnSecondary} onClick={handleExportCsv}>
-              Export Directory CSV
-            </button>
 
             <button type="button" style={crmStyles.btnSecondary} onClick={handleCreateNewVendor}>
               + New Vendor

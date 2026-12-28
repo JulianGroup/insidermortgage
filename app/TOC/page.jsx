@@ -78,6 +78,12 @@ const KNOWN_PAGE_METADATA = {
     description: 'Rate-and-term, cash-out, and principal paydown refinance strategies.',
     category: 'borrower-programs'
   },
+  '/Accessing-Home-Equity': {
+    title: 'Accessing Home Equity (Temporary Unpublished Draft)',
+    description: 'HELOCs, fixed-rate seconds, cash-out refinancing, blended rate calculator, and retirement equity solutions.',
+    highlight: 'DRAFT • UNPUBLISHED',
+    category: 'borrower-programs'
+  },
   '/first-time': {
     title: 'First-Time Home Buyers',
     description: 'Low down payment options, educational video breakdowns, and step-by-step guidance.',

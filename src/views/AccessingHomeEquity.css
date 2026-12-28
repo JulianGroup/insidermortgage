@@ -1,0 +1,766 @@
+.ahe-page {
+  min-height: 100vh;
+  background-color: var(--bg-color, #F8FAFC);
+  color: var(--text-primary, #0F172A);
+}
+
+/* Slim private-review indicator (remove upon public launch) */
+.ahe-draft-banner {
+  background-color: var(--primary, #060A2D);
+  color: rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid rgba(239, 181, 30, 0.4);
+  padding: 0.55rem 1rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.ahe-draft-banner span {
+  color: var(--accent, #EFB51E);
+}
+
+/* Hero Section — matches Retirees & SelfEmployed pages */
+.ahe-hero {
+  padding: 3.75rem 1.25rem 3.5rem;
+  background-color: var(--primary-light, #0C1764);
+  color: #ffffff;
+  text-align: center;
+  border-bottom: 4px solid var(--accent, #EFB51E);
+}
+
+.ahe-hero-inner {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.ahe-hero-icon-wrap {
+  width: 82px;
+  height: 82px;
+  margin: 0 auto 1.15rem;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(239, 181, 30, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 26px rgba(6, 10, 45, 0.35);
+}
+
+.ahe-hero-icon-wrap img {
+  width: 48px;
+  height: 48px;
+  display: block;
+}
+
+.ahe-eyebrow {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent, #EFB51E);
+  margin: 0 0 0.75rem;
+}
+
+.ahe-eyebrow--dark {
+  color: #92400e;
+  background-color: rgba(239, 181, 30, 0.16);
+  border: 1px solid rgba(239, 181, 30, 0.45);
+  padding: 0.22rem 0.75rem;
+  border-radius: 999px;
+}
+
+.ahe-hero h1 {
+  font-size: clamp(2.1rem, 4.6vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 0 0 0.9rem;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+}
+
+.ahe-hero h2 {
+  font-size: clamp(1.15rem, 2.3vw, 1.55rem);
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0 auto 1.35rem;
+  max-width: 780px;
+  color: var(--accent, #EFB51E);
+}
+
+.ahe-hero-copy {
+  max-width: 790px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.ahe-hero-copy p {
+  font-size: 1.05rem;
+  line-height: 1.72;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 0;
+}
+
+/* Main Content Wrapper */
+.ahe-container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.ahe-section {
+  margin: 2.5rem 0;
+  scroll-margin-top: 96px;
+}
+
+/* White Surface Card */
+.ahe-card-surface {
+  background-color: #ffffff;
+  border: 1px solid var(--border-color, #E2E8F0);
+  border-radius: 16px;
+  padding: clamp(1.5rem, 3.5vw, 2.5rem);
+  box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.08);
+}
+
+.ahe-card-surface--navy-top {
+  border-top: 4px solid var(--primary, #060A2D);
+}
+
+.ahe-section-title {
+  font-size: clamp(1.5rem, 2.8vw, 2.05rem);
+  font-weight: 800;
+  color: var(--primary, #060A2D);
+  margin: 0 0 0.75rem;
+  line-height: 1.25;
+}
+
+.ahe-lead {
+  font-size: 1.03rem;
+  line-height: 1.7;
+  color: #334155;
+  margin: 0 0 1.25rem;
+}
+
+/* Checklist Grid */
+.ahe-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 2rem;
+  padding: 0;
+  margin: 0 0 1.5rem;
+  list-style: none;
+}
+
+.ahe-checks li {
+  position: relative;
+  padding-left: 1.85rem;
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: #1e293b;
+}
+
+.ahe-checks li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  top: 0.1rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background-color: rgba(239, 181, 30, 0.2);
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ahe-callout-note {
+  padding: 1.15rem 1.35rem;
+  border-left: 4px solid var(--accent, #EFB51E);
+  background-color: #FEFCE8;
+  border-radius: 0 12px 12px 0;
+  color: #1e293b;
+  font-size: 0.97rem;
+  line-height: 1.65;
+  margin: 0;
+}
+
+/* Soft Blue Highlight Panel (matches Retirees Solutions & Big Picture) */
+.ahe-soft-panel {
+  background-color: #eef5f8;
+  border: 1px solid #cbdce5;
+  border-radius: 16px;
+  padding: clamp(1.65rem, 3.8vw, 2.5rem);
+}
+
+/* Four Methods Grid */
+.ahe-methods-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.15rem;
+  margin-top: 1.5rem;
+}
+
+.ahe-method-card {
+  background-color: #ffffff;
+  border: 1px solid #cbdce5;
+  border-top: 3px solid var(--primary, #060A2D);
+  border-radius: 14px;
+  padding: 1.5rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow: 0 8px 20px -10px rgba(6, 10, 45, 0.1);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.ahe-method-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 26px -10px rgba(6, 10, 45, 0.16);
+  border-top-color: var(--accent, #EFB51E);
+}
+
+.ahe-method-card img {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 0.9rem;
+}
+
+.ahe-method-card h3 {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--primary, #060A2D);
+  margin: 0 0 0.5rem;
+  line-height: 1.3;
+}
+
+.ahe-method-card p {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #475569;
+  margin: 0 0 1.2rem;
+  flex: 1;
+}
+
+.ahe-dive-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border-radius: 999px;
+  background-color: var(--accent, #EFB51E);
+  color: var(--primary, #060A2D);
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(239, 181, 30, 0.3);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.ahe-dive-btn:hover {
+  background-color: var(--accent-hover, #D09B0F);
+  color: var(--primary, #060A2D);
+  transform: translateY(-1px);
+}
+
+/* Numbered Product Band */
+.ahe-product-card {
+  background-color: #ffffff;
+  border: 1px solid var(--border-color, #E2E8F0);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.08);
+}
+
+.ahe-product-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: linear-gradient(135deg, #060A2D 0%, #0C1764 100%);
+  color: #ffffff;
+  padding: 1.2rem 1.5rem;
+  border-bottom: 3px solid var(--accent, #EFB51E);
+}
+
+.ahe-product-band-left {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+}
+
+.ahe-band-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 10px;
+  background-color: rgba(239, 181, 30, 0.16);
+  border: 1px solid rgba(239, 181, 30, 0.5);
+  color: var(--accent, #EFB51E);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.ahe-product-band h2 {
+  color: #ffffff;
+  font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+  font-weight: 700;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.ahe-expand-all-btn {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.ahe-expand-all-btn:hover {
+  background-color: rgba(239, 181, 30, 0.2);
+  border-color: var(--accent, #EFB51E);
+  color: #ffffff;
+}
+
+.ahe-product-body {
+  padding: clamp(1.35rem, 3vw, 2rem);
+}
+
+.ahe-product-intro {
+  font-size: 1.03rem;
+  line-height: 1.7;
+  color: #334155;
+  margin: 0 0 1.35rem;
+}
+
+/* Expandable Accordion Items */
+.ahe-accordion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ahe-accordion {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background-color: #ffffff;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ahe-accordion.is-open {
+  border-color: #cbd5e1;
+  box-shadow: 0 6px 16px -8px rgba(6, 10, 45, 0.12);
+}
+
+.ahe-accordion--strategy {
+  border-left: 4px solid var(--accent, #EFB51E);
+  background-color: #FFFDF7;
+}
+
+.ahe-accordion-trigger {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 1rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-heading);
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--primary, #060A2D);
+  transition: background-color 0.15s ease;
+}
+
+.ahe-accordion-trigger:hover {
+  background-color: rgba(4, 104, 233, 0.04);
+}
+
+.ahe-accordion--strategy .ahe-accordion-trigger:hover {
+  background-color: rgba(239, 181, 30, 0.09);
+}
+
+.ahe-accordion-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.ahe-strategy-badge {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  background-color: rgba(239, 181, 30, 0.22);
+  border: 1px solid rgba(208, 155, 15, 0.45);
+  color: #854d0e;
+}
+
+.ahe-accordion-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: #f1f5f9;
+  color: var(--primary, #060A2D);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.ahe-accordion.is-open .ahe-accordion-icon {
+  background-color: var(--primary, #060A2D);
+  color: var(--accent, #EFB51E);
+}
+
+.ahe-accordion-content {
+  padding: 1.15rem 1.35rem 1.35rem;
+  border-top: 1px solid #eef2f6;
+  font-size: 0.96rem;
+  line-height: 1.68;
+  color: #334155;
+}
+
+.ahe-accordion-content h4 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--primary, #060A2D);
+  margin: 0.9rem 0 0.35rem;
+}
+
+.ahe-accordion-content h4:first-child {
+  margin-top: 0;
+}
+
+.ahe-accordion-content p {
+  margin: 0 0 0.85rem;
+}
+
+.ahe-accordion-content p:last-child {
+  margin-bottom: 0;
+}
+
+.ahe-inline-link {
+  display: inline-block;
+  color: var(--secondary, #0468E9);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-top: 0.2rem;
+}
+
+.ahe-inline-link:hover {
+  color: var(--primary, #060A2D);
+}
+
+/* Strategy Illustration Box inside Accordions */
+.ahe-illustration-box {
+  background-color: #FEFCE8;
+  border: 1px solid #FDE68A;
+  border-left: 4px solid var(--accent, #EFB51E);
+  border-radius: 12px;
+  padding: 1.15rem 1.3rem;
+  margin: 1rem 0;
+}
+
+.ahe-illustration-box h4 {
+  margin: 0 0 0.75rem !important;
+  font-size: 0.98rem;
+  color: var(--primary, #060A2D);
+}
+
+.ahe-illustration-box dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.45rem 1.25rem;
+  margin: 0;
+}
+
+.ahe-illustration-box dt {
+  color: #334155;
+}
+
+.ahe-illustration-box dd {
+  margin: 0;
+  font-weight: 800;
+  color: var(--primary, #060A2D);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ahe-illustration-box small {
+  display: block;
+  margin-top: 0.75rem;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+/* Blended Rate Strategy Spotlight Section */
+.ahe-strategy-spotlight {
+  background: linear-gradient(180deg, #FFFDF5 0%, #FEF9E7 100%);
+  border: 1px solid #EBD79A;
+  border-top: 4px solid var(--accent, #EFB51E);
+  border-radius: 16px;
+  padding: clamp(1.6rem, 3.8vw, 2.5rem);
+  box-shadow: 0 12px 28px -12px rgba(6, 10, 45, 0.12);
+}
+
+/* Tables */
+.ahe-table-wrap {
+  overflow-x: auto;
+  margin: 1.15rem 0;
+  border-radius: 12px;
+  border: 1px solid #dbe4ee;
+  background-color: #ffffff;
+}
+
+.ahe-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 480px;
+  font-size: 0.95rem;
+}
+
+.ahe-table thead {
+  background-color: var(--primary, #060A2D);
+  color: #ffffff;
+}
+
+.ahe-table th,
+.ahe-table td {
+  padding: 0.85rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.ahe-table thead th {
+  color: #ffffff;
+  font-weight: 700;
+  font-family: var(--font-heading);
+  border-bottom: 2px solid var(--accent, #EFB51E);
+}
+
+.ahe-table tbody th {
+  font-weight: 700;
+  color: var(--primary, #060A2D);
+}
+
+.ahe-table tbody tr:nth-child(even) {
+  background-color: #f8fafc;
+}
+
+.ahe-table tbody tr:last-child th,
+.ahe-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ahe-table-highlight-row th,
+.ahe-table-highlight-row td {
+  background-color: rgba(239, 181, 30, 0.14) !important;
+  font-weight: 800;
+  color: var(--primary, #060A2D);
+}
+
+/* Interactive Blended Rate Mini Calculator */
+.ahe-calc-card {
+  background-color: #ffffff;
+  border: 1px solid #dbe4ee;
+  border-radius: 14px;
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  margin: 1.25rem 0;
+  box-shadow: 0 8px 20px -10px rgba(6, 10, 45, 0.08);
+}
+
+.ahe-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+  margin-bottom: 1.15rem;
+}
+
+.ahe-calc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ahe-calc-field label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--primary, #060A2D);
+}
+
+.ahe-calc-input {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  color: var(--primary, #060A2D);
+  background-color: #ffffff;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ahe-calc-input:focus {
+  outline: none;
+  border-color: var(--secondary, #0468E9);
+  box-shadow: 0 0 0 3px rgba(4, 104, 233, 0.14);
+}
+
+.ahe-calc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ahe-calc-btn {
+  border: none;
+  border-radius: 999px;
+  background-color: var(--accent, #EFB51E);
+  color: var(--primary, #060A2D);
+  padding: 0.72rem 1.5rem;
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(239, 181, 30, 0.32);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.ahe-calc-btn:hover {
+  background-color: var(--accent-hover, #D09B0F);
+  transform: translateY(-1px);
+}
+
+.ahe-calc-output {
+  margin-top: 1.15rem;
+  padding: 1.1rem 1.25rem;
+  border-radius: 12px;
+  background-color: #eef5f8;
+  border: 1px solid #cbdce5;
+  border-left: 4px solid var(--secondary, #0468E9);
+}
+
+.ahe-calc-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.98rem;
+  color: var(--primary, #060A2D);
+}
+
+.ahe-calc-metrics strong {
+  font-size: 1.15rem;
+  font-family: var(--font-heading);
+}
+
+.ahe-calc-verdict {
+  font-size: 0.97rem;
+  font-weight: 700;
+  color: var(--primary, #060A2D);
+  margin: 0;
+}
+
+.ahe-footnote {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: #64748b;
+  margin: 0.75rem 0 0.85rem;
+}
+
+/* Resource Library Grid */
+.ahe-resource-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-top: 1.35rem;
+}
+
+/* Call Team Insider Pill in Consultation Section */
+.ahe-phone-cta-wrap {
+  margin: 1.25rem 0 1.75rem;
+  text-align: center;
+}
+
+.ahe-phone-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.65rem;
+  border-radius: 999px;
+  background-color: var(--primary, #060A2D);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  border: 2px solid var(--primary, #060A2D);
+  box-shadow: 0 6px 16px rgba(6, 10, 45, 0.16);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.ahe-phone-btn:hover {
+  background-color: var(--primary-light, #0C1764);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 920px) {
+  .ahe-methods-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .ahe-checks,
+  .ahe-methods-grid,
+  .ahe-calc-grid,
+  .ahe-resource-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ahe-product-band {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ahe-expand-all-btn {
+    align-self: flex-start;
+  }
+}

@@ -2,9 +2,10 @@
 import React from 'react';
 import { NumericFormat } from 'react-number-format';
 
-export default function CurrencyInput({ value, onChange, placeholder, style, className, prefix = '$', max }) {
+export default function CurrencyInput({ id, value, onChange, placeholder, style, className, prefix = '$', max }) {
   return (
     <NumericFormat
+      id={id}
       value={value}
       onValueChange={(values) => {
         if (onChange) {

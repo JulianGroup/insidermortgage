@@ -66,6 +66,15 @@ export async function loadContact(id: string): Promise<CrmContact | null> {
 }
 
 /**
+ * Load every full contact record in `crmContacts` on demand (e.g. for accurate
+ * per-person email export across all categories including archived & extended family).
+ */
+export async function loadAllContacts(): Promise<CrmContact[]> {
+  const snap = await getDocs(collection(db, CONTACTS_COL));
+  return snap.docs.map((d) => ({ ...(d.data() as CrmContact), id: d.id }));
+}
+
+/**
  * Recursively strips `undefined` object keys before writing to Firestore
  * (Firestore rejects any field whose value is `undefined`).
  */
@@ -766,6 +775,176 @@ export function buildSafeContactsCsv(entries: CrmIndexEntry[]): string {
     );
   }
   return lines.join('\r\n');
+}
+
+export interface EmailCsvExportResult {
+  csv: string;
+  rowCount: number;
+  sharedEmailCount: number;
+  contactsScanned: number;
+}
+
+const VALID_EMAIL_EXTRACT_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const STRICT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+
+/**
+ * Extract clean, valid, lowercase email addresses from raw email strings.
+ * Handles comma/semicolon-separated entries and ignores blank or non-email text.
+ */
+export function extractValidEmails(rawValues: string[] | undefined): string[] {
+  const out = new Set<string>();
+  for (const raw of rawValues || []) {
+    if (!raw) continue;
+    const matches = String(raw).match(VALID_EMAIL_EXTRACT_RE) || [];
+    for (const m of matches) {
+      const clean = m.trim().replace(/^[<("']+|[.,;>)"']+$/g, '').toLowerCase();
+      if (STRICT_EMAIL_RE.test(clean)) {
+        out.add(clean);
+      }
+    }
+  }
+  return [...out];
+}
+
+/**
+ * Build a 3-column CSV (`Email Address,First Name,Last Name`) for EVERY person
+ * across all contacts (no status/role excluded, including extended family).
+ *
+ * Rules:
+ * - Strictly 3 columns: Email Address, First Name, Last Name (never SSNs).
+ * - Uses `nickname` for First Name when set, falling back to legal `firstName`.
+ * - A person with multiple valid emails gets 1 row per email address.
+ * - Spouses / separate members with separate emails each get their own row.
+ * - Shared email addresses merge into 1 row with First Name formatted as
+ *   "John and Mary" (or "John, Mary and Sam" for 3+ distinct people).
+ * - Entries without a valid email address are skipped.
+ */
+export function buildAllEmailsCsv(contacts: CrmContact[]): EmailCsvExportResult {
+  const esc = (v: unknown) => {
+    const s = String(v ?? '');
+    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  };
+
+  interface Bucket {
+    email: string;
+    firstNames: string[];
+    firstKeys: Set<string>;
+    lastNames: string[];
+    lastKeys: Set<string>;
+    peopleCount: number;
+  }
+
+  const byEmail = new Map<string, Bucket>();
+
+  const recordPersonEmail = (email: string, firstName: string, lastName: string) => {
+    let bucket = byEmail.get(email);
+    if (!bucket) {
+      bucket = {
+        email,
+        firstNames: [],
+        firstKeys: new Set(),
+        lastNames: [],
+        lastKeys: new Set(),
+        peopleCount: 0,
+      };
+      byEmail.set(email, bucket);
+    }
+    const cleanFirst = firstName.trim();
+    const cleanLast = lastName.trim();
+    const fKey = cleanFirst.toLowerCase();
+    const lKey = cleanLast.toLowerCase();
+
+    if (cleanFirst && !bucket.firstKeys.has(fKey)) {
+      bucket.firstKeys.add(fKey);
+      bucket.firstNames.push(cleanFirst);
+      bucket.peopleCount++;
+    } else if (!cleanFirst && bucket.peopleCount === 0) {
+      bucket.peopleCount = 1;
+    }
+
+    if (cleanLast && !bucket.lastKeys.has(lKey)) {
+      bucket.lastKeys.add(lKey);
+      bucket.lastNames.push(cleanLast);
+    }
+  };
+
+  for (const c of contacts || []) {
+    const primaryLast = (c.members?.[0]?.lastName || '').trim();
+
+    for (const m of c.members || []) {
+      const emails = extractValidEmails(m.emails);
+      if (emails.length === 0) continue;
+
+      let first = (m.nickname || '').trim() || (m.firstName || '').trim();
+      let last = (m.lastName || '').trim();
+
+      if (!first && !last && c.displayName?.trim()) {
+        const parts = c.displayName.trim().split(/\s+/);
+        first = parts[0] || '';
+        last = parts.slice(1).join(' ');
+      }
+
+      for (const em of emails) {
+        recordPersonEmail(em, first, last);
+      }
+    }
+
+    // Also include non-client Extended Family members who have a valid email
+    for (const ext of c.extendedFamily || []) {
+      const emails = extractValidEmails(ext.email ? [ext.email] : []);
+      if (emails.length === 0) continue;
+      const parts = (ext.name || '').trim().split(/\s+/).filter(Boolean);
+      const first = parts[0] || '';
+      const last = parts.slice(1).join(' ') || primaryLast;
+      for (const em of emails) {
+        recordPersonEmail(em, first, last);
+      }
+    }
+  }
+
+  const rows: { email: string; firstName: string; lastName: string }[] = [];
+  let sharedEmailCount = 0;
+
+  for (const b of byEmail.values()) {
+    let firstName = '';
+    if (b.firstNames.length === 1) {
+      firstName = b.firstNames[0];
+    } else if (b.firstNames.length === 2) {
+      firstName = `${b.firstNames[0]} and ${b.firstNames[1]}`;
+      sharedEmailCount++;
+    } else if (b.firstNames.length > 2) {
+      firstName = `${b.firstNames.slice(0, -1).join(', ')} and ${b.firstNames[b.firstNames.length - 1]}`;
+      sharedEmailCount++;
+    }
+
+    const lastName =
+      b.lastNames.length <= 1 ? b.lastNames[0] || '' : b.lastNames.join(' / ');
+
+    rows.push({ email: b.email, firstName, lastName });
+  }
+
+  rows.sort((a, b) => {
+    const lc = a.lastName.localeCompare(b.lastName);
+    if (lc !== 0) return lc;
+    const fc = a.firstName.localeCompare(b.firstName);
+    if (fc !== 0) return fc;
+    return a.email.localeCompare(b.email);
+  });
+
+  const lines = ['Email Address,First Name,Last Name'];
+  for (const r of rows) {
+    lines.push([r.email, r.firstName, r.lastName].map(esc).join(','));
+  }
+
+  return {
+    csv: lines.join('\r\n'),
+    rowCount: rows.length,
+    sharedEmailCount,
+    contactsScanned: (contacts || []).length,
+  };
 }
 
 export const MAX_NOTE_ATTACHMENT_BYTES = 25 * 1024 * 1024; // 25 MB

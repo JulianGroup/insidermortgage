@@ -7,8 +7,10 @@ import AdminGuard from '../AdminGuard';
 import { useAdminAuth } from '../AuthContext';
 import { VAULT_AUTO_LOCK_MS, type UnlockedVault } from '../../lib/crmCrypto';
 import {
+  buildAllEmailsCsv,
   buildSafeContactsCsv,
   bulkSetContactStatus,
+  loadAllContacts,
   loadContact,
   loadCrmMeta,
   loadDirectoryIndex,
@@ -112,6 +114,8 @@ function ContactsWorkspace() {
   // Multi-select for quick bulk archive / merge
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [exportingEmails, setExportingEmails] = useState(false);
+  const [exportStatusMsg, setExportStatusMsg] = useState('');
 
   // Modals & SSN Vault (kept strictly in JS memory with idle auto-lock)
   const [vault, setVault] = useState<UnlockedVault | null>(null);
@@ -520,6 +524,32 @@ function ContactsWorkspace() {
     URL.revokeObjectURL(url);
   };
 
+  const handleExportAllEmailsCsv = async () => {
+    setExportingEmails(true);
+    setError('');
+    setExportStatusMsg('');
+    try {
+      const allContacts = await loadAllContacts();
+      const result = buildAllEmailsCsv(allContacts);
+      const blob = new Blob([result.csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `insider-mortgage-all-emails-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setExportStatusMsg(
+        `Exported ${result.rowCount.toLocaleString()} unique email rows from ${result.contactsScanned.toLocaleString()} contacts (${result.sharedEmailCount.toLocaleString()} shared couple/family emails merged).`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export email list.');
+    } finally {
+      setExportingEmails(false);
+    }
+  };
+
   const handleBulkSelectedStatus = async (targetStatus: 'archived' | 'active') => {
     if (selectedIds.length === 0) return;
     const ok = window.confirm(
@@ -691,8 +721,18 @@ function ContactsWorkspace() {
               </button>
             )}
 
+            <button
+              type="button"
+              style={crmStyles.btnSecondary}
+              disabled={exportingEmails}
+              onClick={handleExportAllEmailsCsv}
+              title="Exports every valid email in the entire database (3 columns: Email Address, First Name, Last Name — uses Nickname, merges shared emails as 'John and Mary')"
+            >
+              {exportingEmails ? 'Exporting Emails…' : 'Export All Emails (CSV)'}
+            </button>
+
             <button type="button" style={crmStyles.btnSecondary} onClick={handleExportCsv}>
-              Export CSV (No SSN)
+              Export Directory CSV
             </button>
 
             <button type="button" style={crmStyles.btnSecondary} onClick={handleCreateNewVendor}>
@@ -705,6 +745,42 @@ function ContactsWorkspace() {
           </div>
         )}
       </div>
+
+      {/* Export confirmation banner */}
+      {!selectedContact && exportStatusMsg && (
+        <div
+          style={{
+            marginBottom: '0.85rem',
+            padding: '0.6rem 0.9rem',
+            background: '#DCFCE7',
+            border: '1px solid #86EFAC',
+            borderRadius: '8px',
+            color: '#166534',
+            fontSize: '0.84rem',
+            fontWeight: 600,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '0.5rem',
+          }}
+        >
+          <span>{exportStatusMsg}</span>
+          <button
+            type="button"
+            onClick={() => setExportStatusMsg('')}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#166534',
+              cursor: 'pointer',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* KPI Strip */}
       {!selectedContact && (

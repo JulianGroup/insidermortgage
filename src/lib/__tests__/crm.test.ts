@@ -12,7 +12,9 @@ import {
 import {
   buildIndexEntry,
   computeAge,
+  createEmptyContact,
   createEmptyHoa,
+  createEmptyPerson,
   estimateCurrentLoanBalance,
   getHoaState,
   getNoteDisplayDate,
@@ -21,6 +23,7 @@ import {
   sortNotesNewestFirst,
 } from '../crmTypes';
 import { parsePointWorkbook } from '../crmPointParser';
+import { buildAllEmailsCsv } from '../crmService';
 import { fmtCurrency, fmtRate } from '../../admin/contacts/crmStyles';
 import { getGuidesForUser, searchLocalGuides } from '../../admin/contacts/crmHelpKnowledge';
 
@@ -435,5 +438,89 @@ describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active
         refDate
       )
     ).toBeNull();
+  });
+
+  it('exports 3-column All Emails CSV with nickname, multi-email rows, shared couple names, and skips invalid emails', () => {
+    const couple = createEmptyContact('Rakesh Jain', 'test@insidermtg.com');
+    couple.status = 'active';
+    couple.members = [
+      {
+        ...createEmptyPerson('primary'),
+        firstName: 'Anthony',
+        nickname: 'Tony',
+        lastName: 'Smith',
+        emails: ['tony.work@example.com', 'tony.personal@example.com', 'not-an-email'],
+      },
+      {
+        ...createEmptyPerson('co_borrower'),
+        firstName: 'Mary',
+        lastName: 'Smith',
+        emails: ['mary@example.com'],
+      },
+    ];
+
+    // Archived household with a shared couple email + extended family member with valid email
+    const sharedHh = createEmptyContact('David Sider', 'test@insidermtg.com');
+    sharedHh.status = 'archived';
+    sharedHh.members = [
+      {
+        ...createEmptyPerson('primary'),
+        firstName: 'John',
+        lastName: 'Jones',
+        emails: ['JonesFamily@Example.com'],
+      },
+      {
+        ...createEmptyPerson('co_borrower'),
+        firstName: 'Mary',
+        lastName: 'Jones',
+        emails: ['jonesfamily@example.com'],
+      },
+    ];
+    sharedHh.extendedFamily = [
+      {
+        id: 'ext_1',
+        name: 'Sam',
+        relationship: 'Son',
+        dob: '',
+        phone: '',
+        email: 'sam.jones@example.com',
+        notes: '',
+      },
+      {
+        id: 'ext_2',
+        name: 'NoEmail Kid',
+        relationship: 'Daughter',
+        dob: '',
+        phone: '',
+        email: 'none',
+        notes: '',
+      },
+    ];
+
+    // Vendor with no valid email (should be skipped)
+    const vendorNoEmail = createEmptyContact('Rakesh Jain', 'test@insidermtg.com');
+    vendorNoEmail.roles = ['real_estate_agent'];
+    vendorNoEmail.members = [
+      {
+        ...createEmptyPerson('primary'),
+        firstName: 'Bob',
+        lastName: 'Broker',
+        emails: ['call 858-555-1212', ''],
+      },
+    ];
+
+    const res = buildAllEmailsCsv([couple, sharedHh, vendorNoEmail]);
+    const lines = res.csv.split('\r\n');
+
+    expect(lines[0]).toBe('Email Address,First Name,Last Name');
+    expect(res.rowCount).toBe(5);
+    expect(res.sharedEmailCount).toBe(1);
+    expect(lines).toContain('jonesfamily@example.com,John and Mary,Jones');
+    expect(lines).toContain('sam.jones@example.com,Sam,Jones');
+    expect(lines).toContain('tony.work@example.com,Tony,Smith');
+    expect(lines).toContain('tony.personal@example.com,Tony,Smith');
+    expect(lines).toContain('mary@example.com,Mary,Smith');
+    expect(res.csv).not.toContain('Anthony');
+    expect(res.csv).not.toContain('Broker');
   });
 });

@@ -566,7 +566,7 @@ function ContactsWorkspace() {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       setExportStatusMsg(
-        `Exported ${result.rowCount.toLocaleString()} unique email rows from ${result.contactsScanned.toLocaleString()} contacts (${result.sharedEmailCount.toLocaleString()} shared couple/family emails merged).`
+        `Exported ${result.rowCount.toLocaleString()} rows from ${result.contactsScanned.toLocaleString()} contacts (${result.noEmailRowCount.toLocaleString()} without email; ${result.sharedEmailCount.toLocaleString()} shared couple/family emails merged).`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to export email list.');

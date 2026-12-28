@@ -440,7 +440,7 @@ describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active
     ).toBeNull();
   });
 
-  it('exports 3-column All Emails CSV with nickname, multi-email rows, shared couple names, and skips invalid emails', () => {
+  it('exports 3-column All Emails CSV with nickname, multi-email rows, shared couple names, and includes people without email', () => {
     const couple = createEmptyContact('Rakesh Jain', 'test@insidermtg.com');
     couple.status = 'active';
     couple.members = [
@@ -459,7 +459,7 @@ describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active
       },
     ];
 
-    // Archived household with a shared couple email + extended family member with valid email
+    // Archived household with a shared couple email + extended family members (1 with email, 1 without)
     const sharedHh = createEmptyContact('David Sider', 'test@insidermtg.com');
     sharedHh.status = 'archived';
     sharedHh.members = [
@@ -497,7 +497,7 @@ describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active
       },
     ];
 
-    // Vendor with no valid email (should be skipped)
+    // Vendor with no valid email (should still be included with blank Email Address)
     const vendorNoEmail = createEmptyContact('Rakesh Jain', 'test@insidermtg.com');
     vendorNoEmail.roles = ['real_estate_agent'];
     vendorNoEmail.members = [
@@ -513,14 +513,16 @@ describe('crmPointParser — Household Grouping, Maiden Names, Unfunded & Active
     const lines = res.csv.split('\r\n');
 
     expect(lines[0]).toBe('Email Address,First Name,Last Name');
-    expect(res.rowCount).toBe(5);
+    expect(res.rowCount).toBe(7);
+    expect(res.noEmailRowCount).toBe(2);
     expect(res.sharedEmailCount).toBe(1);
     expect(lines).toContain('jonesfamily@example.com,John and Mary,Jones');
     expect(lines).toContain('sam.jones@example.com,Sam,Jones');
     expect(lines).toContain('tony.work@example.com,Tony,Smith');
     expect(lines).toContain('tony.personal@example.com,Tony,Smith');
     expect(lines).toContain('mary@example.com,Mary,Smith');
+    expect(lines).toContain(',Bob,Broker');
+    expect(lines).toContain(',NoEmail,Kid');
     expect(res.csv).not.toContain('Anthony');
-    expect(res.csv).not.toContain('Broker');
   });
 });

@@ -780,6 +780,7 @@ export function buildSafeContactsCsv(entries: CrmIndexEntry[]): string {
 export interface EmailCsvExportResult {
   csv: string;
   rowCount: number;
+  noEmailRowCount: number;
   sharedEmailCount: number;
   contactsScanned: number;
 }
@@ -817,7 +818,8 @@ export function extractValidEmails(rawValues: string[] | undefined): string[] {
  * - Spouses / separate members with separate emails each get their own row.
  * - Shared email addresses merge into 1 row with First Name formatted as
  *   "John and Mary" (or "John, Mary and Sam" for 3+ distinct people).
- * - Entries without a valid email address are skipped.
+ * - People without a valid email address are STILL included with a blank
+ *   Email Address column (deduplicated by First + Last Name).
  */
 export function buildAllEmailsCsv(contacts: CrmContact[]): EmailCsvExportResult {
   const esc = (v: unknown) => {
@@ -838,6 +840,7 @@ export function buildAllEmailsCsv(contacts: CrmContact[]): EmailCsvExportResult 
   }
 
   const byEmail = new Map<string, Bucket>();
+  const noEmailPeople = new Map<string, { firstName: string; lastName: string }>();
 
   const recordPersonEmail = (email: string, firstName: string, lastName: string) => {
     let bucket = byEmail.get(email);
@@ -871,12 +874,21 @@ export function buildAllEmailsCsv(contacts: CrmContact[]): EmailCsvExportResult 
     }
   };
 
+  const recordPersonWithoutEmail = (firstName: string, lastName: string) => {
+    const cleanFirst = firstName.trim();
+    const cleanLast = lastName.trim();
+    if (!cleanFirst && !cleanLast) return;
+    const key = `${cleanFirst.toLowerCase()}|${cleanLast.toLowerCase()}`;
+    if (!noEmailPeople.has(key)) {
+      noEmailPeople.set(key, { firstName: cleanFirst, lastName: cleanLast });
+    }
+  };
+
   for (const c of contacts || []) {
     const primaryLast = (c.members?.[0]?.lastName || '').trim();
 
     for (const m of c.members || []) {
       const emails = extractValidEmails(m.emails);
-      if (emails.length === 0) continue;
 
       let first = (m.nickname || '').trim() || (m.firstName || '').trim();
       let last = (m.lastName || '').trim();
@@ -887,18 +899,28 @@ export function buildAllEmailsCsv(contacts: CrmContact[]): EmailCsvExportResult 
         last = parts.slice(1).join(' ');
       }
 
+      if (emails.length === 0) {
+        recordPersonWithoutEmail(first, last);
+        continue;
+      }
+
       for (const em of emails) {
         recordPersonEmail(em, first, last);
       }
     }
 
-    // Also include non-client Extended Family members who have a valid email
+    // Also include non-client Extended Family members (with or without email)
     for (const ext of c.extendedFamily || []) {
       const emails = extractValidEmails(ext.email ? [ext.email] : []);
-      if (emails.length === 0) continue;
       const parts = (ext.name || '').trim().split(/\s+/).filter(Boolean);
       const first = parts[0] || '';
       const last = parts.slice(1).join(' ') || primaryLast;
+
+      if (emails.length === 0) {
+        recordPersonWithoutEmail(first, last);
+        continue;
+      }
+
       for (const em of emails) {
         recordPersonEmail(em, first, last);
       }
@@ -926,6 +948,11 @@ export function buildAllEmailsCsv(contacts: CrmContact[]): EmailCsvExportResult 
     rows.push({ email: b.email, firstName, lastName });
   }
 
+  const noEmailRowCount = noEmailPeople.size;
+  for (const p of noEmailPeople.values()) {
+    rows.push({ email: '', firstName: p.firstName, lastName: p.lastName });
+  }
+
   rows.sort((a, b) => {
     const lc = a.lastName.localeCompare(b.lastName);
     if (lc !== 0) return lc;
@@ -942,6 +969,7 @@ export function buildAllEmailsCsv(contacts: CrmContact[]): EmailCsvExportResult 
   return {
     csv: lines.join('\r\n'),
     rowCount: rows.length,
+    noEmailRowCount,
     sharedEmailCount,
     contactsScanned: (contacts || []).length,
   };

@@ -5,6 +5,7 @@ import { seoPages } from '../data/seoPages';
 import ReviewCard from '../components/ReviewCard';
 import ScheduleCallForm from '../components/ScheduleCallForm';
 import RelatedInsights from '../components/blog/RelatedInsights';
+import '../components/InteractiveToolsStrip.css';
 import './SelfEmployed.css';
 
 const renderInlineBold = (text) => {
@@ -243,122 +244,76 @@ const SpecialtyPage = ({ data }) => {
         )}
 
         {data.toolPromoBanner && (
-          <section className="section" style={{ paddingTop: '0.5rem', paddingBottom: '2.25rem' }}>
-            <div className="container" style={{ maxWidth: '850px' }}>
-              <div
-                style={{
-                  background: 'linear-gradient(135deg, #060a2d 0%, #0C1764 100%)',
-                  border: '1px solid #1e2d8a',
-                  borderTop: '4px solid #EFB51E',
-                  borderRadius: '18px',
-                  padding: 'clamp(1.75rem, 4vw, 2.5rem)',
-                  boxShadow: '0 18px 36px -14px rgba(6, 10, 45, 0.4)',
-                  color: '#ffffff',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: '#EFB51E',
-                    marginBottom: '0.6rem',
-                  }}
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: '7px',
-                      height: '7px',
-                      borderRadius: '999px',
-                      backgroundColor: '#EFB51E',
-                      display: 'inline-block',
-                    }}
-                  />
-                  {data.toolPromoBanner.kicker}
-                </div>
-
-                <h2
-                  style={{
-                    color: '#ffffff',
-                    fontSize: 'clamp(1.45rem, 2.6vw, 1.9rem)',
-                    fontWeight: 700,
-                    lineHeight: 1.2,
-                    margin: '0 0 0.75rem 0',
-                  }}
-                >
-                  {data.toolPromoBanner.heading}
-                </h2>
-
-                <p
-                  style={{
-                    color: 'rgba(255, 255, 255, 0.86)',
-                    fontSize: '1.05rem',
-                    lineHeight: 1.65,
-                    margin: '0 0 1.4rem 0',
-                  }}
-                >
-                  {data.toolPromoBanner.description}
-                </p>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-                    gap: '0.75rem',
-                    marginBottom: '1.6rem',
-                  }}
-                >
-                  {[
-                    { label: 'Monthly Cash Flow', value: 'NOI & Expenses' },
-                    { label: 'DSCR Coverage', value: 'PITIA Stress-Test' },
-                    { label: '10-Year Forecast', value: 'IRR & Refi Scenarios' },
-                  ].map((item) => (
-                    <div
-                      key={item.label}
-                      style={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                        border: '1px solid rgba(255, 255, 255, 0.16)',
-                        borderRadius: '10px',
-                        padding: '0.7rem 0.9rem',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.75rem', color: '#e5d3a1', fontWeight: 600, marginBottom: '0.15rem' }}>
-                        {item.label}
-                      </div>
-                      <div style={{ fontSize: '0.92rem', color: '#ffffff', fontWeight: 700 }}>
-                        {item.value}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div>
-                  <Link
-                    href={data.toolPromoBanner.href}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.85rem 1.5rem',
-                      borderRadius: '999px',
-                      background: 'linear-gradient(180deg, #f3c84b 0%, #dca428 100%)',
-                      color: '#060a2d',
-                      fontWeight: 700,
-                      fontSize: '0.96rem',
-                      lineHeight: 1.35,
-                      textDecoration: 'none',
-                      boxShadow: '0 8px 20px -8px rgba(239, 181, 30, 0.55)',
-                    }}
-                  >
-                    <span>{data.toolPromoBanner.ctaText}</span>
-                    <span aria-hidden="true">&rarr;</span>
+          <section className="section" style={{ paddingTop: '0.25rem', paddingBottom: '2rem' }}>
+            <div className="container" style={{ maxWidth: '960px' }}>
+              <div className="tools-strip-card tools-strip-card--single">
+                <div className="tools-strip-left">
+                  <div className="tools-strip-kicker">
+                    <span className="tools-strip-kicker-dot" aria-hidden="true" />
+                    {data.toolPromoBanner.kicker}
+                  </div>
+                  <h2 className="tools-strip-h2">{data.toolPromoBanner.heading}</h2>
+                  <p className="tools-strip-sub">{data.toolPromoBanner.description}</p>
+                  <Link href={data.toolPromoBanner.href} className="tools-strip-all-link">
+                    {data.toolPromoBanner.ctaText}{' '}
+                    <span className="tools-strip-arrow" aria-hidden="true">&rarr;</span>
                   </Link>
                 </div>
+
+                <Link href={data.toolPromoBanner.href} className="tools-strip-tile">
+                  <div className="tools-strip-tile-head">
+                    <span className="tools-strip-tile-icon" aria-hidden="true">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 10.5L12 3l9 7.5" />
+                        <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+                        <path d="M9 17v-4" />
+                        <path d="M12 17v-6" />
+                        <path d="M15 17v-2" />
+                      </svg>
+                    </span>
+                    <span className="tools-strip-tile-title">
+                      {data.toolPromoBanner.cardTitle}
+                    </span>
+                  </div>
+                  <span className="tools-strip-tile-desc">
+                    {data.toolPromoBanner.cardDescription}
+                  </span>
+
+                  <div className="tools-strip-preview" aria-hidden="true">
+                    <div className="tools-strip-preview-top">
+                      <span className="tools-strip-preview-label">10-Year Forecast</span>
+                      <svg width="64" height="20" viewBox="0 0 64 20" fill="none">
+                        <polyline
+                          points="2,17 15,14.5 29,11 42,8.5 53,5.5 61,2.5"
+                          stroke="#0468e9"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <circle cx="61" cy="2.5" r="2.5" fill="#EFB51E" />
+                      </svg>
+                    </div>
+                    <div className="tools-strip-metrics-grid">
+                      <div className="tools-strip-metric-box">
+                        <span className="tools-strip-metric-lbl">Cash Flow</span>
+                        <strong className="tools-strip-metric-val tools-strip-val-teal">+$615/mo</strong>
+                      </div>
+                      <div className="tools-strip-metric-box">
+                        <span className="tools-strip-metric-lbl">DSCR</span>
+                        <strong className="tools-strip-metric-val">1.28x</strong>
+                      </div>
+                      <div className="tools-strip-metric-box">
+                        <span className="tools-strip-metric-lbl">10-Yr IRR</span>
+                        <strong className="tools-strip-metric-val tools-strip-val-blue">13.4%</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <span className="tools-strip-tile-go">
+                    {data.toolPromoBanner.cardCta}{' '}
+                    <span className="tools-strip-arrow" aria-hidden="true">&rarr;</span>
+                  </span>
+                </Link>
               </div>
             </div>
           </section>

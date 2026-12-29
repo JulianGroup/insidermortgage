@@ -480,11 +480,15 @@ export const seoPages = [
       body: "Our consultative approach begins with helping investors clearly define their objectives for owning investment real estate. We collaborate with CPAs, attorneys, and financial advisors to ensure the financing strategy aligns with the investor's broader financial and wealth-building goals. Equally important is recognizing that owning investment real estate is more like operating a business than holding a passive investment, requiring ongoing management, financial oversight, and an understanding of the responsibilities and risks involved."
     },
     toolPromoBanner: {
-      kicker: 'INSIDER TOOLBOX • FOR EXISTING & ASPIRING INVESTORS',
-      heading: 'Model Your Next Deal or Existing Portfolio',
+      kicker: 'INSIDER TOOLBOX • FOR EXISTING INVESTORS',
+      heading: 'Enter the Insider Toolbox',
       description:
-        'Already own rental real estate or evaluating your next 1–4 unit acquisition? Run your own numbers privately—underwrite monthly cash flow, DSCR, 10-year IRR, and future rate-and-term or cash-out refinance scenarios.',
-      ctaText: 'Click here to Enter the INSIDER TOOLBOX to dive into our INVESTMENT PROPERTY ANALYZER',
+        'Already own rental property or sizing up your next deal? Run the numbers privately in your browser.',
+      ctaText: 'Enter Insider Toolbox',
+      cardTitle: 'Investment Property Analyzer',
+      cardDescription:
+        'Underwrite cash flow, DSCR, 10-year IRR, and future rate-and-term or cash-out refinance scenarios.',
+      cardCta: 'Open analyzer',
       href: '/tools/rental-analyzer'
     },
     showBlogsAfterFirstSection: true,

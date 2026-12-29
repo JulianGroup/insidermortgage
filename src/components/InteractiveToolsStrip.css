@@ -23,6 +23,12 @@
   align-items: center;
 }
 
+.tools-strip-card--single {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  padding: 1.85rem 2.1rem;
+  gap: 2rem;
+}
+
 .tools-strip-left {
   display: flex;
   flex-direction: column;
@@ -285,7 +291,13 @@
 }
 
 @media (max-width: 1024px) {
-  .tools-strip-card {
+  .tools-strip-card:not(.tools-strip-card--single) {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  .tools-strip-card--single {
     grid-template-columns: 1fr;
   }
 }

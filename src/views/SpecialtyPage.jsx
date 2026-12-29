@@ -242,6 +242,128 @@ const SpecialtyPage = ({ data }) => {
           </section>
         )}
 
+        {data.toolPromoBanner && (
+          <section className="section" style={{ paddingTop: '0.5rem', paddingBottom: '2.25rem' }}>
+            <div className="container" style={{ maxWidth: '850px' }}>
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #060a2d 0%, #0C1764 100%)',
+                  border: '1px solid #1e2d8a',
+                  borderTop: '4px solid #EFB51E',
+                  borderRadius: '18px',
+                  padding: 'clamp(1.75rem, 4vw, 2.5rem)',
+                  boxShadow: '0 18px 36px -14px rgba(6, 10, 45, 0.4)',
+                  color: '#ffffff',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    color: '#EFB51E',
+                    marginBottom: '0.6rem',
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: '7px',
+                      height: '7px',
+                      borderRadius: '999px',
+                      backgroundColor: '#EFB51E',
+                      display: 'inline-block',
+                    }}
+                  />
+                  {data.toolPromoBanner.kicker}
+                </div>
+
+                <h2
+                  style={{
+                    color: '#ffffff',
+                    fontSize: 'clamp(1.45rem, 2.6vw, 1.9rem)',
+                    fontWeight: 700,
+                    lineHeight: 1.2,
+                    margin: '0 0 0.75rem 0',
+                  }}
+                >
+                  {data.toolPromoBanner.heading}
+                </h2>
+
+                <p
+                  style={{
+                    color: 'rgba(255, 255, 255, 0.86)',
+                    fontSize: '1.05rem',
+                    lineHeight: 1.65,
+                    margin: '0 0 1.4rem 0',
+                  }}
+                >
+                  {data.toolPromoBanner.description}
+                </p>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                    gap: '0.75rem',
+                    marginBottom: '1.6rem',
+                  }}
+                >
+                  {[
+                    { label: 'Monthly Cash Flow', value: 'NOI & Expenses' },
+                    { label: 'DSCR Coverage', value: 'PITIA Stress-Test' },
+                    { label: '10-Year Forecast', value: 'IRR & Refi Scenarios' },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      style={{
+                        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                        border: '1px solid rgba(255, 255, 255, 0.16)',
+                        borderRadius: '10px',
+                        padding: '0.7rem 0.9rem',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.75rem', color: '#e5d3a1', fontWeight: 600, marginBottom: '0.15rem' }}>
+                        {item.label}
+                      </div>
+                      <div style={{ fontSize: '0.92rem', color: '#ffffff', fontWeight: 700 }}>
+                        {item.value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <Link
+                    href={data.toolPromoBanner.href}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      padding: '0.85rem 1.5rem',
+                      borderRadius: '999px',
+                      background: 'linear-gradient(180deg, #f3c84b 0%, #dca428 100%)',
+                      color: '#060a2d',
+                      fontWeight: 700,
+                      fontSize: '0.96rem',
+                      lineHeight: 1.35,
+                      textDecoration: 'none',
+                      boxShadow: '0 8px 20px -8px rgba(239, 181, 30, 0.55)',
+                    }}
+                  >
+                    <span>{data.toolPromoBanner.ctaText}</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
         {data.showBlogsAfterFirstSection && (
           <RelatedInsights
             routeSlug={data.slug}

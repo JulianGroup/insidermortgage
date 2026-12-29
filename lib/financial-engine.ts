@@ -14,7 +14,11 @@ export interface UnderwriteInputs {
   purchasePrice: number;
   downPaymentPct: number;    // default 0.25
   interestRate: number;      // default 0.075
-  loanTermYears: number;     // default 30
+  loanTermYears: number;     // default 30 (30, 20, or 15 for fixed; always 30 for ARM)
+  loanType?: 'fixed' | 'arm'; // default 'fixed'
+  armFixedYears?: 3 | 5 | 7 | 10; // only used when loanType === 'arm'
+  interestOnly?: boolean;    // default false (eligible on 30-Yr Fixed [10-yr I/O] & ARMs [matches fixed period])
+  armPostFixedRate?: number; // assumed post-fixed annual rate for 3/5/7-yr ARMs (default interestRate + 0.01)
   closingCosts?: number;     // default 0 (buyer closing costs: cash out, no property value lift)
   makeReadyCost: number;     // default 10000 (rehab/make-ready: adds 1:1 to starting property value)
   makeReadyMonths?: number;  // 0 to 24 months until property is ready for rent
@@ -77,6 +81,9 @@ export interface UnderwriteSummary {
   loanAmount: number;
   monthlyPmt: number;
   postRefiMonthlyPmt?: number;
+  postRecastMonthlyPmt?: number;
+  recastYear?: number;
+  recastBalance?: number;
   totalInterest10Yr: number;
   year1Noi: number;
   year1CashFlow: number;
@@ -86,10 +93,25 @@ export interface UnderwriteSummary {
 }
 
 export function computeMortgagePmt(principal: number, annualRate: number, termYears: number): number {
+  if (principal <= 0 || termYears <= 0) return 0;
   if (annualRate === 0) return principal / (termYears * 12);
   const r = annualRate / 12;
   const n = termYears * 12;
   return principal * (r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+}
+
+export function getLoanProgramLabel(
+  inputs: Pick<UnderwriteInputs, 'loanType' | 'loanTermYears' | 'armFixedYears' | 'interestOnly'>,
+  options?: { includeArmTerm?: boolean }
+): string {
+  const isArm = inputs.loanType === 'arm';
+  const term = isArm ? 30 : (inputs.loanTermYears || 30);
+  const ioAllowed = isArm || term >= 30;
+  const isIo = Boolean(inputs.interestOnly && ioAllowed);
+  const base = isArm
+    ? `${inputs.armFixedYears || 7}/6 ARM${options?.includeArmTerm ? ' (30-Yr)' : ''}`
+    : `${term}-Yr Fixed`;
+  return isIo ? `${base} · I/O` : base;
 }
 
 export function calculateIRR(cashFlows: number[], guess = 0.07): number {
@@ -140,9 +162,26 @@ export function runUnderwriteModel(inputs: UnderwriteInputs): UnderwriteSummary 
     totalCashInvested += effectiveAduCost;
   }
 
+  const isArm = inputs.loanType === 'arm';
+  const effectiveTermYears = isArm ? 30 : (inputs.loanTermYears || 30);
+  const armFixedYears = isArm ? (inputs.armFixedYears || 7) : effectiveTermYears;
+  const ioAllowed = isArm || effectiveTermYears >= 30;
+  const isInterestOnly = Boolean(inputs.interestOnly && ioAllowed);
+  const ioYears = isInterestOnly ? (isArm ? armFixedYears : 10) : 0;
+  const armPostFixedRate = isArm
+    ? (inputs.armPostFixedRate !== undefined ? inputs.armPostFixedRate : inputs.interestRate + 0.01)
+    : inputs.interestRate;
+
   let currentLoanBalance = initialLoan;
-  let currentPmt = computeMortgagePmt(initialLoan, inputs.interestRate, inputs.loanTermYears);
+  const initialMonthlyPmt = isInterestOnly
+    ? initialLoan * (inputs.interestRate / 12)
+    : computeMortgagePmt(initialLoan, inputs.interestRate, effectiveTermYears);
+  let currentPmt = initialMonthlyPmt;
   let currentMonthlyRate = inputs.interestRate / 12;
+  let hasRefinanced = false;
+  let postRecastMonthlyPmt: number | undefined;
+  let recastYear: number | undefined;
+  let recastBalance: number | undefined;
 
   const baseAssetValue =
     inputs.purchasePrice +
@@ -182,16 +221,29 @@ export function runUnderwriteModel(inputs: UnderwriteInputs): UnderwriteSummary 
     if (inputs.refiEnabled && yr === refiEffectiveYear && inputs.refiNewRate) {
       const termMonths = inputs.refiReset30
         ? 360
-        : 360 - ((inputs.refiYear || 3) * 12);
+        : Math.max(12, effectiveTermYears * 12 - ((inputs.refiYear || 3) * 12));
       currentLoanBalance += refiCashOut;
       currentMonthlyRate = inputs.refiNewRate / 12;
       currentPmt =
-        currentLoanBalance *
-        ((currentMonthlyRate * Math.pow(1 + currentMonthlyRate, termMonths)) /
-          (Math.pow(1 + currentMonthlyRate, termMonths) - 1));
+        currentLoanBalance > 0
+          ? currentMonthlyRate > 0
+            ? currentLoanBalance *
+              ((currentMonthlyRate * Math.pow(1 + currentMonthlyRate, termMonths)) /
+                (Math.pow(1 + currentMonthlyRate, termMonths) - 1))
+            : currentLoanBalance / termMonths
+          : 0;
       postRefiMonthlyPmt = currentPmt;
       yrRefiClosingCost = refiClosingCost;
       yrRefiCashOut = refiCashOut;
+      hasRefinanced = true;
+    } else if (!hasRefinanced && isArm && armFixedYears < 10 && yr === armFixedYears + 1) {
+      // ARM post-fixed period reset (also ends ARM I/O period if enabled)
+      const remainingYears = Math.max(1, 30 - armFixedYears);
+      recastYear = yr;
+      recastBalance = currentLoanBalance;
+      currentMonthlyRate = armPostFixedRate / 12;
+      currentPmt = computeMortgagePmt(currentLoanBalance, armPostFixedRate, remainingYears);
+      postRecastMonthlyPmt = currentPmt;
     }
 
     if (yr > 1) {
@@ -238,11 +290,14 @@ export function runUnderwriteModel(inputs: UnderwriteInputs): UnderwriteSummary 
     const opex = taxes + insurance + mgmt + hoa + maintenance;
     const noi = egi - opex;
 
+    const inIoThisYear = isInterestOnly && !hasRefinanced && yr <= ioYears;
     for (let m = 0; m < 12; m++) {
       const intPmt = currentLoanBalance * currentMonthlyRate;
-      const prPmt = currentPmt - intPmt;
       totalInterest10Yr += intPmt;
-      currentLoanBalance -= prPmt;
+      if (!inIoThisYear) {
+        const prPmt = Math.min(currentLoanBalance, Math.max(0, currentPmt - intPmt));
+        currentLoanBalance -= prPmt;
+      }
     }
 
     const annualDebtService = currentPmt * 12;
@@ -300,12 +355,24 @@ export function runUnderwriteModel(inputs: UnderwriteInputs): UnderwriteSummary 
   const irrFlows10 = [...cashFlowStream.slice(0, 10), cashFlowStream[10] + netProc10];
   const irr10 = calculateIRR(irrFlows10);
 
+  // For 30-Yr Fixed I/O or 10/6 ARM I/O, compute the Year 11 recast preview for display
+  if (!hasRefinanced && isInterestOnly && ioYears >= 10 && postRecastMonthlyPmt === undefined) {
+    const remainingYears = Math.max(1, effectiveTermYears - ioYears);
+    const rateForPostIo = isArm ? armPostFixedRate : inputs.interestRate;
+    recastYear = ioYears + 1;
+    recastBalance = currentLoanBalance;
+    postRecastMonthlyPmt = computeMortgagePmt(currentLoanBalance, rateForPostIo, remainingYears);
+  }
+
   return {
     totalMonthlyRent: totalBaseMonthlyRent,
     initialCashInvested: totalCashInvested,
     loanAmount: initialLoan,
-    monthlyPmt: computeMortgagePmt(initialLoan, inputs.interestRate, inputs.loanTermYears),
+    monthlyPmt: initialMonthlyPmt,
     postRefiMonthlyPmt,
+    postRecastMonthlyPmt,
+    recastYear,
+    recastBalance,
     totalInterest10Yr,
     year1Noi: schedule[0].noi,
     year1CashFlow: schedule[0].netCashFlow,

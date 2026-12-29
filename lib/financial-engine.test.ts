@@ -175,4 +175,62 @@ describe('Rental Property Financial Engine', () => {
     expect(withBoth.initialCashInvested).toBe(250000 + 15000 + 50000);
     expect(withBoth.schedule[0].propertyValue).toBeCloseTo((1000000 + 50000) * 1.04, 2);
   });
+
+  it('Test Case E: 15-Yr Fixed, 30-Yr Fixed I/O, and 7/6 ARM I/O Recast Math', () => {
+    const baseInputs: UnderwriteInputs = {
+      propertyAddress: '535 Tam O Shanter Dr, San Marcos, CA 92069',
+      unitCount: 2,
+      units: [
+        { id: 'u1', label: 'Unit 1', monthlyRent: 3200 },
+        { id: 'u2', label: 'Unit 2', monthlyRent: 2100 },
+      ],
+      purchasePrice: 880000,
+      downPaymentPct: 0.25, // $660,000 loan
+      interestRate: 0.06625,
+      loanTermYears: 30,
+      makeReadyCost: 10000,
+      vacancyRate: 0.03,
+      propMgmtRate: 0.05,
+      propertyTaxRate: 0.0125,
+      insuranceRate: 0.0035,
+      monthlyHoa: 0,
+      annualRentGrowth: 0.03,
+      annualAppreciation: 0.04,
+      sellingCostPct: 0.05,
+    };
+
+    // 1. 15-Yr Fixed has higher monthly payment and lower Year 10 balance than 30-Yr Fixed
+    const fixed30 = runUnderwriteModel(baseInputs);
+    const fixed15 = runUnderwriteModel({ ...baseInputs, loanType: 'fixed', loanTermYears: 15 });
+    expect(fixed15.monthlyPmt).toBeGreaterThan(fixed30.monthlyPmt);
+    expect(fixed15.tenYear.remainingBalance).toBeLessThan(fixed30.tenYear.remainingBalance);
+
+    // 2. 30-Yr Fixed I/O: lower initial payment, zero principal paydown across Years 1-10
+    const fixed30Io = runUnderwriteModel({
+      ...baseInputs,
+      loanType: 'fixed',
+      loanTermYears: 30,
+      interestOnly: true,
+    });
+    expect(Math.round(fixed30Io.monthlyPmt)).toBe(Math.round((660000 * 0.06625) / 12));
+    expect(fixed30Io.fiveYear.remainingBalance).toBeCloseTo(660000, 2);
+    expect(fixed30Io.tenYear.remainingBalance).toBeCloseTo(660000, 2);
+    expect(fixed30Io.recastYear).toBe(11);
+    expect(fixed30Io.postRecastMonthlyPmt).toBeGreaterThan(fixed30Io.monthlyPmt);
+
+    // 3. 7/6 ARM I/O: Years 1-7 I/O (balance stays $660k), Year 8 recasts over 23 yrs at 7.625%
+    const arm7Io = runUnderwriteModel({
+      ...baseInputs,
+      loanType: 'arm',
+      armFixedYears: 7,
+      interestOnly: true,
+      armPostFixedRate: 0.07625,
+    });
+    expect(Math.round(arm7Io.monthlyPmt)).toBe(3644);
+    expect(arm7Io.schedule[6].remainingBalance).toBeCloseTo(660000, 2); // end of Yr 7
+    expect(arm7Io.recastYear).toBe(8);
+    expect(Math.round(arm7Io.postRecastMonthlyPmt || 0)).toBe(5078);
+    expect(arm7Io.schedule[7].annualDebtService).toBeCloseTo((arm7Io.postRecastMonthlyPmt || 0) * 12, 2);
+    expect(arm7Io.tenYear.remainingBalance).toBeLessThan(660000);
+  });
 });

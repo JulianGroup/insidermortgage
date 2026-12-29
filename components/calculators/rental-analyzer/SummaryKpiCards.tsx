@@ -1,7 +1,11 @@
 'use client';
 
 import React from 'react';
-import { UnderwriteInputs, UnderwriteSummary } from '../../../lib/financial-engine';
+import {
+  UnderwriteInputs,
+  UnderwriteSummary,
+  computeMortgagePmt,
+} from '../../../lib/financial-engine';
 import { MathMetricKey } from './MathReceiptModal';
 import InitialMonthlyPitiaCard from './InitialMonthlyPitiaCard';
 import { FeaturedDeal, getCuratorRoleBadge } from './featuredDeals';
@@ -599,6 +603,166 @@ export default function SummaryKpiCards({
           </div>
         </div>
       </div>
+
+      {/* Loan Structure / Recast / Interest-Only Payment Period Note (Only when ARM, I/O, or 15/20-Yr Fixed) */}
+      {(() => {
+        const isArm = inputs.loanType === 'arm';
+        const effectiveTermYears = isArm ? 30 : (inputs.loanTermYears || 30);
+        const armFixedYears = isArm ? (inputs.armFixedYears || 7) : effectiveTermYears;
+        const ioAllowed = isArm || effectiveTermYears >= 30;
+        const isIo = Boolean(inputs.interestOnly && ioAllowed);
+        const isCustomLoan = isArm || isIo || effectiveTermYears !== 30;
+        if (!isCustomLoan || summary.loanAmount <= 0) return null;
+
+        const std30Pi = computeMortgagePmt(summary.loanAmount, inputs.interestRate, 30);
+        const monthlyDiffVsStd = summary.monthlyPmt - std30Pi;
+
+        if (isArm && armFixedYears < 10 && summary.postRecastMonthlyPmt !== undefined) {
+          const remainingYears = Math.max(1, 30 - armFixedYears);
+          const postRate =
+            inputs.armPostFixedRate !== undefined
+              ? inputs.armPostFixedRate
+              : inputs.interestRate + 0.01;
+          const delta = summary.postRecastMonthlyPmt - summary.monthlyPmt;
+          return (
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderLeft: '4px solid #EFB51E',
+                borderRadius: '12px',
+                padding: '0.9rem 1.1rem',
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: '#92400E',
+                  marginBottom: '0.3rem',
+                }}
+              >
+                Year {armFixedYears + 1}–10 Recast Preview (In 10-Yr Pro-Forma)
+              </div>
+              <div style={{ fontSize: '0.84rem', color: '#1E293B', lineHeight: 1.5 }}>
+                After the{' '}
+                <strong style={{ color: '#060A2D' }}>
+                  {armFixedYears}-year {isIo ? 'Interest-Only payment period' : 'fixed period'}
+                </strong>
+                , the remaining balance (
+                <strong style={{ color: '#060A2D' }}>
+                  {currencyFmt.format(Math.round(summary.recastBalance ?? summary.loanAmount))}
+                </strong>
+                ) amortizes over{' '}
+                <strong style={{ color: '#060A2D' }}>{remainingYears} years</strong> at the assumed{' '}
+                <strong style={{ color: '#060A2D' }}>{(postRate * 100).toFixed(3)}%</strong> rate:
+                <div style={{ marginTop: '0.35rem', fontSize: '0.88rem' }}>
+                  Est. Year {armFixedYears + 1} P&amp;I:{' '}
+                  <strong style={{ color: '#060A2D' }}>
+                    {currencyFmt.format(Math.round(summary.postRecastMonthlyPmt))}/mo
+                  </strong>{' '}
+                  <span
+                    style={{
+                      color: delta >= 0 ? '#B91C1C' : '#15803D',
+                      fontWeight: 700,
+                    }}
+                  >
+                    ({delta >= 0 ? '+' : ''}
+                    {currencyFmt.format(Math.round(delta))}/mo vs Yr 1)
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        if (isIo && summary.postRecastMonthlyPmt !== undefined) {
+          const ioYears = isArm ? armFixedYears : 10;
+          const postIoYears = Math.max(1, effectiveTermYears - ioYears);
+          return (
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderLeft: '4px solid #EFB51E',
+                borderRadius: '12px',
+                padding: '0.9rem 1.1rem',
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: '#92400E',
+                  marginBottom: '0.3rem',
+                }}
+              >
+                Interest-Only Payment Period
+              </div>
+              <div style={{ fontSize: '0.84rem', color: '#1E293B', lineHeight: 1.5 }}>
+                <strong style={{ color: '#060A2D' }}>Years 1–{ioYears}</strong> are Interest-Only (
+                <strong style={{ color: '#060A2D' }}>
+                  {currencyFmt.format(Math.round(summary.monthlyPmt))}/mo
+                </strong>{' '}
+                — saving{' '}
+                <strong style={{ color: '#15803D' }}>
+                  {currencyFmt.format(Math.round(Math.abs(monthlyDiffVsStd)))}/mo
+                </strong>{' '}
+                vs 30-Yr amortizing). In Year {ioYears + 1}, principal amortization begins over the
+                remaining <strong style={{ color: '#060A2D' }}>{postIoYears} years</strong> (
+                <strong style={{ color: '#060A2D' }}>
+                  {currencyFmt.format(Math.round(summary.postRecastMonthlyPmt))}/mo
+                </strong>{' '}
+                at {(inputs.interestRate * 100).toFixed(3)}%).
+              </div>
+            </div>
+          );
+        }
+
+        if (!isArm && effectiveTermYears < 30) {
+          return (
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderLeft: '4px solid #16A34A',
+                borderRadius: '12px',
+                padding: '0.9rem 1.1rem',
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: '#166534',
+                  marginBottom: '0.3rem',
+                }}
+              >
+                Fully Amortizing Fixed Payment
+              </div>
+              <div style={{ fontSize: '0.84rem', color: '#1E293B', lineHeight: 1.5 }}>
+                P&amp;I stays locked at{' '}
+                <strong style={{ color: '#060A2D' }}>
+                  {currencyFmt.format(Math.round(summary.monthlyPmt))}/mo
+                </strong>{' '}
+                for all {effectiveTermYears} years — building equity faster than a 30-Yr Fixed (+
+                {currencyFmt.format(Math.round(Math.max(0, monthlyDiffVsStd)))}/mo higher payment).
+              </div>
+            </div>
+          );
+        }
+
+        return null;
+      })()}
 
       {/* Monthly Housing Payment Breakdown (Above 5-Yr & 10-Yr Exit Horizon Return Cards) */}
       <InitialMonthlyPitiaCard

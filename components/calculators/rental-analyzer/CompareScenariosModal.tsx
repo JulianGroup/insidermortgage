@@ -5,6 +5,7 @@ import {
   UnderwriteInputs,
   UnderwriteSummary,
   runUnderwriteModel,
+  getLoanProgramLabel,
 } from '../../../lib/financial-engine';
 import { FeaturedDeal } from './featuredDeals';
 import { normalizeListingUrl, getListingSourceLabel } from './listingUrl';
@@ -373,7 +374,7 @@ export default function CompareScenariosModal({
         'Loan Amount & Rate',
         selectedComputed.map(
           (c) =>
-            `${fmt(c.loanAmount)} @ ${Number((c.item.inputs.interestRate * 100).toFixed(3))}%`
+            `${fmt(c.loanAmount)} @ ${Number((c.item.inputs.interestRate * 100).toFixed(3))}% (${getLoanProgramLabel(c.item.inputs)})`
         )
       ),
       renderPrintRow(
@@ -1243,7 +1244,7 @@ export default function CompareScenariosModal({
                     (c) =>
                       `${fmt(c.loanAmount)} @ ${Number(
                         (c.item.inputs.interestRate * 100).toFixed(3)
-                      )}%`
+                      )}% (${getLoanProgramLabel(c.item.inputs)})`
                   )
                 )}
                 {renderMetricRow(

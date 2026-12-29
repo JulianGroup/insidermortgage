@@ -6,6 +6,7 @@ import {
   UnderwriteSummary,
   runUnderwriteModel,
   computeMortgagePmt,
+  getLoanProgramLabel,
 } from '../../../lib/financial-engine';
 import { detectPropertyState, extractStreetAddress } from './stateDetector';
 import { getDealClassification } from './dealClassifier';
@@ -265,7 +266,7 @@ export default function RentalAnalyzerPrintReport({
                 <strong>{currencyFmt.format(downPaymentDollar)}</strong>
               </div>
               <div className="ra-print-kv">
-                <span>Loan Amount (30-Yr Fixed)</span>
+                <span>Loan Amount ({getLoanProgramLabel(inputs)})</span>
                 <strong>{currencyFmt.format(loanAmountDollar)}</strong>
               </div>
               <div className="ra-print-kv">
@@ -346,7 +347,9 @@ export default function RentalAnalyzerPrintReport({
               <div className="ra-print-pitia-item">
                 <span className="ra-print-pitia-item-label">
                   <span className="ra-print-dot dot-navy" />
-                  Principal &amp; Interest (P&amp;I)
+                  {inputs.interestOnly && (inputs.loanType === 'arm' || (inputs.loanTermYears || 30) >= 30)
+                    ? 'Interest-Only (I/O)'
+                    : 'Principal & Interest (P&I)'}
                 </span>
                 <strong>{currencyFmt.format(Math.round(monthlyPi))}/mo</strong>
               </div>

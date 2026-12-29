@@ -1,7 +1,11 @@
 'use client';
 
 import React from 'react';
-import { UnderwriteInputs, computeMortgagePmt } from '../../../lib/financial-engine';
+import {
+  UnderwriteInputs,
+  computeMortgagePmt,
+  getLoanProgramLabel,
+} from '../../../lib/financial-engine';
 import { MathMetricKey } from './MathReceiptModal';
 
 interface InitialMonthlyPitiaCardProps {
@@ -25,11 +29,15 @@ export default function InitialMonthlyPitiaCard({
   const downPaymentDollar = Math.round(inputs.purchasePrice * inputs.downPaymentPct);
   const loanAmountDollar = Math.round(inputs.purchasePrice - downPaymentDollar);
 
-  const monthlyPi = computeMortgagePmt(
-    loanAmountDollar,
-    inputs.interestRate,
-    inputs.loanTermYears || 30
-  );
+  const isArm = inputs.loanType === 'arm';
+  const effectiveTermYears = isArm ? 30 : (inputs.loanTermYears || 30);
+  const ioAllowed = isArm || effectiveTermYears >= 30;
+  const isIo = Boolean(inputs.interestOnly && ioAllowed);
+  const loanProgramLabel = getLoanProgramLabel(inputs);
+
+  const monthlyPi = isIo
+    ? loanAmountDollar * (inputs.interestRate / 12)
+    : computeMortgagePmt(loanAmountDollar, inputs.interestRate, effectiveTermYears);
   const monthlyPropertyTax = (inputs.purchasePrice * inputs.propertyTaxRate) / 12;
   const monthlyInsurance = (inputs.purchasePrice * inputs.insuranceRate) / 12;
   const monthlyHoaFee = inputs.monthlyHoa || 0;
@@ -194,7 +202,7 @@ export default function InitialMonthlyPitiaCard({
                 flexShrink: 0,
               }}
             />
-            <span>Principal &amp; Interest (P&amp;I)</span>
+            <span>{isIo ? 'Interest-Only Payment (I/O)' : 'Principal & Interest (P&I)'}</span>
             <span
               style={{
                 fontSize: '0.8rem',
@@ -203,7 +211,7 @@ export default function InitialMonthlyPitiaCard({
                 whiteSpace: 'nowrap',
               }}
             >
-              ({currencyFmt.format(loanAmountDollar)} @ {rateDisplay}%)
+              ({currencyFmt.format(loanAmountDollar)} @ {rateDisplay}% · {loanProgramLabel})
             </span>
           </span>
           <span style={{ fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', flexShrink: 0 }}>

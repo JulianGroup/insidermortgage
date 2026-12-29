@@ -815,8 +815,19 @@ export default function RentalAnalyzerContainer({
                 lineHeight: 1.15,
               }}
             >
-              Rental Property Investment Analyzer
+              Investment Property Analyzer
             </h1>
+            <p
+              style={{
+                margin: '0 0 0.35rem',
+                fontSize: '1.08rem',
+                fontWeight: 700,
+                color: '#FFFFFF',
+                lineHeight: 1.35,
+              }}
+            >
+              Analyze. Compare. Invest with Confidence.
+            </p>
             <p
               style={{
                 margin: 0,
@@ -825,11 +836,8 @@ export default function RentalAnalyzerContainer({
                 lineHeight: 1.55,
               }}
             >
-              Team Insider developed this Investment Property Analyzer to help you quickly assess
-              a property&apos;s income potential, cash flow, financing costs, and long-term
-              investment performance. Whether your priority is appreciation, Cash-on-Cash Return,
-              or a combination of both, this tool helps you make more informed investment
-              decisions.
+              Evaluate rental income, cash flow, equity growth, and long-term investment returns —
+              all in one place.
             </p>
             <div
               className="no-print"
@@ -855,13 +863,12 @@ export default function RentalAnalyzerContainer({
                 How to Use This Analyzer:
               </div>
               <p style={{ margin: '0 0 0.45rem', color: '#F8FAFC', fontSize: '0.88rem', lineHeight: 1.55 }}>
-                Get started by entering a new property&rsquo;s details in the four sections below,
-                selecting a Team Insider Curated Property, or loading one of Your Saved Properties.
+                Enter a new property&rsquo;s details in the four sections below, select a Curated
+                Property, or load a Saved Property.
               </p>
               <p style={{ margin: 0, color: '#F8FAFC', fontSize: '0.88rem', lineHeight: 1.55 }}>
-                Customize the information and assumptions, save or update your property, and
-                generate a PDF report. You can also compare multiple properties side by side and
-                generate a Property Comparison Report to print, email, or share with others.
+                Customize the assumptions, save or update your deal, and download a PDF report —
+                or compare multiple properties side by side to print, email, or share.
               </p>
             </div>
           </div>

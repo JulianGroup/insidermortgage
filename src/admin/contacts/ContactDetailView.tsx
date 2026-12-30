@@ -65,6 +65,7 @@ import {
 import { crmStyles, fmtCurrency, fmtRate } from './crmStyles';
 import NotesLogSection from './NotesLogSection';
 import FamilyWebModal from './FamilyWebModal';
+import ReviewLinkModal from './ReviewLinkModal';
 
 interface ContactDetailViewProps {
   contact: CrmContact;
@@ -389,6 +390,7 @@ export default function ContactDetailView({
   const [newTagText, setNewTagText] = useState('');
   const [rolesMenuOpen, setRolesMenuOpen] = useState(false);
   const rolesMenuRef = useRef<HTMLDivElement | null>(null);
+  const [reviewLinkMemberId, setReviewLinkMemberId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!rolesMenuOpen) return;
@@ -2650,23 +2652,42 @@ export default function ContactDetailView({
                       </span>
                     )}
                   </div>
-                  {draft.members.length > 1 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                     <button
                       type="button"
-                      style={{ ...crmStyles.btnDanger, padding: '0.28rem 0.6rem', fontSize: '0.78rem' }}
-                      onClick={() => {
-                        const memberLabel =
-                          `${member.firstName} ${member.lastName}`.trim() || `Member ${mIdx + 1}`;
-                        if (!window.confirm(`Remove "${memberLabel}" from this household? (Tip: use Split Member to move them to their own household.)`)) return;
-                        updateDraft((p) => ({
-                          ...p,
-                          members: p.members.filter((x) => x.id !== member.id),
-                        }));
+                      style={{
+                        padding: '0.32rem 0.72rem',
+                        borderRadius: '8px',
+                        border: '1px solid #D97706',
+                        background: '#FEF3C7',
+                        color: '#78350F',
+                        fontWeight: 700,
+                        fontSize: '0.78rem',
+                        cursor: 'pointer',
                       }}
+                      onClick={() => setReviewLinkMemberId(member.id)}
+                      title={`Generate a pre-filled post-closing review bot link for ${member.firstName || 'this borrower'}`}
                     >
-                      Remove Member
+                      ★ Review Link
                     </button>
-                  )}
+                    {draft.members.length > 1 && (
+                      <button
+                        type="button"
+                        style={{ ...crmStyles.btnDanger, padding: '0.28rem 0.6rem', fontSize: '0.78rem' }}
+                        onClick={() => {
+                          const memberLabel =
+                            `${member.firstName} ${member.lastName}`.trim() || `Member ${mIdx + 1}`;
+                          if (!window.confirm(`Remove "${memberLabel}" from this household? (Tip: use Split Member to move them to their own household.)`)) return;
+                          updateDraft((p) => ({
+                            ...p,
+                            members: p.members.filter((x) => x.id !== member.id),
+                          }));
+                        }}
+                      >
+                        Remove Member
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Core identity fields (width-fitted single row: First, Nickname, Middle, Last, DOB, click-to-edit SSN) */}
@@ -6652,6 +6673,49 @@ export default function ContactDetailView({
       >
         {saving ? 'Saving…' : dirty ? 'Save Changes *' : '✓ Saved'}
       </button>
+
+      {/* PER-BORROWER REVIEW LINK MODAL */}
+      {reviewLinkMemberId && (() => {
+        const targetMember = (draft.members || []).find((m) => m.id === reviewLinkMemberId);
+        if (!targetMember) return null;
+        return (
+          <ReviewLinkModal
+            contact={draft}
+            member={targetMember}
+            onClose={() => setReviewLinkMemberId(null)}
+            onLogSentActivity={async ({
+              borrowerFullName,
+              loanOfficer,
+              loanType,
+              url,
+              channel,
+            }) => {
+              const nowIso = new Date().toISOString();
+              const actionLabel =
+                channel === 'email'
+                  ? 'Drafted review invite email'
+                  : channel === 'sms'
+                  ? 'Copied review invite text/SMS'
+                  : 'Copied review bot link';
+              const newNote: CrmNote = {
+                id: makeId('note'),
+                text: `${actionLabel} for ${borrowerFullName} (${loanOfficer} · ${loanType}).`,
+                noteDate: nowIso.slice(0, 10),
+                externalUrl: url,
+                externalLabel: 'Personalized Review Bot Link',
+                authorEmail: userEmail,
+                authorName: userName || userEmail,
+                createdAt: nowIso,
+              };
+              const nextNotes = sortNotesNewestFirst([newNote, ...(draft.notes || [])]);
+              await handlePersistNotes(
+                nextNotes,
+                `Logged review invite for ${borrowerFullName} in Notes & Activity.`
+              );
+            }}
+          />
+        );
+      })()}
 
       {/* UNSAVED CHANGES MODAL (Save & Continue / Discard / Cancel) */}
       {pendingLeaveAction && (

@@ -27,6 +27,7 @@ import {
   uploadNoteAttachment,
 } from '../../lib/crmService';
 import {
+  CRM_INCOME_CATEGORIES,
   CONNECTION_TYPE_OPTIONS,
   CONTACT_ROLE_OPTIONS,
   DEFAULT_HOBBIES,
@@ -49,6 +50,8 @@ import {
   type ContactRole,
   type CrmContact,
   type CrmExtendedFamilyMember,
+  type CrmIncomeCategory,
+  type CrmIncomeItem,
   type CrmIndexEntry,
   type CrmNote,
   type CrmNoteAttachment,
@@ -66,6 +69,8 @@ import { crmStyles, fmtCurrency, fmtRate } from './crmStyles';
 import NotesLogSection from './NotesLogSection';
 import FamilyWebModal from './FamilyWebModal';
 import ReviewLinkModal from './ReviewLinkModal';
+import ContactFinancialsTab, { todayIsoDate } from './ContactFinancialsTab';
+import { syncCrmContactFinancialsToHomeSearch } from '../../lib/homebuyerService';
 
 interface ContactDetailViewProps {
   contact: CrmContact;
@@ -81,7 +86,7 @@ interface ContactDetailViewProps {
   backRequestTick?: number;
   helpCommand?: { seq: number; type: 'tab' | 'viewMode'; value: string } | null;
   onScreenContextChange?: (
-    ctx: 'people' | 'properties' | 'loans' | 'connections' | 'notes' | 'vendor'
+    ctx: 'people' | 'financials' | 'properties' | 'loans' | 'connections' | 'notes' | 'vendor'
   ) => void;
   onSaved: (updated: CrmContact, indexEntry: CrmIndexEntry) => void;
   onDeleted: (id: string) => void;
@@ -91,7 +96,7 @@ interface ContactDetailViewProps {
   onCustomTagsChange: (next: string[]) => void;
 }
 
-type DetailTab = 'people' | 'properties' | 'loans' | 'connections' | 'notes';
+type DetailTab = 'people' | 'financials' | 'properties' | 'loans' | 'connections' | 'notes';
 
 /**
  * Controlled comma-separated input that preserves trailing commas/spaces while
@@ -644,8 +649,14 @@ export default function ContactDetailView({
     setFeedback('');
     try {
       const idx = await saveContact(draft, userEmail);
+      // Option A Auto-Sync: push updated Income, Assets & Liabilities to any linked HomeSearch workspace
+      const syncedCount = await syncCrmContactFinancialsToHomeSearch(draft).catch(() => 0);
       setDirty(false);
-      setFeedback('Saved changes.');
+      setFeedback(
+        syncedCount > 0
+          ? 'Saved changes & synced financials to HomeSearch.'
+          : 'Saved changes.'
+      );
       onSaved(draft, idx);
       return true;
     } catch (err) {
@@ -2503,6 +2514,10 @@ export default function ContactDetailView({
         {(
           [
             ['people', `People (${draft.members.length})`],
+            [
+              'financials',
+              `Financials (${(draft.financials?.assets?.length || 0) + (draft.financials?.liabilities?.length || 0)})`,
+            ],
             ['connections', `Connections & Referrals (${draft.connections.length})`],
             ['properties', `Properties (${draft.properties.length})`],
             ['loans', `Loan History (${fundedLoans.length} funded${outsideLoans.length ? ` · ${outsideLoans.length} outside` : ''}${unfundedLoans.length ? ` · ${unfundedLoans.length} unfunded` : ''})`],
@@ -3161,6 +3176,156 @@ export default function ContactDetailView({
                               Remove Employer
                             </button>
                           </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Qualifying Income (below Employment History, with auto-updating greyed-out Date Stamp) */}
+                <div style={{ marginTop: '1rem', paddingTop: '0.9rem', borderTop: '1px solid #E2E8F0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <h4 style={{ margin: 0, fontSize: '0.95rem', color: '#060A2D' }}>
+                      Qualifying Monthly Income ({(member.incomeSources || []).length})
+                      {(member.incomeSources || []).length > 0 && (
+                        <span style={{ marginLeft: '0.5rem', fontSize: '0.84rem', color: '#15803D', fontWeight: 700 }}>
+                          Total: $
+                          {Math.round(
+                            (member.incomeSources || []).reduce((s, x) => s + (Number(x.monthlyAmount) || 0), 0)
+                          ).toLocaleString()}
+                          /mo
+                        </span>
+                      )}
+                    </h4>
+                    <button
+                      type="button"
+                      style={{ ...crmStyles.btnSecondary, padding: '0.28rem 0.65rem', fontSize: '0.78rem' }}
+                      onClick={() => {
+                        const nextIncome: CrmIncomeItem = {
+                          id: makeId('inc'),
+                          category: 'Salary',
+                          explanation: '',
+                          monthlyAmount: 0,
+                          updatedAt: todayIsoDate(),
+                        };
+                        updateMember(member.id, {
+                          incomeSources: [...(member.incomeSources || []), nextIncome],
+                        });
+                      }}
+                    >
+                      + Add Income Source
+                    </button>
+                  </div>
+
+                  {(member.incomeSources || []).length === 0 ? (
+                    <div style={{ fontSize: '0.82rem', color: '#64748B' }}>
+                      No qualifying income entered for {member.firstName || 'this borrower'} yet.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      {(member.incomeSources || []).map((inc) => (
+                        <div
+                          key={inc.id}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '165px 1fr 140px 115px 32px',
+                            gap: '0.5rem',
+                            alignItems: 'center',
+                            background: '#F8FAFC',
+                            border: '1px solid #E2E8F0',
+                            borderRadius: '8px',
+                            padding: '0.5rem',
+                          }}
+                        >
+                          <select
+                            style={crmStyles.input}
+                            value={inc.category}
+                            onChange={(e) =>
+                              updateMember(member.id, {
+                                incomeSources: (member.incomeSources || []).map((x) =>
+                                  x.id === inc.id
+                                    ? { ...x, category: e.target.value as CrmIncomeCategory }
+                                    : x
+                                ),
+                              })
+                            }
+                          >
+                            {CRM_INCOME_CATEGORIES.map((cat) => (
+                              <option key={cat} value={cat}>
+                                {cat}
+                              </option>
+                            ))}
+                          </select>
+
+                          <input
+                            style={crmStyles.input}
+                            value={inc.explanation || ''}
+                            placeholder={
+                              inc.category === 'Other'
+                                ? 'Explain income source...'
+                                : 'Employer / calculation notes (optional)'
+                            }
+                            onChange={(e) =>
+                              updateMember(member.id, {
+                                incomeSources: (member.incomeSources || []).map((x) =>
+                                  x.id === inc.id ? { ...x, explanation: e.target.value } : x
+                                ),
+                              })
+                            }
+                          />
+
+                          <input
+                            type="number"
+                            min={0}
+                            style={crmStyles.input}
+                            value={inc.monthlyAmount === 0 ? '' : inc.monthlyAmount}
+                            placeholder="$ / month"
+                            onChange={(e) =>
+                              updateMember(member.id, {
+                                incomeSources: (member.incomeSources || []).map((x) =>
+                                  x.id === inc.id
+                                    ? {
+                                        ...x,
+                                        monthlyAmount: Number(e.target.value) || 0,
+                                        updatedAt: todayIsoDate(),
+                                      }
+                                    : x
+                                ),
+                              })
+                            }
+                          />
+
+                          <input
+                            type="text"
+                            readOnly
+                            disabled
+                            value={inc.updatedAt || '—'}
+                            title="Date stamp auto-updates whenever the monthly amount changes"
+                            style={{
+                              width: '100%',
+                              padding: '0.42rem 0.45rem',
+                              borderRadius: '6px',
+                              border: '1px solid #E2E8F0',
+                              background: '#E2E8F0',
+                              color: '#64748B',
+                              fontSize: '0.76rem',
+                              textAlign: 'center',
+                              cursor: 'not-allowed',
+                            }}
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateMember(member.id, {
+                                incomeSources: (member.incomeSources || []).filter((x) => x.id !== inc.id),
+                              })
+                            }
+                            style={{ background: 'none', border: 'none', color: '#DC2626', cursor: 'pointer', fontWeight: 700 }}
+                            title="Remove income source"
+                          >
+                            ✕
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -5899,6 +6064,16 @@ export default function ContactDetailView({
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB 2: FINANCIALS (Box 3 Assets Overview & Box 4 Non-Real-Estate Liabilities) */}
+      {tab === 'financials' && (
+        <ContactFinancialsTab
+          contact={draft}
+          onChangeFinancials={(nextFinancials) =>
+            updateDraft((prev) => ({ ...prev, financials: nextFinancials }))
+          }
+        />
       )}
 
       {/* TAB 4: CONNECTIONS & REFERRAL TREE (2 compact unified cards) */}

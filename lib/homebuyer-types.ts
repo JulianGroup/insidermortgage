@@ -172,7 +172,9 @@ export interface BuyerFinancials {
   totals: {
     qualifyingMonthlyIncome: number;
     activeMonthlyDebt: number;
-    availableFunds: number; // Cash/liquid funds usable for cash to close + reserves
+    availableFunds: number; // Cash available for Down Payment & Closing Costs (sum of Amt Avail)
+    reserveEligibleRemainingAssets?: number; // Remaining Appx Balance - Amt Avail (70% for 401k/IRA/ROTH, 100% otherwise)
+    debtsToBePaidOffAtClosing?: number; // Sum of balances for liabilities marked Intend to Payoff to Qualify = Y
   };
   /** Optional direct LO overrides when LO enters summary totals directly */
   useDirectTotals?: boolean;
@@ -180,11 +182,14 @@ export interface BuyerFinancials {
     qualifyingMonthlyIncome: number;
     activeMonthlyDebt: number;
     availableFunds: number;
+    reserveEligibleRemainingAssets?: number;
+    debtsToBePaidOffAtClosing?: number;
   };
   programAGuardrails: ProgramGuardrails;
   programBGuardrails: ProgramGuardrails;
   preApprovalDefaults: PreApprovalDefaults;
   bankStatements: BankStatementAttachment[];
+  lastSyncedFromCrmAt?: string;
   updatedAt: string;
 }
 
@@ -343,6 +348,7 @@ export interface CashToCloseBreakdown {
   proratedHoa: number;
   totalPrepaidsAndImpounds: number;
   prepaidLineItems: CostLineItem[];
+  otherDebtsToBePaidOff: number; // Liabilities marked "Intend to Payoff to Qualify? = Y" (Buyer & LO only; hidden from Agent)
   sellerCredit: number;
   totalCashToClose: number;
 }

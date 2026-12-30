@@ -34,6 +34,7 @@ const CONTEXT_LABELS: Record<HelpScreenContext, string> = {
   leads: 'Website Leads',
   cleanup: 'Bulk Cleanup by LO',
   people: 'People & Household',
+  financials: 'Financials (Assets & Liabilities)',
   properties: 'Properties & Holdings',
   loans: 'Loan & Refi History',
   connections: 'Connections & Referrals',

@@ -158,6 +158,114 @@ export interface CrmEmployment {
   incomeNotes: string;
 }
 
+export type CrmIncomeCategory =
+  | 'Salary'
+  | 'Bonus'
+  | 'Commission'
+  | 'RSU / Stock'
+  | 'Self-Employed'
+  | 'Rental Income'
+  | 'Other';
+
+export const CRM_INCOME_CATEGORIES: CrmIncomeCategory[] = [
+  'Salary',
+  'Bonus',
+  'Commission',
+  'RSU / Stock',
+  'Self-Employed',
+  'Rental Income',
+  'Other',
+];
+
+export interface CrmIncomeItem {
+  id: string;
+  category: CrmIncomeCategory;
+  explanation: string;
+  monthlyAmount: number;
+  updatedAt: string; // YYYY-MM-DD auto-updated whenever monthlyAmount changes
+}
+
+export type CrmAssetType =
+  | 'Checking'
+  | 'Savings'
+  | 'Investment (Stocks/Bonds)'
+  | '401k Company Retirement'
+  | 'IRA'
+  | 'ROTH IRA'
+  | 'Biz Chkg/Svngs (if 100% self-emp owner)'
+  | 'Cash from sale or refi or HELOC of property'
+  | 'Gift Funds (from Family)'
+  | 'Other';
+
+export const CRM_ASSET_TYPES: CrmAssetType[] = [
+  'Checking',
+  'Savings',
+  'Investment (Stocks/Bonds)',
+  '401k Company Retirement',
+  'IRA',
+  'ROTH IRA',
+  'Biz Chkg/Svngs (if 100% self-emp owner)',
+  'Cash from sale or refi or HELOC of property',
+  'Gift Funds (from Family)',
+  'Other',
+];
+
+export const RETIREMENT_ASSET_TYPES: CrmAssetType[] = [
+  '401k Company Retirement',
+  'IRA',
+  'ROTH IRA',
+];
+
+export interface CrmAssetAccount {
+  id: string;
+  assetType: CrmAssetType;
+  whoseAcct: string; // Defaults to 'Joint', or member name
+  appxBalance: number;
+  acctLast4: string;
+  institution: string;
+  amtAvailForDownPmt: number; // Blank defaults to 0
+  updatedAt: string; // YYYY-MM-DD auto-updated whenever appxBalance or amtAvailForDownPmt changes
+  notes?: string;
+}
+
+export type CrmLiabilityType =
+  | 'Credit Card'
+  | 'Auto Loan'
+  | 'SOLAR Lease'
+  | 'Student Loan'
+  | 'Child Support'
+  | 'Alimony / Spousal Support'
+  | 'Personal Loan'
+  | 'Other Debt';
+
+export const CRM_LIABILITY_TYPES: CrmLiabilityType[] = [
+  'Credit Card',
+  'Auto Loan',
+  'SOLAR Lease',
+  'Student Loan',
+  'Child Support',
+  'Alimony / Spousal Support',
+  'Personal Loan',
+  'Other Debt',
+];
+
+export interface CrmLiabilityAccount {
+  id: string;
+  liabilityType: CrmLiabilityType;
+  whoseAcct: string; // Defaults to 'Joint', or member name
+  balance: number;
+  minimumPayment: number;
+  intendToPayoffToQualify: boolean; // false = N, true = Y
+  creditorName: string;
+  notes: string; // Interest Rate / Notes / Comments
+  updatedAt: string; // YYYY-MM-DD auto-updated whenever balance or minimumPayment changes
+}
+
+export interface CrmFinancials {
+  assets: CrmAssetAccount[];
+  liabilities: CrmLiabilityAccount[];
+}
+
 export interface CrmPerson {
   id: string;
   role: 'primary' | 'co_borrower' | 'other';
@@ -172,6 +280,7 @@ export interface CrmPerson {
   hobbies: string[];
   ssnVault: EncryptedSsnBlob | null;
   employmentHistory: CrmEmployment[];
+  incomeSources?: CrmIncomeItem[];
   notes: string;
 }
 
@@ -567,6 +676,7 @@ export interface CrmContact {
   trust: CrmTrustInfo;
   vendorProfile: CrmVendorProfile;
   members: CrmPerson[];
+  financials?: CrmFinancials;
   properties: CrmProperty[];
   transactions: CrmTransaction[];
   connections: CrmConnection[];

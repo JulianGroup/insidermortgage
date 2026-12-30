@@ -181,6 +181,39 @@ describe('Homebuyer Engine', () => {
     expect(overRes.overallLevel).toBe('exceeds');
   });
 
+  it('adds Other debts to be paid off to Cash to Close and uses reserveEligibleRemainingAssets for reserves', () => {
+    const program = createDefaultProgramA();
+    const withDebtPayoffAndReserves: BuyerFinancials = {
+      ...baseFinancials,
+      totals: {
+        qualifyingMonthlyIncome: 18000,
+        activeMonthlyDebt: 400,
+        availableFunds: 240000, // Amt Avail for Down Pmt / Cash
+        reserveEligibleRemainingAssets: 100000, // Remaining balance (70% retirement haircut)
+        debtsToBePaidOffAtClosing: 12000, // Debts marked Y (Intend to Payoff to Qualify)
+      },
+    };
+    const strictReserves: ProgramGuardrails = {
+      ...createDefaultGuardrailsA(),
+      requiredReservesMonths: 6, // ~39.7k needed
+    };
+    const res = evaluatePropertyQualification(
+      'A',
+      sampleProperty,
+      program,
+      strictReserves,
+      withDebtPayoffAndReserves,
+      '2027-01-20'
+    );
+    expect(res.cashToClose.otherDebtsToBePaidOff).toBe(12000);
+    // Available cash (240k) covers cash-to-close (~217k + 12k debt payoff = ~229k)
+    expect(res.passesCashToClose).toBe(true);
+    // Remaining unused cash (~11k) + reserveEligibleRemainingAssets (100k) = ~111k >= ~39.7k required reserves
+    expect(res.passesReserves).toBe(true);
+    expect(res.remainingFundsAfterClosing).toBeGreaterThan(100000);
+    expect(res.overallLevel).toBe('fits');
+  });
+
   it('aggregates itemized multi-borrower income, debts (excluding paidOffToQualify), and available funds', () => {
     const agg = aggregateBorrowerFinancials([
       {

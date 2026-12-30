@@ -16,6 +16,7 @@ export type HelpScreenContext =
   | 'leads'
   | 'cleanup'
   | 'people'
+  | 'financials'
   | 'properties'
   | 'loans'
   | 'connections'

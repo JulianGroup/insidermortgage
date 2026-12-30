@@ -145,7 +145,7 @@ function ContactsWorkspace() {
   const [familyWebModalGroup, setFamilyWebModalGroup] = useState<string | null>(null);
   const [backRequestTick, setBackRequestTick] = useState(0);
   const [detailContext, setDetailContext] = useState<
-    'people' | 'properties' | 'loans' | 'connections' | 'notes' | 'vendor'
+    'people' | 'financials' | 'properties' | 'loans' | 'connections' | 'notes' | 'vendor'
   >('people');
   const [helpCommand, setHelpCommand] = useState<{
     seq: number;

@@ -167,24 +167,44 @@ export function formatHouseholdDisplayName(borrowers: WorkspaceBorrower[]): stri
 }
 
 export function getEffectiveFinancialTotals(financials: BuyerFinancials) {
-  if (Array.isArray(financials.borrowers) && financials.borrowers.length > 0 && !financials.useDirectTotals) {
-    return aggregateBorrowerFinancials(financials.borrowers);
-  }
   if (financials.useDirectTotals && financials.directTotals) {
     return {
       qualifyingMonthlyIncome: Number(financials.directTotals.qualifyingMonthlyIncome) || 0,
       activeMonthlyDebt: Number(financials.directTotals.activeMonthlyDebt) || 0,
       availableFunds: Number(financials.directTotals.availableFunds) || 0,
+      reserveEligibleRemainingAssets: Number(financials.directTotals.reserveEligibleRemainingAssets) || 0,
+      debtsToBePaidOffAtClosing: Number(financials.directTotals.debtsToBePaidOffAtClosing) || 0,
     };
   }
-  if (financials.totals && (financials.totals.qualifyingMonthlyIncome > 0 || financials.totals.availableFunds > 0)) {
+  if (
+    financials.totals &&
+    (financials.totals.qualifyingMonthlyIncome > 0 ||
+      financials.totals.availableFunds > 0 ||
+      (financials.totals.reserveEligibleRemainingAssets || 0) > 0 ||
+      (financials.totals.debtsToBePaidOffAtClosing || 0) > 0)
+  ) {
     return {
       qualifyingMonthlyIncome: Number(financials.totals.qualifyingMonthlyIncome) || 0,
       activeMonthlyDebt: Number(financials.totals.activeMonthlyDebt) || 0,
       availableFunds: Number(financials.totals.availableFunds) || 0,
+      reserveEligibleRemainingAssets: Number(financials.totals.reserveEligibleRemainingAssets) || 0,
+      debtsToBePaidOffAtClosing: Number(financials.totals.debtsToBePaidOffAtClosing) || 0,
     };
   }
-  return aggregateBorrowerFinancials(financials.borrowers || []);
+  const agg = aggregateBorrowerFinancials(financials.borrowers || []);
+  const debtsToPayOff = (financials.borrowers || []).reduce(
+    (sum, b) =>
+      sum +
+      (b.liabilities || [])
+        .filter((l) => l.paidOffToQualify)
+        .reduce((s, l) => s + Math.max(0, Number(l.balance) || 0), 0),
+    0
+  );
+  return {
+    ...agg,
+    reserveEligibleRemainingAssets: Number(financials.totals?.reserveEligibleRemainingAssets) || 0,
+    debtsToBePaidOffAtClosing: round2(debtsToPayOff),
+  };
 }
 
 /**
@@ -337,7 +357,8 @@ export function calculateCashToClose(
   > & { state?: string },
   program: LoanProgramTerms,
   precomputedPitia?: PitiaBreakdown,
-  estimatedClosingDate?: string
+  estimatedClosingDate?: string,
+  otherDebtsToBePaidOff = 0
 ): CashToCloseBreakdown {
   const pitia = precomputedPitia || calculatePropertyPitia(property, program);
   const price = Math.max(0, Number(property.purchasePrice) || 0);
@@ -501,9 +522,11 @@ export function calculateCashToClose(
       : Number(program.sellerCredit) || 0
   );
 
+  const debtsPayoff = Math.max(0, round2(Number(otherDebtsToBePaidOff) || 0));
+
   const totalCashToClose = Math.max(
     0,
-    round2(downPayment + estimatedClosingCosts + totalPrepaidsAndImpounds - sellerCredit)
+    round2(downPayment + estimatedClosingCosts + totalPrepaidsAndImpounds + debtsPayoff - sellerCredit)
   );
 
   return {
@@ -519,6 +542,7 @@ export function calculateCashToClose(
     proratedHoa,
     totalPrepaidsAndImpounds,
     prepaidLineItems,
+    otherDebtsToBePaidOff: debtsPayoff,
     sellerCredit: round2(sellerCredit),
     totalCashToClose,
   };
@@ -527,8 +551,9 @@ export function calculateCashToClose(
 /**
  * Full 3-Way Primary-Residence Qualification Check (LO + Buyer ONLY):
  * 1. Back-End DTI vs LO thresholds (e.g., 43% warn / 45% target / 50% hard max)
- * 2. Cash to Close vs Available Funds
- * 3. Remaining Funds After Closing vs LO-Defined Required Reserves
+ * 2. Cash to Close (including "Other debts to be paid off") vs Cash Available for Down Pmt
+ * 3. Post-Closing Reserves: (Unused Closing Cash + Reserve-Eligible Remaining Assets @ 70% retirement)
+ *    vs LO-Defined Required Reserves
  */
 export function evaluatePropertyQualification(
   programKey: 'A' | 'B',
@@ -539,8 +564,21 @@ export function evaluatePropertyQualification(
   estimatedClosingDate?: string
 ): QualificationResult {
   const pitia = calculatePropertyPitia(property, program);
-  const cashToClose = calculateCashToClose(property, program, pitia, estimatedClosingDate);
-  const { qualifyingMonthlyIncome, activeMonthlyDebt, availableFunds } = getEffectiveFinancialTotals(financials);
+  const {
+    qualifyingMonthlyIncome,
+    activeMonthlyDebt,
+    availableFunds,
+    reserveEligibleRemainingAssets,
+    debtsToBePaidOffAtClosing,
+  } = getEffectiveFinancialTotals(financials);
+
+  const cashToClose = calculateCashToClose(
+    property,
+    program,
+    pitia,
+    estimatedClosingDate,
+    debtsToBePaidOffAtClosing
+  );
 
   const frontEndDti =
     qualifyingMonthlyIncome > 0 ? round2((pitia.totalMonthlyPITIA / qualifyingMonthlyIncome) * 100) : 999;
@@ -572,17 +610,21 @@ export function evaluatePropertyQualification(
     dtiMessage = `DTI ${backEndDti.toFixed(1)}% (between ${warnDti}%–${targetMaxDti}% target)`;
   }
 
-  // Cash to Close check
+  // Cash to Close check (against Amt Avail for Down Pmt / Cash)
   const cashSurplusOrShortfall = round2(availableFunds - cashToClose.totalCashToClose);
   const passesCashToClose = cashSurplusOrShortfall >= 0;
 
-  // Post-closing Reserves check
+  // Post-closing Reserves check:
+  // Unused closing cash + remaining non-down-payment balances (70% on 401k/IRA/ROTH)
   const requiredReservesDollars =
     guardrails.reservesMode === 'fixed_amount'
       ? Math.max(0, Number(guardrails.requiredReservesFixed) || 0)
       : round2(pitia.totalMonthlyPITIA * Math.max(0, Number(guardrails.requiredReservesMonths) || 0));
 
-  const remainingFundsAfterClosing = round2(availableFunds - cashToClose.totalCashToClose);
+  const remainingFundsAfterClosing = round2(
+    Math.max(0, availableFunds - cashToClose.totalCashToClose) +
+      Math.max(0, Number(reserveEligibleRemainingAssets) || 0)
+  );
   const reservesSurplusOrShortfall = round2(remainingFundsAfterClosing - requiredReservesDollars);
   const passesReserves = reservesSurplusOrShortfall >= 0;
 

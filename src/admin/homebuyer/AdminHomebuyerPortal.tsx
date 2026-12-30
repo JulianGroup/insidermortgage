@@ -66,6 +66,7 @@ import BorrowerFinancialsEditor, {
 import {
   computePropertyCommutesViaCloud,
   deleteProperty,
+  extractHomeSearchFinancialsFromCrm,
   getWorkspaceFinancials,
   listAllWorkspaces,
   normalizeEmail,
@@ -223,29 +224,9 @@ export default function AdminHomebuyerPortal() {
           const contact = await loadContact(fromCrmId).catch(() => null);
           if (contact && mounted) {
             const bundle = makeNewWorkspaceBundle();
-            const members = (contact.members || []).filter(
-              (m) => (m.firstName || '').trim() || (m.lastName || '').trim()
-            );
-            const importedBorrowers =
-              members.length > 0
-                ? members.map((m) =>
-                    createBlankBorrower(
-                      m.firstName || '',
-                      m.lastName || '',
-                      normalizeEmail(m.emails?.[0] || ''),
-                      m.phones?.[0] || ''
-                    )
-                  )
-                : [createBlankBorrower(contact.displayName || '', '', '', '')];
-
-            const emails: string[] = Array.from(
-              new Set<string>(
-                (contact.members || [])
-                  .flatMap((m) => m.emails || [])
-                  .map(normalizeEmail)
-                  .filter(Boolean)
-              )
-            );
+            const extracted = extractHomeSearchFinancialsFromCrm(contact);
+            const importedBorrowers = [...extracted.borrowers];
+            const emails: string[] = [...extracted.buyerEmails];
 
             // Auto-add spouse from extendedFamily; surface other relatives as 1-click chips
             const hints: SuggestedFamilyMember[] = [];
@@ -273,10 +254,12 @@ export default function AdminHomebuyerPortal() {
             }
 
             bundle.workspace.displayName =
-              formatHouseholdDisplayName(importedBorrowers) || contact.displayName || '';
+              formatHouseholdDisplayName(importedBorrowers) || extracted.displayName || contact.displayName || '';
             bundle.workspace.buyerEmails = emails;
             bundle.workspace.crmContactId = contact.id;
             bundle.financials.borrowers = importedBorrowers;
+            bundle.financials.totals = extracted.totals;
+            bundle.financials.lastSyncedFromCrmAt = new Date().toISOString();
 
             // Auto-link connected Real Estate Agent if present in CRM connections
             const agentConn = (contact.connections || []).find(
@@ -389,10 +372,23 @@ export default function AdminHomebuyerPortal() {
         agentEmail: normalizeEmail(draftWs.agentEmail || ''),
       };
       const agg = aggregateBorrowerFinancials(draftFin.borrowers || []);
+      const debtsToPayOff = (draftFin.borrowers || []).reduce(
+        (sum, b) =>
+          sum +
+          (b.liabilities || [])
+            .filter((l) => l.paidOffToQualify)
+            .reduce((s, l) => s + Math.max(0, Number(l.balance) || 0), 0),
+        0
+      );
       const updatedFin: BuyerFinancials = {
         ...draftFin,
         useDirectTotals: false,
-        totals: agg,
+        totals: {
+          ...agg,
+          reserveEligibleRemainingAssets: draftFin.totals?.reserveEligibleRemainingAssets || 0,
+          debtsToBePaidOffAtClosing:
+            debtsToPayOff > 0 ? debtsToPayOff : draftFin.totals?.debtsToBePaidOffAtClosing || 0,
+        },
         preApprovalDefaults: {
           ...draftFin.preApprovalDefaults,
           verifiedAssetsAmount: draftFin.preApprovalDefaults.verifiedAssetsAmount || agg.availableFunds,
@@ -557,28 +553,21 @@ export default function AdminHomebuyerPortal() {
     let displayName = entry.displayName;
     const familyHints: SuggestedFamilyMember[] = [];
 
-    // Pull full CRM contact to import ALL household members, auto-detect spouse in extendedFamily,
-    // surface familyGroup / connections as 1-click co-borrowers, and auto-link connected Real Estate Agent
+    let extractedTotals = aggregateBorrowerFinancials(importedBorrowers);
+    let reserveEligible = 0;
+    let debtsPayoff = 0;
+
+    // Pull full CRM contact to import ALL household members + CRM Income/Assets/Liabilities,
+    // auto-detect spouse in extendedFamily, surface familyGroup / connections, and auto-link agent
     try {
       const full = await loadContact(entry.id);
       if (full) {
-        const members = (full.members || []).filter((m) => (m.firstName || '').trim() || (m.lastName || '').trim());
-        if (members.length > 0) {
-          importedBorrowers = members.map((m) =>
-            createBlankBorrower(
-              m.firstName || '',
-              m.lastName || '',
-              normalizeEmail(m.emails?.[0] || ''),
-              m.phones?.[0] || ''
-            )
-          );
-          emails = Array.from(
-            new Set([
-              ...emails,
-              ...members.flatMap((m) => m.emails || []).map(normalizeEmail).filter(Boolean),
-            ])
-          );
-        }
+        const extracted = extractHomeSearchFinancialsFromCrm(full);
+        importedBorrowers = [...extracted.borrowers];
+        extractedTotals = extracted.totals;
+        reserveEligible = extracted.totals.reserveEligibleRemainingAssets || 0;
+        debtsPayoff = extracted.totals.debtsToBePaidOffAtClosing || 0;
+        emails = Array.from(new Set([...emails, ...extracted.buyerEmails]));
 
         // Check extendedFamily (auto-add spouse/wife/husband/partner; suggest others)
         for (const ext of full.extendedFamily || []) {
@@ -676,7 +665,12 @@ export default function AdminHomebuyerPortal() {
       ...draftFin,
       borrowers: importedBorrowers,
       useDirectTotals: false,
-      totals: aggregateBorrowerFinancials(importedBorrowers),
+      totals: {
+        ...extractedTotals,
+        reserveEligibleRemainingAssets: reserveEligible,
+        debtsToBePaidOffAtClosing: debtsPayoff,
+      },
+      lastSyncedFromCrmAt: new Date().toISOString(),
     });
     setBuyerEmailsText(emails.join(', '));
     setCrmBuyerSearch('');
@@ -1420,14 +1414,29 @@ export default function AdminHomebuyerPortal() {
                       onChange={(e) => setDraftWs({ ...draftWs, displayName: e.target.value })}
                       placeholder="e.g., John & Jane Smith"
                     />
-                    <div style={{ marginTop: '4px', fontSize: '0.74rem' }}>
+                    <div style={{ marginTop: '4px', fontSize: '0.74rem', display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
                       {draftWs.crmContactId ? (
-                        <Link
-                          href={`/admin/contacts/?contactId=${encodeURIComponent(draftWs.crmContactId)}`}
-                          style={{ color: '#0468E9', fontWeight: 600 }}
-                        >
-                          Linked to Insider CRM ↗
-                        </Link>
+                        <>
+                          <Link
+                            href={`/admin/contacts/?contactId=${encodeURIComponent(draftWs.crmContactId)}`}
+                            style={{ color: '#0468E9', fontWeight: 600 }}
+                          >
+                            Linked to Insider CRM ↗
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const entry = crmEntries.find((e) => e.id === draftWs.crmContactId);
+                              if (entry) {
+                                await handleLinkCrmBuyer(entry);
+                                setSaveMsg('Pulled latest Income, Assets & Liabilities from Insider CRM (click Save to publish).');
+                              }
+                            }}
+                            style={{ background: 'none', border: 'none', padding: 0, color: '#15803d', fontWeight: 600, cursor: 'pointer', fontSize: '0.74rem' }}
+                          >
+                            ↻ Sync Financials from CRM
+                          </button>
+                        </>
                       ) : (
                         <button
                           type="button"

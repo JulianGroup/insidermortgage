@@ -27,6 +27,7 @@ import {
   calculateCashToClose,
   calculatePropertyPitia,
   evaluatePropertyQualification,
+  getEffectiveFinancialTotals,
 } from '../../../lib/homebuyer-engine';
 
 interface Props {
@@ -142,9 +143,18 @@ export default function PropertyComparisonTable({
   );
 
   const computed = useMemo(() => {
+    const privateTotals = role !== 'agent' && financials ? getEffectiveFinancialTotals(financials) : null;
+    const otherDebtsPayoff = privateTotals ? privateTotals.debtsToBePaidOffAtClosing : 0;
+
     return selected.map((prop) => {
       const pitia = calculatePropertyPitia(prop, activeProgram);
-      const ctc = calculateCashToClose(prop, activeProgram, pitia, estimatedClosingDate);
+      const ctc = calculateCashToClose(
+        prop,
+        activeProgram,
+        pitia,
+        estimatedClosingDate,
+        otherDebtsPayoff
+      );
       const qual =
         role !== 'agent' && financials && activeGuardrails
           ? evaluatePropertyQualification(
@@ -486,6 +496,11 @@ export default function PropertyComparisonTable({
                           {fmt(ctc.totalPrepaidsAndImpounds)} <Info size={12} />
                         </button>
                       </div>
+                      {ctc.otherDebtsToBePaidOff > 0 && role !== 'agent' && (
+                        <div style={{ color: '#c2410c' }}>
+                          Other debts to be paid off: <strong>{fmt(ctc.otherDebtsToBePaidOff)}</strong>
+                        </div>
+                      )}
                       {ctc.sellerCredit > 0 && (
                         <div style={{ color: '#15803d' }}>
                           Seller / Lender Credit: <strong>−{fmt(ctc.sellerCredit)}</strong>

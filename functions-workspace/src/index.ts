@@ -136,11 +136,15 @@ function calcSafeFitForProgram(property: any, program: any, guardrails: any, fin
       : Number(program.sellerCredit) || 0;
   const totalCashToClose = Math.max(0, downPayment + closingCosts + prepaids - credit);
 
-  // Private borrower totals
+  // Private borrower totals (Cash to Close uses Amt Avail + Other debts to be paid off;
+  // Reserves use unused closing cash + reserve-eligible remaining assets @ 70% on retirement)
   const totals = financials.useDirectTotals && financials.directTotals ? financials.directTotals : financials.totals || {};
   const income = Number(totals.qualifyingMonthlyIncome) || 0;
   const debt = Number(totals.activeMonthlyDebt) || 0;
   const funds = Number(totals.availableFunds) || 0;
+  const reserveEligibleRemaining = Math.max(0, Number(totals.reserveEligibleRemainingAssets) || 0);
+  const debtsToPayOff = Math.max(0, Number(totals.debtsToBePaidOffAtClosing) || 0);
+  const totalCashWithDebts = totalCashToClose + debtsToPayOff;
   if (income <= 0) return 'pending';
 
   const backEndDti = ((totalPITIA + debt) / income) * 100;
@@ -152,8 +156,9 @@ function calcSafeFitForProgram(property: any, program: any, guardrails: any, fin
       ? Math.max(0, Number(guardrails.requiredReservesFixed) || 0)
       : totalPITIA * Math.max(0, Number(guardrails.requiredReservesMonths) || 0);
 
-  const passesCash = funds >= totalCashToClose;
-  const passesReserves = funds - totalCashToClose >= requiredReserves;
+  const passesCash = funds >= totalCashWithDebts;
+  const totalReservesAvailable = Math.max(0, funds - totalCashWithDebts) + reserveEligibleRemaining;
+  const passesReserves = totalReservesAvailable >= requiredReserves;
 
   if (backEndDti > hardMaxDti || !passesCash || !passesReserves) {
     return 'exceeds';

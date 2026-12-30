@@ -23,8 +23,11 @@ import type {
   PreApprovalRequest,
   PropertyCommuteSummary,
   PropertyNote,
+  WorkspaceBorrower,
   WorkspaceProperty,
 } from '../../lib/homebuyer-types';
+import { formatHouseholdDisplayName } from '../../lib/homebuyer-engine';
+import { RETIREMENT_ASSET_TYPES, type CrmContact } from './crmTypes';
 
 function stripUndefined<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
@@ -287,3 +290,200 @@ export async function deleteWorkspaceBankStatement(storagePath?: string): Promis
     // ignore if already removed
   }
 }
+
+// ---------- Insider CRM -> HomeSearch Auto-Sync (Option A) ----------
+
+export function extractHomeSearchFinancialsFromCrm(contact: CrmContact): {
+  borrowers: WorkspaceBorrower[];
+  displayName: string;
+  buyerEmails: string[];
+  totals: BuyerFinancials['totals'];
+} {
+  const members = (contact.members || []).filter(
+    (m) => (m.firstName || '').trim() || (m.lastName || '').trim()
+  );
+
+  // Build borrowers with each person's CRM income sources
+  const borrowers: WorkspaceBorrower[] = (members.length > 0 ? members : contact.members || []).map((m, idx) => ({
+    id: m.id || `brw_${idx}`,
+    firstName: m.firstName || '',
+    lastName: m.lastName || '',
+    email: normalizeEmail(m.emails?.[0] || ''),
+    phone: m.phones?.[0] || '',
+    incomeItems: (m.incomeSources || []).map((inc) => ({
+      id: inc.id,
+      type: inc.category,
+      description: inc.explanation || '',
+      monthlyAmount: Math.max(0, Number(inc.monthlyAmount) || 0),
+    })),
+    assetItems: [],
+    liabilities: [],
+  }));
+
+  if (borrowers.length === 0) {
+    borrowers.push({
+      id: `brw_0`,
+      firstName: contact.displayName || '',
+      lastName: '',
+      email: '',
+      phone: '',
+      incomeItems: [],
+      assetItems: [],
+      liabilities: [],
+    });
+  }
+
+  // Distribute CRM Box 3 Assets & Box 4 Liabilities to matching borrower (Joint -> primary borrower)
+  let qualifyingMonthlyIncome = 0;
+  for (const b of borrowers) {
+    for (const i of b.incomeItems || []) {
+      qualifyingMonthlyIncome += Math.max(0, Number(i.monthlyAmount) || 0);
+    }
+  }
+
+  let availableFunds = 0;
+  let reserveEligibleRemainingAssets = 0;
+
+  for (const ast of contact.financials?.assets || []) {
+    const bal = Math.max(0, Number(ast.appxBalance) || 0);
+    const avail = Math.max(0, Number(ast.amtAvailForDownPmt) || 0); // Blank defaults to 0
+    const diff = Math.max(0, bal - avail);
+    const isRetirement = RETIREMENT_ASSET_TYPES.includes(ast.assetType);
+    availableFunds += avail;
+    reserveEligibleRemainingAssets += diff * (isRetirement ? 0.7 : 1.0);
+
+    const ownerIdx = borrowers.findIndex(
+      (b) =>
+        b.firstName.trim() &&
+        b.firstName.trim().toLowerCase() === (ast.whoseAcct || '').trim().toLowerCase()
+    );
+    const target = borrowers[ownerIdx >= 0 ? ownerIdx : 0];
+    target.assetItems = [
+      ...(target.assetItems || []),
+      {
+        id: ast.id,
+        type:
+          ast.assetType === 'Checking'
+            ? 'Checking'
+            : ast.assetType === 'Savings'
+            ? 'Savings / HYSA'
+            : ast.assetType === 'Investment (Stocks/Bonds)'
+            ? 'Brokerage / Investments'
+            : isRetirement
+            ? '401k / Retirement'
+            : ast.assetType === 'Gift Funds (from Family)'
+            ? 'Gift Funds'
+            : ast.assetType === 'Cash from sale or refi or HELOC of property'
+            ? 'Home Sale Proceeds'
+            : 'Other',
+        description: [ast.institution, ast.acctLast4 ? `x${ast.acctLast4}` : '', ast.whoseAcct || 'Joint']
+          .filter(Boolean)
+          .join(' · '),
+        amount: avail,
+      },
+    ];
+  }
+
+  let activeMonthlyDebt = 0;
+  let debtsToBePaidOffAtClosing = 0;
+
+  for (const liab of contact.financials?.liabilities || []) {
+    const bal = Math.max(0, Number(liab.balance) || 0);
+    const minPmt = Math.max(0, Number(liab.minimumPayment) || 0);
+    if (liab.intendToPayoffToQualify) {
+      debtsToBePaidOffAtClosing += bal;
+    } else {
+      activeMonthlyDebt += minPmt;
+    }
+
+    const ownerIdx = borrowers.findIndex(
+      (b) =>
+        b.firstName.trim() &&
+        b.firstName.trim().toLowerCase() === (liab.whoseAcct || '').trim().toLowerCase()
+    );
+    const target = borrowers[ownerIdx >= 0 ? ownerIdx : 0];
+    target.liabilities = [
+      ...(target.liabilities || []),
+      {
+        id: liab.id,
+        type:
+          liab.liabilityType === 'Credit Card'
+            ? 'Credit Card'
+            : liab.liabilityType === 'Auto Loan'
+            ? 'Auto Loan'
+            : liab.liabilityType === 'Student Loan'
+            ? 'Student Loan'
+            : liab.liabilityType === 'Personal Loan'
+            ? 'Personal Loan'
+            : liab.liabilityType === 'Child Support' || liab.liabilityType === 'Alimony / Spousal Support'
+            ? 'Alimony / Child Support'
+            : 'Other',
+        description: [liab.creditorName || liab.liabilityType, liab.notes].filter(Boolean).join(' — '),
+        monthlyPayment: minPmt,
+        balance: bal,
+        paidOffToQualify: Boolean(liab.intendToPayoffToQualify),
+      },
+    ];
+  }
+
+  const buyerEmails = Array.from(
+    new Set(
+      (contact.members || [])
+        .flatMap((m) => m.emails || [])
+        .map(normalizeEmail)
+        .filter(Boolean)
+    )
+  );
+
+  const displayName = formatHouseholdDisplayName(borrowers) || contact.displayName || '';
+
+  return {
+    borrowers,
+    displayName,
+    buyerEmails,
+    totals: {
+      qualifyingMonthlyIncome: Math.round(qualifyingMonthlyIncome * 100) / 100,
+      activeMonthlyDebt: Math.round(activeMonthlyDebt * 100) / 100,
+      availableFunds: Math.round(availableFunds * 100) / 100,
+      reserveEligibleRemainingAssets: Math.round(reserveEligibleRemainingAssets * 100) / 100,
+      debtsToBePaidOffAtClosing: Math.round(debtsToBePaidOffAtClosing * 100) / 100,
+    },
+  };
+}
+
+/**
+ * Option A Auto-Sync: When saving a client in Insider CRM, automatically push
+ * updated Income, Assets & Liabilities into any linked HomeSearch workspace's
+ * strictly private `buyerFinancials/{wsId}` document (never exposing `crmContacts`).
+ */
+export async function syncCrmContactFinancialsToHomeSearch(contact: CrmContact): Promise<number> {
+  if (!contact?.id) return 0;
+  const q = query(collection(db, 'buyerWorkspaces'), where('crmContactId', '==', contact.id));
+  const snap = await getDocs(q);
+  if (snap.empty) return 0;
+
+  const extracted = extractHomeSearchFinancialsFromCrm(contact);
+  const now = new Date().toISOString();
+
+  await Promise.all(
+    snap.docs.map(async (wsDoc) => {
+      const wsId = wsDoc.id;
+      const finRef = doc(db, 'buyerFinancials', wsId);
+      await setDoc(
+        finRef,
+        stripUndefined({
+          workspaceId: wsId,
+          borrowers: extracted.borrowers,
+          useDirectTotals: false,
+          totals: extracted.totals,
+          lastSyncedFromCrmAt: now,
+          updatedAt: now,
+        }),
+        { merge: true }
+      );
+    })
+  );
+
+  return snap.size;
+}
+

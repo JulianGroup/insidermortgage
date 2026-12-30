@@ -936,10 +936,11 @@ export default function HomeSearchApp() {
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '0.9rem' }}>
                 {properties.map((prop) => {
+                  const privateDebtsPayoff = role === 'buyer' && effectiveTotals ? effectiveTotals.debtsToBePaidOffAtClosing : 0;
                   const pitiaA = calculatePropertyPitia(prop, workspace.programA);
-                  const ctcA = calculateCashToClose(prop, workspace.programA, pitiaA, estimatedClosingDate);
+                  const ctcA = calculateCashToClose(prop, workspace.programA, pitiaA, estimatedClosingDate, privateDebtsPayoff);
                   const pitiaB = calculatePropertyPitia(prop, workspace.programB);
-                  const ctcB = calculateCashToClose(prop, workspace.programB, pitiaB, estimatedClosingDate);
+                  const ctcB = calculateCashToClose(prop, workspace.programB, pitiaB, estimatedClosingDate, privateDebtsPayoff);
                   const qualA =
                     role === 'buyer' && financials
                       ? evaluatePropertyQualification('A', prop, workspace.programA, financials.programAGuardrails, financials, estimatedClosingDate)
@@ -1536,9 +1537,21 @@ export default function HomeSearchApp() {
                     <strong style={{ fontSize: '1.05rem' }}>{fmt(effectiveTotals.activeMonthlyDebt)}/mo</strong>
                   </div>
                   <div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Available Funds</div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Cash Avail for Down Pmt</div>
                     <strong style={{ fontSize: '1.05rem' }}>{fmt(effectiveTotals.availableFunds)}</strong>
                   </div>
+                  {effectiveTotals.reserveEligibleRemainingAssets > 0 && (
+                    <div>
+                      <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Reserve-Eligible Assets</div>
+                      <strong style={{ fontSize: '1.05rem' }}>{fmt(effectiveTotals.reserveEligibleRemainingAssets)}</strong>
+                    </div>
+                  )}
+                  {effectiveTotals.debtsToBePaidOffAtClosing > 0 && (
+                    <div>
+                      <div style={{ fontSize: '0.74rem', color: '#c2410c' }}>Other Debts to Pay Off</div>
+                      <strong style={{ fontSize: '1.05rem', color: '#c2410c' }}>{fmt(effectiveTotals.debtsToBePaidOffAtClosing)}</strong>
+                    </div>
+                  )}
                   <div>
                     <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Required Reserves (Prog A / B)</div>
                     <strong style={{ fontSize: '0.92rem' }}>

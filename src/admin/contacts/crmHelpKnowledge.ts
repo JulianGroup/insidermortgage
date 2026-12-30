@@ -113,7 +113,7 @@ export const CRM_HELP_GUIDES: CrmHelpGuide[] = [
     summary: 'Exact breakdown of what Owners (Rakesh & David) can do vs. what Staff can do in the CRM.',
     steps: [
       'Both Owners and authorized Staff must sign in with Google (backed by Google 2-Step Verification).',
-      'Authorized Staff with "Contact Database" permission (granted by an Owner under Admin → Team & Access) can search/edit contacts, properties, loans, connections, families, Website Leads, add notes/attachments, AND unlock/reveal/update SSNs if provided the local AES-256-GCM key file + master passphrase (all SSN reveals are audit-logged).',
+      'Authorized Staff with "Insider CRM" permission (granted by an Owner under Admin → Team & Access) can search/edit contacts, properties, loans, connections, families, Website Leads, add notes/attachments, AND unlock/reveal/update SSNs if provided the local AES-256-GCM key file + master passphrase (all SSN reveals are audit-logged).',
       'Owner-Only capabilities: Generate a new SSN Vault key file, Import Point (.xlsx) backups, Bulk Cleanup / Mass Archive by Loan Officer, permanently Delete contacts, Edit existing notes, configure the Team Gemini AI Key, and view Security Audit Logs.',
       'Without the local key file + passphrase, SSNs stay encrypted ciphertext — giving Owners full control over which staff workstations can unlock SSNs.',
     ],
@@ -333,7 +333,7 @@ export const CRM_HELP_GUIDES: CrmHelpGuide[] = [
     keywords: ['lead', 'website lead', 'convert', 'prospect', 'inquiry', 'form'],
     summary: 'Track incoming insidermortgage.com inquiries and turn qualified leads into CRM contacts in 1 click.',
     steps: [
-      'Click the "Website Leads" tab at the top of the Contact Database.',
+      'Click the "Website Leads" tab at the top of Insider CRM.',
       'Update each lead’s status (New, Contacted, Qualified, Converted, Closed).',
       'Click "Convert to Contact" to create a Prospect household pre-filled with their name, email, phone, and inquiry details.',
     ],
@@ -422,7 +422,7 @@ export function getStarterQuestions(
         'Why does a Loan Officer show a number in the dropdown but 0 rows?',
         isOwner
           ? 'What can Owners do that Staff cannot?'
-          : 'What can Staff access in the Contact Database?',
+          : 'What can Staff access in Insider CRM?',
       ];
   }
 }

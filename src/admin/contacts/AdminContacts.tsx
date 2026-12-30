@@ -195,7 +195,7 @@ function ContactsWorkspace() {
       setError(
         err instanceof Error
           ? err.message
-          : 'Could not load Contact Database. Ensure Firestore rules are deployed and you signed in with Google.'
+          : 'Could not load Insider CRM. Ensure Firestore rules are deployed and you signed in with Google.'
       );
     } finally {
       setLoading(false);
@@ -219,6 +219,19 @@ function ContactsWorkspace() {
     fetchAll();
     fetchLeads();
   }, [fetchAll, fetchLeads]);
+
+  // Support deep-linking from /admin/homebuyer-portal/ via ?contactId=<id>
+  const deepLinkHandledRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkHandledRef.current || isGoogleProvider !== true || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const targetId = params.get('contactId');
+    if (targetId) {
+      deepLinkHandledRef.current = true;
+      openContactById(targetId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isGoogleProvider]);
 
   const openContactById = async (id: string) => {
     setLoadingContact(true);
@@ -624,7 +637,7 @@ function ContactsWorkspace() {
       <div style={{ ...crmStyles.card, maxWidth: '540px', margin: '4rem auto', textAlign: 'center', padding: '2.25rem' }}>
         <h2 style={{ marginTop: 0, color: '#060A2D' }}>Google 2FA Sign-In Required</h2>
         <p style={{ color: '#475569', lineHeight: 1.6 }}>
-          To protect client records, the Contact Database requires signing in with your{' '}
+          To protect client records, Insider CRM requires signing in with your{' '}
           <strong>Google account</strong> (with Google 2-Step Verification enabled) rather than
           email/password.
         </p>
@@ -675,7 +688,7 @@ function ContactsWorkspace() {
                 cursor: 'pointer',
               }}
             >
-              ← Contact Database &amp; Client Vault
+              ← Insider CRM
             </button>
             <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
               Signed in with Google ({profile.email})
@@ -687,7 +700,7 @@ function ContactsWorkspace() {
               ← Admin Dashboard
             </Link>
             <h1 style={{ margin: '0.2rem 0 0', fontSize: '1.65rem', color: '#060A2D' }}>
-              Contact Database &amp; Client Vault
+              Insider CRM
             </h1>
             <div style={{ fontSize: '0.82rem', color: '#64748B', marginTop: '0.15rem' }}>
               Signed in with Google ({profile.email})
@@ -1203,7 +1216,7 @@ function ContactsWorkspace() {
             </div>
           ) : entries.length === 0 ? (
             <div style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
-              <h3 style={{ marginTop: 0, color: '#060A2D' }}>Your Contact Database is ready</h3>
+              <h3 style={{ marginTop: 0, color: '#060A2D' }}>Insider CRM is ready</h3>
               <p style={{ color: '#475569', maxWidth: '520px', margin: '0.5rem auto 1.25rem', lineHeight: 1.6 }}>
                 Step 1: Generate your local AES-256-GCM SSN Vault key file.
                 <br />

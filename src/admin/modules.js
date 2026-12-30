@@ -5,6 +5,15 @@
 
 export const ADMIN_MODULES = [
   {
+    id: 'homebuyer-portal',
+    title: 'HomeSearch & Pre-Approvals',
+    description: 'Set up pre-approved buyers, two side-by-side loan programs, DTI & reserve limits, verify properties, and issue Team Insider Pre-Approval PDFs.',
+    icon: '🏡',
+    route: '/admin/homebuyer-portal',
+    permission: 'homebuyer-portal',
+    status: 'live',
+  },
+  {
     id: 'blog',
     title: 'Blog Studio',
     description: 'Write, edit, and submit Resource Library articles. Owners approve and publish.',
@@ -42,7 +51,7 @@ export const ADMIN_MODULES = [
   },
   {
     id: 'contacts',
-    title: 'Contact Database',
+    title: 'Insider CRM',
     description: 'Client address book, refinance history, real estate holdings (trust, solar, insurance, HOA), agents/vendors, referral tree, and website leads.',
     icon: '👥',
     route: '/admin/contacts',

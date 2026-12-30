@@ -420,7 +420,7 @@ export default function CrmHelpDrawer({
             {messages.length === 0 ? (
               <div>
                 <div style={{ fontSize: '0.84rem', color: '#334155', lineHeight: 1.5, marginBottom: '0.75rem' }}>
-                  Ask anything about using the Contact Database — I know every tab, filter, and workflow{isOwner ? ' (Owner mode)' : ' (Staff mode)'} and can jump you straight to the right screen.
+                  Ask anything about using Insider CRM — I know every tab, filter, and workflow{isOwner ? ' (Owner mode)' : ' (Staff mode)'} and can jump you straight to the right screen.
                 </div>
                 <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
                   Suggested for {CONTEXT_LABELS[screenContext]}

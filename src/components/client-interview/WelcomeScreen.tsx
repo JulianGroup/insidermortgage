@@ -5,7 +5,6 @@ import { BrandMark, ComplianceFooter } from "./BrandHeader";
 import {
   IconArrowRight,
   IconMessageSquareText,
-  IconPencil,
 } from "./Icons";
 import {
   LOAN_OFFICERS,
@@ -57,7 +56,6 @@ export function WelcomeScreen({
   const [loanType, setLoanType] = useState<LoanTypeOption>(
     initialContext.loanType
   );
-  const [showDetailsForm, setShowDetailsForm] = useState(!hasPrefilledParams);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -133,100 +131,76 @@ export function WelcomeScreen({
             Quick Details Before We Chat
           </h2>
           <p className={styles.welcomeCardSub}>
-            Takes 10 seconds so our bot can personalize your check-in.
+            {hasPrefilledParams
+              ? "We pre-filled your details—edit anything if needed, or jump right in."
+              : "Takes 10 seconds so our bot can personalize your check-in."}
           </p>
 
           <form onSubmit={handleSubmit} className={styles.formStack}>
-            {!showDetailsForm ? (
-              <div className={styles.prefillSummary}>
-                <div>
-                  <span className={styles.prefillName}>
-                    {trimmedName || "Guest"}
-                  </span>
-                  <span className={styles.prefillDot}>&middot;</span>
-                  <span>{loanOfficer}</span>
-                  {loanType && (
-                    <>
-                      <span className={styles.prefillDot}>&middot;</span>
-                      <span>{loanType}</span>
-                    </>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowDetailsForm(true)}
-                  className={styles.editDetailsBtn}
+            <div className={styles.formStack}>
+              <div className={styles.fieldGroup}>
+                <label htmlFor="client-name" className={styles.label}>
+                  First Name{" "}
+                  <span className={styles.optionalTag}>(optional)</span>
+                </label>
+                <input
+                  id="client-name"
+                  type="text"
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  placeholder="e.g., Alex"
+                  maxLength={100}
+                  autoComplete="given-name"
+                  className={styles.input}
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor="loan-officer" className={styles.label}>
+                  Who did you work with?
+                </label>
+                <select
+                  id="loan-officer"
+                  value={loanOfficer}
+                  onChange={(e) =>
+                    setLoanOfficer(e.target.value as LoanOfficerOption)
+                  }
+                  className={styles.select}
                 >
-                  <IconPencil />
-                  Edit
-                </button>
+                  {LOAN_OFFICERS.map((officer) => (
+                    <option key={officer} value={officer}>
+                      {officer}
+                    </option>
+                  ))}
+                </select>
               </div>
-            ) : (
-              <div className={styles.formStack}>
-                <div className={styles.fieldGroup}>
-                  <label htmlFor="client-name" className={styles.label}>
-                    First Name{" "}
-                    <span className={styles.optionalTag}>(optional)</span>
-                  </label>
-                  <input
-                    id="client-name"
-                    type="text"
-                    value={clientName}
-                    onChange={(e) => setClientName(e.target.value)}
-                    placeholder="e.g., Alex"
-                    maxLength={100}
-                    autoComplete="given-name"
-                    className={styles.input}
-                  />
-                </div>
 
-                <div className={styles.fieldGroup}>
-                  <label htmlFor="loan-officer" className={styles.label}>
-                    Who did you work with?
-                  </label>
-                  <select
-                    id="loan-officer"
-                    value={loanOfficer}
-                    onChange={(e) =>
-                      setLoanOfficer(e.target.value as LoanOfficerOption)
-                    }
-                    className={styles.select}
-                  >
-                    {LOAN_OFFICERS.map((officer) => (
-                      <option key={officer} value={officer}>
-                        {officer}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className={styles.fieldGroup}>
-                  <span className={styles.label}>
-                    Loan Type{" "}
-                    <span className={styles.optionalTag}>(optional)</span>
-                  </span>
-                  <div className={styles.loanTypeGrid}>
-                    {LOAN_TYPES.map((type) => {
-                      const active = loanType === type;
-                      return (
-                        <button
-                          key={type}
-                          type="button"
-                          onClick={() => setLoanType(active ? "" : type)}
-                          className={
-                            active
-                              ? `${styles.loanTypeBtn} ${styles.welcomeLoanTypeActive}`
-                              : styles.loanTypeBtn
-                          }
-                        >
-                          {type}
-                        </button>
-                      );
-                    })}
-                  </div>
+              <div className={styles.fieldGroup}>
+                <span className={styles.label}>
+                  Loan Type{" "}
+                  <span className={styles.optionalTag}>(optional)</span>
+                </span>
+                <div className={styles.loanTypeGrid}>
+                  {LOAN_TYPES.map((type) => {
+                    const active = loanType === type;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setLoanType(active ? "" : type)}
+                        className={
+                          active
+                            ? `${styles.loanTypeBtn} ${styles.welcomeLoanTypeActive}`
+                            : styles.loanTypeBtn
+                        }
+                      >
+                        {type}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-            )}
+            </div>
 
             <button type="submit" className={styles.welcomeGoldBtn}>
               <BotIcon size={17} />

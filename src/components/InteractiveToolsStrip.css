@@ -29,6 +29,53 @@
   gap: 2rem;
 }
 
+.tools-strip-card--slim {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+  padding: 1.1rem 1.55rem;
+  gap: 1.4rem;
+  border-radius: 16px;
+}
+
+.tools-strip-card--slim .tools-strip-kicker {
+  font-size: 0.7rem;
+  margin-bottom: 0.3rem;
+}
+
+.tools-strip-card--slim .tools-strip-h2 {
+  font-size: clamp(1.3rem, 2vw, 1.45rem);
+  margin-bottom: 0.32rem;
+}
+
+.tools-strip-card--slim .tools-strip-sub {
+  font-size: 0.86rem;
+  line-height: 1.42;
+  margin-bottom: 0.78rem;
+}
+
+.tools-strip-card--slim .tools-strip-all-link {
+  padding: 0.5rem 1.05rem;
+  font-size: 0.84rem;
+}
+
+.tools-strip-card--slim .tools-strip-tile {
+  padding: 0.45rem;
+  border-radius: 12px;
+  gap: 0;
+}
+
+.tools-strip-card--slim .tools-strip-preview {
+  padding: 0.55rem 0.65rem;
+  margin: 0;
+}
+
+.tools-strip-card--slim .tools-strip-preview-top {
+  margin-bottom: 0.4rem;
+}
+
+.tools-strip-card--slim .tools-strip-metric-box {
+  padding: 0.38rem 0.25rem;
+}
+
 .tools-strip-left {
   display: flex;
   flex-direction: column;
@@ -297,7 +344,8 @@
 }
 
 @media (max-width: 780px) {
-  .tools-strip-card--single {
+  .tools-strip-card--single,
+  .tools-strip-card--slim {
     grid-template-columns: 1fr;
   }
 }
@@ -310,6 +358,16 @@
   .tools-strip-card {
     padding: 1.5rem;
     gap: 1.5rem;
+  }
+
+  .tools-strip-card--slim {
+    padding: 1.15rem 1.1rem;
+    gap: 1rem;
+  }
+
+  .tools-strip-card--slim .tools-strip-all-link {
+    width: 100%;
+    justify-content: center;
   }
 
   .tools-strip-grid {

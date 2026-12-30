@@ -244,9 +244,9 @@ const SpecialtyPage = ({ data }) => {
         )}
 
         {data.toolPromoBanner && (
-          <section className="section" style={{ paddingTop: '0.25rem', paddingBottom: '2rem' }}>
+          <section className="section" style={{ paddingTop: '0.25rem', paddingBottom: '1.75rem' }}>
             <div className="container" style={{ maxWidth: '960px' }}>
-              <div className="tools-strip-card tools-strip-card--single">
+              <div className="tools-strip-card tools-strip-card--single tools-strip-card--slim">
                 <div className="tools-strip-left">
                   <div className="tools-strip-kicker">
                     <span className="tools-strip-kicker-dot" aria-hidden="true" />
@@ -260,38 +260,14 @@ const SpecialtyPage = ({ data }) => {
                   </Link>
                 </div>
 
-                <Link href={data.toolPromoBanner.href} className="tools-strip-tile">
-                  <div className="tools-strip-tile-head">
-                    <span className="tools-strip-tile-icon" aria-hidden="true">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M3 10.5L12 3l9 7.5" />
-                        <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
-                        <path d="M9 17v-4" />
-                        <path d="M12 17v-6" />
-                        <path d="M15 17v-2" />
-                      </svg>
-                    </span>
-                    <span className="tools-strip-tile-title">
-                      {data.toolPromoBanner.cardTitle}
-                    </span>
-                  </div>
-                  <span className="tools-strip-tile-desc">
-                    {data.toolPromoBanner.cardDescription}
-                  </span>
-
+                <Link
+                  href={data.toolPromoBanner.href}
+                  className="tools-strip-tile"
+                  aria-label={`${data.toolPromoBanner.heading} — 10-Year Forecast preview`}
+                >
                   <div className="tools-strip-preview" aria-hidden="true">
                     <div className="tools-strip-preview-top">
                       <span className="tools-strip-preview-label">10-Year Forecast</span>
-                      <svg width="64" height="20" viewBox="0 0 64 20" fill="none">
-                        <polyline
-                          points="2,17 15,14.5 29,11 42,8.5 53,5.5 61,2.5"
-                          stroke="#0468e9"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        <circle cx="61" cy="2.5" r="2.5" fill="#EFB51E" />
-                      </svg>
                     </div>
                     <div className="tools-strip-metrics-grid">
                       <div className="tools-strip-metric-box">
@@ -308,11 +284,6 @@ const SpecialtyPage = ({ data }) => {
                       </div>
                     </div>
                   </div>
-
-                  <span className="tools-strip-tile-go">
-                    {data.toolPromoBanner.cardCta}{' '}
-                    <span className="tools-strip-arrow" aria-hidden="true">&rarr;</span>
-                  </span>
                 </Link>
               </div>
             </div>

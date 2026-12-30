@@ -481,14 +481,10 @@ export const seoPages = [
     },
     toolPromoBanner: {
       kicker: 'INSIDER TOOLBOX • FOR EXISTING INVESTORS',
-      heading: 'Enter the Insider Toolbox',
+      heading: 'Enter Investment Property Analyzer',
       description:
         'Already own rental property or sizing up your next deal? Run the numbers privately in your browser.',
-      ctaText: 'Enter Insider Toolbox',
-      cardTitle: 'Investment Property Analyzer',
-      cardDescription:
-        'Underwrite cash flow, DSCR, 10-year IRR, and future rate-and-term or cash-out refinance scenarios.',
-      cardCta: 'Open analyzer',
+      ctaText: 'Launch Analyzer',
       href: '/tools/rental-analyzer'
     },
     showBlogsAfterFirstSection: true,

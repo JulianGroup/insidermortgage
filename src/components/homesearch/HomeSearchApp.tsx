@@ -30,6 +30,7 @@ import {
   X,
   RefreshCw,
   Eye,
+  Pencil,
 } from 'lucide-react';
 import { auth } from '../../lib/firebase';
 import { ADMIN_EMAIL_WHITELIST } from '../../data/taxonomy';
@@ -104,8 +105,9 @@ export default function HomeSearchApp() {
     getDefaultEstimatedClosingDate(30)
   );
 
-  // Add Property Modal
+  // Add / Edit Property Modal
   const [showAddProp, setShowAddProp] = useState(false);
+  const [editingProp, setEditingProp] = useState<WorkspaceProperty | null>(null);
   const [propDraft, setPropDraft] = useState({
     address: '',
     city: 'San Diego',
@@ -116,6 +118,8 @@ export default function HomeSearchApp() {
     hoaDues: 0,
     propertyTaxRate: 1.17,
     melloRoosMonthly: 0,
+    annualInsurance: 0,
+    sellerCreditOverride: '' as string | number,
     beds: 3,
     baths: 2,
     sqft: 1850,
@@ -291,13 +295,99 @@ export default function HomeSearchApp() {
       : 'agent@demo.insidermtg.com'
     : user?.email || '';
 
-  // Add Property handler (works for BOTH Buyer and Buyer's Agent!)
+  const openNewPropertyModal = () => {
+    setEditingProp(null);
+    setPropDraft({
+      address: '',
+      city: 'San Diego',
+      state: 'CA',
+      zip: '',
+      listingUrl: '',
+      purchasePrice: 950000,
+      hoaDues: 0,
+      propertyTaxRate: 1.17,
+      melloRoosMonthly: 0,
+      annualInsurance: 0,
+      sellerCreditOverride: '',
+      beds: 3,
+      baths: 2,
+      sqft: 1850,
+      initialNote: '',
+      initialTag: 'note',
+    });
+    setShowAddProp(true);
+  };
+
+  const openEditPropertyModal = (prop: WorkspaceProperty) => {
+    setEditingProp(prop);
+    setPropDraft({
+      address: prop.address || '',
+      city: prop.city || '',
+      state: prop.state || 'CA',
+      zip: prop.zip || '',
+      listingUrl: prop.listingUrl || '',
+      purchasePrice: prop.purchasePrice || 0,
+      hoaDues: prop.hoaDues || 0,
+      propertyTaxRate: prop.propertyTaxRate || 1.17,
+      melloRoosMonthly: prop.melloRoosMonthly || 0,
+      annualInsurance: prop.annualInsurance || 0,
+      sellerCreditOverride:
+        prop.sellerCreditOverride !== undefined ? prop.sellerCreditOverride : '',
+      beds: prop.beds || 0,
+      baths: prop.baths || 0,
+      sqft: prop.sqft || 0,
+      initialNote: '',
+      initialTag: 'note',
+    });
+    setShowAddProp(true);
+  };
+
+  // Add or Edit Property handler (works for Buyer, Buyer's Agent, and LO!)
   const handleAddProperty = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!workspace) return;
     if (!propDraft.address.trim() || !propDraft.purchasePrice) return;
 
     const now = new Date().toISOString();
+    const parsedCreditOverride =
+      propDraft.sellerCreditOverride === '' || propDraft.sellerCreditOverride === null
+        ? undefined
+        : Math.max(0, Number(propDraft.sellerCreditOverride) || 0);
+
+    if (editingProp) {
+      const updatedProp: WorkspaceProperty = {
+        ...editingProp,
+        address: propDraft.address.trim(),
+        city: propDraft.city.trim(),
+        state: propDraft.state.trim().toUpperCase(),
+        zip: propDraft.zip.trim(),
+        listingUrl: propDraft.listingUrl.trim() || undefined,
+        purchasePrice: Number(propDraft.purchasePrice) || 0,
+        hoaDues: Number(propDraft.hoaDues) || 0,
+        propertyTaxRate: Number(propDraft.propertyTaxRate) || 1.17,
+        melloRoosMonthly: Number(propDraft.melloRoosMonthly) || 0,
+        annualInsurance: Number(propDraft.annualInsurance) > 0 ? Number(propDraft.annualInsurance) : undefined,
+        sellerCreditOverride: parsedCreditOverride,
+        beds: Number(propDraft.beds) || undefined,
+        baths: Number(propDraft.baths) || undefined,
+        sqft: Number(propDraft.sqft) || undefined,
+        updatedAt: now,
+      };
+
+      if (demoRole) {
+        const qA = evaluatePropertyQualification('A', updatedProp, DEMO_WORKSPACE.programA, DEMO_FINANCIALS.programAGuardrails, DEMO_FINANCIALS, estimatedClosingDate);
+        const qB = evaluatePropertyQualification('B', updatedProp, DEMO_WORKSPACE.programB, DEMO_FINANCIALS.programBGuardrails, DEMO_FINANCIALS, estimatedClosingDate);
+        updatedProp.safeFitStatus = { programA: qA.overallLevel, programB: qB.overallLevel, evaluatedAt: now };
+        setProperties((prev) => prev.map((p) => (p.id === updatedProp.id ? updatedProp : p)));
+      } else {
+        await saveProperty(workspace.id, updatedProp);
+      }
+
+      setEditingProp(null);
+      setShowAddProp(false);
+      return;
+    }
+
     const initialNotes: PropertyNote[] = propDraft.initialNote.trim()
       ? [
           {
@@ -323,6 +413,8 @@ export default function HomeSearchApp() {
       hoaDues: Number(propDraft.hoaDues) || 0,
       propertyTaxRate: Number(propDraft.propertyTaxRate) || 1.17,
       melloRoosMonthly: Number(propDraft.melloRoosMonthly) || 0,
+      annualInsurance: Number(propDraft.annualInsurance) > 0 ? Number(propDraft.annualInsurance) : undefined,
+      sellerCreditOverride: parsedCreditOverride,
       beds: Number(propDraft.beds) || undefined,
       baths: Number(propDraft.baths) || undefined,
       sqft: Number(propDraft.sqft) || undefined,
@@ -339,8 +431,8 @@ export default function HomeSearchApp() {
 
     if (demoRole) {
       // Compute demo safe fit locally for preview
-      const qA = evaluatePropertyQualification('A', newProp, DEMO_WORKSPACE.programA, DEMO_FINANCIALS.programAGuardrails, DEMO_FINANCIALS);
-      const qB = evaluatePropertyQualification('B', newProp, DEMO_WORKSPACE.programB, DEMO_FINANCIALS.programBGuardrails, DEMO_FINANCIALS);
+      const qA = evaluatePropertyQualification('A', newProp, DEMO_WORKSPACE.programA, DEMO_FINANCIALS.programAGuardrails, DEMO_FINANCIALS, estimatedClosingDate);
+      const qB = evaluatePropertyQualification('B', newProp, DEMO_WORKSPACE.programB, DEMO_FINANCIALS.programBGuardrails, DEMO_FINANCIALS, estimatedClosingDate);
       newProp.safeFitStatus = { programA: qA.overallLevel, programB: qB.overallLevel, evaluatedAt: now };
       setProperties((prev) => [newProp, ...prev]);
     } else {
@@ -348,22 +440,7 @@ export default function HomeSearchApp() {
     }
 
     setShowAddProp(false);
-    setPropDraft({
-      address: '',
-      city: 'San Diego',
-      state: 'CA',
-      zip: '',
-      listingUrl: '',
-      purchasePrice: 950000,
-      hoaDues: 0,
-      propertyTaxRate: 1.17,
-      melloRoosMonthly: 0,
-      beds: 3,
-      baths: 2,
-      sqft: 1850,
-      initialNote: '',
-      initialTag: 'note',
-    });
+    setEditingProp(null);
   };
 
   const handleToggleCompare = async (prop: WorkspaceProperty) => {
@@ -917,7 +994,7 @@ export default function HomeSearchApp() {
                     <Columns2 size={15} /> Compare ({selectedCount})
                   </button>
                 )}
-                <button type="button" className="hs-btn-primary" onClick={() => setShowAddProp(true)}>
+                <button type="button" className="hs-btn-primary" onClick={openNewPropertyModal}>
                   <Plus size={16} /> Add Property
                 </button>
               </div>
@@ -929,7 +1006,7 @@ export default function HomeSearchApp() {
                 <p style={{ margin: '0 0 1rem', color: '#475569' }}>
                   No homes saved yet. Tap <strong>Add Property</strong> to log your first listing!
                 </p>
-                <button type="button" className="hs-btn-primary" onClick={() => setShowAddProp(true)}>
+                <button type="button" className="hs-btn-primary" onClick={openNewPropertyModal}>
                   <Plus size={16} /> Add First Property
                 </button>
               </div>
@@ -1133,6 +1210,14 @@ export default function HomeSearchApp() {
                             type="button"
                             className="hs-btn-outline"
                             style={{ padding: '0.38rem 0.65rem', fontSize: '0.76rem' }}
+                            onClick={() => openEditPropertyModal(prop)}
+                          >
+                            <Pencil size={13} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="hs-btn-outline"
+                            style={{ padding: '0.38rem 0.65rem', fontSize: '0.76rem' }}
                             onClick={() => setExpandedNotesId(notesOpen ? null : prop.id)}
                           >
                             <MessageSquare size={13} /> Notes ({prop.notes?.length || 0})
@@ -1247,6 +1332,7 @@ export default function HomeSearchApp() {
             estimatedClosingDate={estimatedClosingDate}
             onChangeClosingDate={setEstimatedClosingDate}
             onToggleCompare={handleToggleCompare}
+            onEditProperty={openEditPropertyModal}
             onRequestPreApproval={(prop, programKey) =>
               setReqModal({
                 property: prop,
@@ -1682,20 +1768,48 @@ export default function HomeSearchApp() {
         </button>
       </nav>
 
-      {/* ==================== ADD PROPERTY MODAL (Buyer & Agent) ==================== */}
+      {/* ==================== ADD / EDIT PROPERTY MODAL (Buyer, Agent & LO) ==================== */}
       {showAddProp && (
-        <div className="hs-modal-backdrop" onClick={() => setShowAddProp(false)}>
+        <div
+          className="hs-modal-backdrop"
+          onClick={() => {
+            setShowAddProp(false);
+            setEditingProp(null);
+          }}
+        >
           <form className="hs-modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleAddProperty}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.15rem' }}>
-                {role === 'agent' ? 'Add Property for Buyer' : 'Add Property to Interest List'}
+                {editingProp
+                  ? `Edit Property — ${editingProp.address}`
+                  : role === 'agent'
+                  ? 'Add Property for Buyer'
+                  : 'Add Property to Interest List'}
               </h3>
-              <button type="button" onClick={() => setShowAddProp(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddProp(false);
+                  setEditingProp(null);
+                }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+              >
                 <X size={20} />
               </button>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>List / Offer Price ($) *</label>
+                <input
+                  type="number"
+                  required
+                  className="hs-input"
+                  style={{ fontWeight: 700, fontSize: '1rem', borderColor: '#0468E9' }}
+                  value={propDraft.purchasePrice}
+                  onChange={(e) => setPropDraft({ ...propDraft, purchasePrice: Number(e.target.value) || 0 })}
+                />
+              </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Street Address *</label>
                 <input
@@ -1738,16 +1852,6 @@ export default function HomeSearchApp() {
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>List / Offer Price ($) *</label>
-                <input
-                  type="number"
-                  required
-                  className="hs-input"
-                  value={propDraft.purchasePrice}
-                  onChange={(e) => setPropDraft({ ...propDraft, purchasePrice: Number(e.target.value) || 0 })}
-                />
-              </div>
-              <div>
                 <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Monthly HOA ($)</label>
                 <input
                   type="number"
@@ -1775,6 +1879,61 @@ export default function HomeSearchApp() {
                   onChange={(e) => setPropDraft({ ...propDraft, melloRoosMonthly: Number(e.target.value) || 0 })}
                 />
               </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Seller Credit Override ($ opt.)</label>
+                <input
+                  type="number"
+                  className="hs-input"
+                  placeholder="Default from program"
+                  value={propDraft.sellerCreditOverride}
+                  onChange={(e) =>
+                    setPropDraft({
+                      ...propDraft,
+                      sellerCreditOverride: e.target.value === '' ? '' : Number(e.target.value) || 0,
+                    })
+                  }
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Annual Insurance ($ opt.)</label>
+                <input
+                  type="number"
+                  className="hs-input"
+                  placeholder="Auto 0.35%"
+                  value={propDraft.annualInsurance || ''}
+                  onChange={(e) => setPropDraft({ ...propDraft, annualInsurance: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: '0.4rem' }}>
+                <div>
+                  <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Beds</label>
+                  <input
+                    type="number"
+                    className="hs-input"
+                    value={propDraft.beds || ''}
+                    onChange={(e) => setPropDraft({ ...propDraft, beds: Number(e.target.value) || 0 })}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Baths</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    className="hs-input"
+                    value={propDraft.baths || ''}
+                    onChange={(e) => setPropDraft({ ...propDraft, baths: Number(e.target.value) || 0 })}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>SqFt</label>
+                  <input
+                    type="number"
+                    className="hs-input"
+                    value={propDraft.sqft || ''}
+                    onChange={(e) => setPropDraft({ ...propDraft, sqft: Number(e.target.value) || 0 })}
+                  />
+                </div>
+              </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Listing URL (Paragon / Zillow / Redfin link)</label>
                 <input
@@ -1784,24 +1943,33 @@ export default function HomeSearchApp() {
                   onChange={(e) => setPropDraft({ ...propDraft, listingUrl: e.target.value })}
                 />
               </div>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Initial Property Note (Optional)</label>
-                <textarea
-                  rows={2}
-                  className="hs-input"
-                  placeholder={role === 'agent' ? 'e.g., Touring Saturday at 2 PM — seller motivated' : 'Likes, dislikes, questions...'}
-                  value={propDraft.initialNote}
-                  onChange={(e) => setPropDraft({ ...propDraft, initialNote: e.target.value })}
-                />
-              </div>
+              {!editingProp && (
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Initial Property Note (Optional)</label>
+                  <textarea
+                    rows={2}
+                    className="hs-input"
+                    placeholder={role === 'agent' ? 'e.g., Touring Saturday at 2 PM — seller motivated' : 'Likes, dislikes, questions...'}
+                    value={propDraft.initialNote}
+                    onChange={(e) => setPropDraft({ ...propDraft, initialNote: e.target.value })}
+                  />
+                </div>
+              )}
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1rem' }}>
-              <button type="button" className="hs-btn-outline" onClick={() => setShowAddProp(false)}>
+              <button
+                type="button"
+                className="hs-btn-outline"
+                onClick={() => {
+                  setShowAddProp(false);
+                  setEditingProp(null);
+                }}
+              >
                 Cancel
               </button>
               <button type="submit" className="hs-btn-primary">
-                Save to Interest List
+                {editingProp ? 'Save Property Changes' : 'Save to Interest List'}
               </button>
             </div>
           </form>

@@ -14,6 +14,7 @@ import {
   Calendar,
   Info,
   X,
+  Pencil,
 } from 'lucide-react';
 import type {
   BuyerFinancials,
@@ -38,6 +39,7 @@ interface Props {
   estimatedClosingDate: string;
   onChangeClosingDate: (isoDate: string) => void;
   onToggleCompare: (prop: WorkspaceProperty) => void;
+  onEditProperty?: (prop: WorkspaceProperty) => void;
   onRequestPreApproval: (prop: WorkspaceProperty, programKey: 'A' | 'B') => void;
 }
 
@@ -119,6 +121,7 @@ export default function PropertyComparisonTable({
   estimatedClosingDate,
   onChangeClosingDate,
   onToggleCompare,
+  onEditProperty,
   onRequestPreApproval,
 }: Props) {
   // Single selected program at a time so multi-property comparison stays clean and easy to scan
@@ -344,6 +347,28 @@ export default function PropertyComparisonTable({
                       <span style={{ color: '#EFB51E', fontWeight: 800, fontSize: '0.95rem' }}>
                         {fmt(prop.purchasePrice)}
                       </span>
+                      {onEditProperty && (
+                        <button
+                          type="button"
+                          onClick={() => onEditProperty(prop)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            background: 'rgba(255,255,255,0.14)',
+                            border: '1px solid rgba(255,255,255,0.25)',
+                            color: '#fff',
+                            borderRadius: '999px',
+                            padding: '1px 7px',
+                            fontSize: '0.66rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                          title="Edit purchase price, HOA, taxes, or seller credit"
+                        >
+                          <Pencil size={10} /> Edit
+                        </button>
+                      )}
                       {prop.verifiedByLo && (
                         <span
                           className="hs-pill hs-pill-green"

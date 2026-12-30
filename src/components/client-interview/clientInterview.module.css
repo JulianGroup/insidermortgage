@@ -1016,3 +1016,327 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* ================= BRAND LOGO & POWERED-BY FOOTER ================= */
+.brandLogoImg {
+  height: 36px;
+  width: auto;
+  display: block;
+}
+
+.brandLogoImgCompact {
+  height: 28px;
+}
+
+.complianceFooterDark {
+  margin-top: 0;
+  padding: 1.5rem 1.5rem 1.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.poweredLockup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.poweredBrand {
+  font-family: var(--font-heading), "Outfit", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--im-navy);
+  letter-spacing: -0.01em;
+}
+
+.poweredBrandDark {
+  color: #ffffff;
+}
+
+.poweredBy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.62rem;
+  line-height: 1.15;
+  text-transform: lowercase;
+  color: var(--im-subtle);
+}
+
+.poweredByDark {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.poweredC2Logo {
+  height: 28px;
+  width: auto;
+  display: block;
+}
+
+.complianceMetaDark {
+  margin-top: 0.65rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* ================= OPTION 1: DARK NAVY SPLIT WELCOME ================= */
+.welcomeDarkShell {
+  background: linear-gradient(155deg, #060a2d 0%, #0c1764 58%, #060a2d 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.welcomeDarkHeader {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+@media (min-width: 640px) {
+  .welcomeDarkHeader {
+    padding: 1.25rem 2.25rem;
+  }
+}
+
+.welcomeTimePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.welcomeGoldDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: var(--im-gold);
+  display: inline-block;
+}
+
+.welcomeDarkMain {
+  width: 100%;
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.75rem 1.25rem 2.25rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.75rem;
+  align-items: center;
+  flex: 1;
+}
+
+@media (min-width: 900px) {
+  .welcomeDarkMain {
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 2.75rem;
+    padding: 2.5rem 2.25rem;
+  }
+}
+
+.welcomeLeftCol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.welcomeBotChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 9999px;
+  background-color: rgba(239, 181, 30, 0.16);
+  border: 1px solid rgba(239, 181, 30, 0.4);
+  color: var(--im-gold);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.welcomeHeroTitle {
+  margin: 0.9rem 0 0.85rem;
+  font-family: var(--font-heading), "Outfit", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.85rem, 3.6vw, 2.55rem);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.welcomeHeroAccent {
+  color: var(--im-gold);
+}
+
+.welcomeHeroSub {
+  margin: 0 0 1.35rem;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.welcomeBullets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-bottom: 1.4rem;
+}
+
+.welcomeBullet {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.welcomeBulletIcon {
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 0.5rem;
+  background-color: rgba(4, 104, 233, 0.24);
+  border: 1px solid rgba(4, 104, 233, 0.45);
+  color: #93c5fd;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.welcomeBotPreview {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.9rem;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.welcomeBotAvatar {
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #0468e9 0%, #0c1764 100%);
+  border: 2px solid var(--im-gold);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.welcomeBotMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--im-gold);
+  margin-bottom: 0.25rem;
+}
+
+.welcomeOnlineDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #10b981;
+  display: inline-block;
+}
+
+.welcomeBotQuote {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.welcomeFormCard {
+  background-color: #ffffff;
+  color: var(--im-text);
+  border-radius: 1.15rem;
+  padding: 1.5rem 1.25rem;
+  border-top: 4px solid var(--im-gold);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.34);
+}
+
+@media (min-width: 640px) {
+  .welcomeFormCard {
+    padding: 1.85rem;
+  }
+}
+
+.welcomeCardTitle {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-heading), "Outfit", ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--im-navy);
+}
+
+.welcomeCardSub {
+  margin: 0 0 1.25rem;
+  font-size: 0.85rem;
+  color: var(--im-subtle);
+}
+
+.welcomeLoanTypeActive {
+  border-color: var(--im-blue);
+  background-color: #eff6ff;
+  color: var(--im-navy);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--im-blue);
+}
+
+.welcomeLoanTypeActive:hover {
+  border-color: var(--im-blue);
+  background-color: #dbeafe;
+}
+
+.welcomeGoldBtn {
+  width: 100%;
+  margin-top: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.92rem 1.25rem;
+  border-radius: 9999px;
+  border: none;
+  background-color: var(--im-gold);
+  color: var(--im-navy);
+  font-family: inherit;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(239, 181, 30, 0.32);
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.welcomeGoldBtn:hover:not(:disabled) {
+  background-color: #d09b0f;
+  transform: translateY(-1px);
+}
+
+.welcomeGoldBtn:active:not(:disabled) {
+  transform: scale(0.99);
+}

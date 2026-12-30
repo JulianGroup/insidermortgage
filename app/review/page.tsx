@@ -6,7 +6,7 @@ import styles from "../../src/components/client-interview/clientInterview.module
 export const metadata: Metadata = {
   title: "Share Your Experience | Insider Mortgage",
   description:
-    "Quick 2–3 minute post-closing reflection with Insider Mortgage (C2 Financial Corporation dba Insider Mortgage).",
+    "Quick 2–3 minute post-closing chat with the Insider Mortgage feedback bot (powered by C2 Financial).",
   robots: {
     index: false,
     follow: false,

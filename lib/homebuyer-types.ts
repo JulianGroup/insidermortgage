@@ -62,6 +62,38 @@ export interface ProgramGuardrails {
   requiredReservesFixed: number; // Used when reservesMode === 'fixed_amount'
 }
 
+export type IncomeSourceType =
+  | 'Salary'
+  | 'Bonus'
+  | 'Commission'
+  | 'RSU / Stock'
+  | 'Self-Employed'
+  | 'Rental Income'
+  | 'Other';
+
+export interface IncomeSourceItem {
+  id: string;
+  type: IncomeSourceType;
+  description?: string; // Explanation / employer / notes (especially for Other)
+  monthlyAmount: number;
+}
+
+export type AssetSourceType =
+  | 'Checking'
+  | 'Savings / HYSA'
+  | 'Brokerage / Investments'
+  | '401k / Retirement'
+  | 'Gift Funds'
+  | 'Home Sale Proceeds'
+  | 'Other';
+
+export interface AssetSourceItem {
+  id: string;
+  type: AssetSourceType;
+  description?: string; // Institution / account / explanation
+  amount: number;
+}
+
 export interface IncomeBreakdown {
   baseMonthly: number;
   bonusMonthly: number;
@@ -78,9 +110,19 @@ export interface AssetBreakdown {
   giftFunds?: number;
 }
 
+export type LiabilityType =
+  | 'Auto Loan'
+  | 'Credit Card'
+  | 'Student Loan'
+  | 'Personal Loan'
+  | 'Alimony / Child Support'
+  | 'Other Real Estate'
+  | 'Other'
+  | 'Misc';
+
 export interface LiabilityItem {
   id: string;
-  type: 'Credit Card' | 'Auto Loan' | 'Student Loan' | 'Other Real Estate' | 'Misc';
+  type: LiabilityType;
   description?: string;
   monthlyPayment: number;
   balance?: number;
@@ -93,8 +135,10 @@ export interface WorkspaceBorrower {
   lastName: string;
   email: string;
   phone: string;
-  income: IncomeBreakdown;
-  assets: AssetBreakdown;
+  incomeItems?: IncomeSourceItem[];
+  assetItems?: AssetSourceItem[];
+  income?: IncomeBreakdown; // Legacy compatibility
+  assets?: AssetBreakdown; // Legacy compatibility
   liabilities: LiabilityItem[];
 }
 

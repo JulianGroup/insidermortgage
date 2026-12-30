@@ -47,6 +47,7 @@ import type {
   WorkspaceProperty,
 } from '../../../lib/homebuyer-types';
 import {
+  aggregateBorrowerFinancials,
   createDefaultClosingCostSchedule,
   createDefaultGuardrailsA,
   createDefaultGuardrailsB,
@@ -54,9 +55,14 @@ import {
   createDefaultProgramB,
   DEFAULT_PREAPPROVAL_CONDITIONS,
   evaluatePropertyQualification,
+  formatHouseholdDisplayName,
   getDefaultEstimatedClosingDate,
   suggestPropertyTaxRate,
 } from '../../../lib/homebuyer-engine';
+import BorrowerFinancialsEditor, {
+  createBlankBorrower,
+  type SuggestedFamilyMember,
+} from './BorrowerFinancialsEditor';
 import {
   computePropertyCommutesViaCloud,
   deleteProperty,
@@ -92,17 +98,12 @@ function makeNewWorkspaceBundle(): { workspace: BuyerWorkspace; financials: Buye
     },
     financials: {
       workspaceId: id,
-      borrowers: [],
-      useDirectTotals: true,
-      directTotals: {
-        qualifyingMonthlyIncome: 18000,
-        activeMonthlyDebt: 650,
-        availableFunds: 225000,
-      },
+      borrowers: [createBlankBorrower()],
+      useDirectTotals: false,
       totals: {
-        qualifyingMonthlyIncome: 18000,
-        activeMonthlyDebt: 650,
-        availableFunds: 225000,
+        qualifyingMonthlyIncome: 0,
+        activeMonthlyDebt: 0,
+        availableFunds: 0,
       },
       programAGuardrails: createDefaultGuardrailsA(),
       programBGuardrails: createDefaultGuardrailsB(),
@@ -111,7 +112,7 @@ function makeNewWorkspaceBundle(): { workspace: BuyerWorkspace; financials: Buye
         contingencyDays: 15,
         closingDays: 25,
         includeAssetsSentence: false,
-        verifiedAssetsAmount: 225000,
+        verifiedAssetsAmount: 0,
         customConditions: DEFAULT_PREAPPROVAL_CONDITIONS,
       },
       bankStatements: [],
@@ -195,6 +196,7 @@ export default function AdminHomebuyerPortal() {
   const [crmBuyerSearch, setCrmBuyerSearch] = useState('');
   const [crmAgentSearch, setCrmAgentSearch] = useState('');
   const [savingToCrm, setSavingToCrm] = useState<'buyer' | 'agent' | null>(null);
+  const [suggestedFamily, setSuggestedFamily] = useState<SuggestedFamilyMember[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -221,13 +223,60 @@ export default function AdminHomebuyerPortal() {
           const contact = await loadContact(fromCrmId).catch(() => null);
           if (contact && mounted) {
             const bundle = makeNewWorkspaceBundle();
-            const emails = (contact.members || [])
-              .flatMap((m) => m.emails || [])
-              .map(normalizeEmail)
-              .filter(Boolean);
-            bundle.workspace.displayName = contact.displayName || '';
+            const members = (contact.members || []).filter(
+              (m) => (m.firstName || '').trim() || (m.lastName || '').trim()
+            );
+            const importedBorrowers =
+              members.length > 0
+                ? members.map((m) =>
+                    createBlankBorrower(
+                      m.firstName || '',
+                      m.lastName || '',
+                      normalizeEmail(m.emails?.[0] || ''),
+                      m.phones?.[0] || ''
+                    )
+                  )
+                : [createBlankBorrower(contact.displayName || '', '', '', '')];
+
+            const emails: string[] = Array.from(
+              new Set<string>(
+                (contact.members || [])
+                  .flatMap((m) => m.emails || [])
+                  .map(normalizeEmail)
+                  .filter(Boolean)
+              )
+            );
+
+            // Auto-add spouse from extendedFamily; surface other relatives as 1-click chips
+            const hints: SuggestedFamilyMember[] = [];
+            for (const ext of contact.extendedFamily || []) {
+              const extName = (ext.name || '').trim();
+              if (!extName) continue;
+              const parts = extName.split(/\s+/);
+              const first = parts[0] || extName;
+              const last = parts.slice(1).join(' ') || importedBorrowers[0]?.lastName || '';
+              const extEmail = normalizeEmail(ext.email || '');
+              const isSpouse = /wife|husband|spouse|partner/i.test(ext.relationship || '');
+              if (isSpouse && !importedBorrowers.some((b) => b.firstName.toLowerCase() === first.toLowerCase())) {
+                importedBorrowers.push(createBlankBorrower(first, last, extEmail, ext.phone || ''));
+                if (extEmail && !emails.includes(extEmail)) emails.push(extEmail);
+              } else {
+                hints.push({
+                  id: `ext_${ext.id}`,
+                  firstName: first,
+                  lastName: last,
+                  email: extEmail,
+                  phone: ext.phone || '',
+                  label: ext.relationship || 'CRM Family',
+                });
+              }
+            }
+
+            bundle.workspace.displayName =
+              formatHouseholdDisplayName(importedBorrowers) || contact.displayName || '';
             bundle.workspace.buyerEmails = emails;
             bundle.workspace.crmContactId = contact.id;
+            bundle.financials.borrowers = importedBorrowers;
 
             // Auto-link connected Real Estate Agent if present in CRM connections
             const agentConn = (contact.connections || []).find(
@@ -242,6 +291,7 @@ export default function AdminHomebuyerPortal() {
               }
             }
 
+            setSuggestedFamily(hints);
             setSelectedId(bundle.workspace.id);
             setDraftWs(bundle.workspace);
             setDraftFin(bundle.financials);
@@ -286,8 +336,17 @@ export default function AdminHomebuyerPortal() {
     setBuyerEmailsText((ws.buyerEmails || []).join(', '));
     setSaveMsg('');
     const fin = await getWorkspaceFinancials(ws.id);
+    setSuggestedFamily([]);
     if (fin) {
-      setDraftFin(fin);
+      // Ensure at least one borrower row exists for the itemized editor
+      const normalizedFin: BuyerFinancials = {
+        ...fin,
+        borrowers:
+          Array.isArray(fin.borrowers) && fin.borrowers.length > 0
+            ? fin.borrowers
+            : [createBlankBorrower(ws.displayName || '', '', ws.buyerEmails?.[0] || '', '')],
+      };
+      setDraftFin(normalizedFin);
     } else {
       const fresh = makeNewWorkspaceBundle().financials;
       fresh.workspaceId = ws.id;
@@ -329,13 +388,14 @@ export default function AdminHomebuyerPortal() {
         buyerEmails: emails,
         agentEmail: normalizeEmail(draftWs.agentEmail || ''),
       };
+      const agg = aggregateBorrowerFinancials(draftFin.borrowers || []);
       const updatedFin: BuyerFinancials = {
         ...draftFin,
-        useDirectTotals: true,
-        totals: {
-          qualifyingMonthlyIncome: Number(draftFin.directTotals?.qualifyingMonthlyIncome ?? draftFin.totals?.qualifyingMonthlyIncome) || 0,
-          activeMonthlyDebt: Number(draftFin.directTotals?.activeMonthlyDebt ?? draftFin.totals?.activeMonthlyDebt) || 0,
-          availableFunds: Number(draftFin.directTotals?.availableFunds ?? draftFin.totals?.availableFunds) || 0,
+        useDirectTotals: false,
+        totals: agg,
+        preApprovalDefaults: {
+          ...draftFin.preApprovalDefaults,
+          verifiedAssetsAmount: draftFin.preApprovalDefaults.verifiedAssetsAmount || agg.availableFunds,
         },
       };
       await saveWorkspaceAndFinancials(updatedWs, updatedFin);
@@ -481,40 +541,142 @@ export default function AdminHomebuyerPortal() {
   }, [crmEntries, crmAgentSearch]);
 
   const handleLinkCrmBuyer = async (entry: CrmIndexEntry) => {
-    if (!draftWs) return;
-    const emails = (entry.emails || []).map(normalizeEmail).filter(Boolean);
+    if (!draftWs || !draftFin) return;
+    let emails = (entry.emails || []).map(normalizeEmail).filter(Boolean);
     let nextAgentName = draftWs.agentName || '';
     let nextAgentEmail = draftWs.agentEmail || '';
     let nextAgentId = draftWs.crmAgentContactId;
+    let importedBorrowers = [
+      createBlankBorrower(
+        (entry.displayName || '').split(/\s+/)[0] || entry.displayName,
+        (entry.displayName || '').split(/\s+/).slice(1).join(' '),
+        emails[0] || '',
+        entry.phones?.[0] || ''
+      ),
+    ];
+    let displayName = entry.displayName;
+    const familyHints: SuggestedFamilyMember[] = [];
 
-    // Also pull full contact to detect any connected Real Estate Agent
+    // Pull full CRM contact to import ALL household members, auto-detect spouse in extendedFamily,
+    // surface familyGroup / connections as 1-click co-borrowers, and auto-link connected Real Estate Agent
     try {
       const full = await loadContact(entry.id);
       if (full) {
-        const agentConn = (full.connections || []).find(
-          (c) => c.relationshipType === 'real_estate_agent' && c.targetContactId
-        );
-        if (agentConn?.targetContactId && !nextAgentEmail) {
-          const agentEntry = crmEntries.find((e) => e.id === agentConn.targetContactId);
-          if (agentEntry) {
-            nextAgentName = agentEntry.displayName;
-            nextAgentEmail = agentEntry.emails?.[0] || '';
-            nextAgentId = agentEntry.id;
+        const members = (full.members || []).filter((m) => (m.firstName || '').trim() || (m.lastName || '').trim());
+        if (members.length > 0) {
+          importedBorrowers = members.map((m) =>
+            createBlankBorrower(
+              m.firstName || '',
+              m.lastName || '',
+              normalizeEmail(m.emails?.[0] || ''),
+              m.phones?.[0] || ''
+            )
+          );
+          emails = Array.from(
+            new Set([
+              ...emails,
+              ...members.flatMap((m) => m.emails || []).map(normalizeEmail).filter(Boolean),
+            ])
+          );
+        }
+
+        // Check extendedFamily (auto-add spouse/wife/husband/partner; suggest others)
+        for (const ext of full.extendedFamily || []) {
+          const rel = (ext.relationship || '').trim();
+          const relLower = rel.toLowerCase();
+          const extName = (ext.name || '').trim();
+          if (!extName) continue;
+          const parts = extName.split(/\s+/);
+          const first = parts[0] || extName;
+          const last = parts.slice(1).join(' ') || importedBorrowers[0]?.lastName || '';
+          const extEmail = normalizeEmail(ext.email || '');
+          const isSpouse = /wife|husband|spouse|partner/.test(relLower);
+
+          const alreadyIn = importedBorrowers.some(
+            (b) => b.firstName.trim().toLowerCase() === first.toLowerCase()
+          );
+          if (isSpouse && !alreadyIn) {
+            importedBorrowers.push(createBlankBorrower(first, last, extEmail, ext.phone || ''));
+            if (extEmail && !emails.includes(extEmail)) emails.push(extEmail);
+          } else if (!alreadyIn) {
+            familyHints.push({
+              id: `ext_${ext.id}`,
+              firstName: first,
+              lastName: last,
+              email: extEmail,
+              phone: ext.phone || '',
+              label: rel || 'CRM Family',
+            });
           }
         }
+
+        // Check same familyGroup or family connections in CRM directory
+        if (full.familyGroup) {
+          const fgLower = full.familyGroup.trim().toLowerCase();
+          crmEntries
+            .filter((e) => e.id !== full.id && (e.familyGroup || '').trim().toLowerCase() === fgLower)
+            .forEach((relEntry) => {
+              const parts = (relEntry.displayName || '').trim().split(/\s+/);
+              familyHints.push({
+                id: `fg_${relEntry.id}`,
+                firstName: parts[0] || relEntry.displayName,
+                lastName: parts.slice(1).join(' '),
+                email: normalizeEmail(relEntry.emails?.[0] || ''),
+                phone: relEntry.phones?.[0] || '',
+                label: relEntry.familyRole || 'CRM Family Group',
+              });
+            });
+        }
+
+        for (const conn of full.connections || []) {
+          if (conn.relationshipType === 'real_estate_agent' && conn.targetContactId && !nextAgentEmail) {
+            const agentEntry = crmEntries.find((e) => e.id === conn.targetContactId);
+            if (agentEntry) {
+              nextAgentName = agentEntry.displayName;
+              nextAgentEmail = agentEntry.emails?.[0] || '';
+              nextAgentId = agentEntry.id;
+            }
+          } else if (
+            conn.targetContactId &&
+            ['family_parent_child', 'family_sibling_relative', 'other'].includes(conn.relationshipType)
+          ) {
+            const relEntry = crmEntries.find((e) => e.id === conn.targetContactId);
+            if (relEntry && !familyHints.some((f) => f.id === `fg_${relEntry.id}`)) {
+              const parts = (relEntry.displayName || '').trim().split(/\s+/);
+              familyHints.push({
+                id: `conn_${relEntry.id}`,
+                firstName: parts[0] || relEntry.displayName,
+                lastName: parts.slice(1).join(' '),
+                email: normalizeEmail(relEntry.emails?.[0] || ''),
+                phone: relEntry.phones?.[0] || '',
+                label: conn.note || 'CRM Connection',
+              });
+            }
+          }
+        }
+
+        const formatted = formatHouseholdDisplayName(importedBorrowers);
+        if (formatted) displayName = formatted;
       }
     } catch {
       // ignore optional lookup errors
     }
 
+    setSuggestedFamily(familyHints);
     setDraftWs({
       ...draftWs,
-      displayName: entry.displayName,
+      displayName,
       buyerEmails: emails,
       crmContactId: entry.id,
       agentName: nextAgentName,
       agentEmail: nextAgentEmail,
       crmAgentContactId: nextAgentId,
+    });
+    setDraftFin({
+      ...draftFin,
+      borrowers: importedBorrowers,
+      useDirectTotals: false,
+      totals: aggregateBorrowerFinancials(importedBorrowers),
     });
     setBuyerEmailsText(emails.join(', '));
     setCrmBuyerSearch('');
@@ -1336,82 +1498,40 @@ export default function AdminHomebuyerPortal() {
                 </div>
               </div>
 
-              {/* Private Qualifying Financials Card */}
-              <div style={{ ...cardStyle, borderLeft: '4px solid #16a34a' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <h3 style={{ fontSize: '1.05rem', margin: 0 }}>
-                    Private Qualifying Financials (LO + Buyer Only)
-                  </h3>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '4px 10px', borderRadius: '999px' }}>
-                    Strictly Hidden From Agents
-                  </span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem' }}>
-                  <div>
-                    <label style={labelStyle}>Qualifying Gross Monthly Income ($)</label>
-                    <input
-                      type="number"
-                      style={inputStyle}
-                      value={draftFin.directTotals?.qualifyingMonthlyIncome ?? draftFin.totals.qualifyingMonthlyIncome}
-                      onChange={(e) => {
-                        const v = Number(e.target.value) || 0;
-                        setDraftFin({
-                          ...draftFin,
-                          useDirectTotals: true,
-                          directTotals: {
-                            qualifyingMonthlyIncome: v,
-                            activeMonthlyDebt: draftFin.directTotals?.activeMonthlyDebt ?? draftFin.totals.activeMonthlyDebt,
-                            availableFunds: draftFin.directTotals?.availableFunds ?? draftFin.totals.availableFunds,
-                          },
-                          totals: { ...draftFin.totals, qualifyingMonthlyIncome: v },
-                        });
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Existing Monthly Debts ($ / mo)</label>
-                    <input
-                      type="number"
-                      style={inputStyle}
-                      value={draftFin.directTotals?.activeMonthlyDebt ?? draftFin.totals.activeMonthlyDebt}
-                      onChange={(e) => {
-                        const v = Number(e.target.value) || 0;
-                        setDraftFin({
-                          ...draftFin,
-                          useDirectTotals: true,
-                          directTotals: {
-                            qualifyingMonthlyIncome: draftFin.directTotals?.qualifyingMonthlyIncome ?? draftFin.totals.qualifyingMonthlyIncome,
-                            activeMonthlyDebt: v,
-                            availableFunds: draftFin.directTotals?.availableFunds ?? draftFin.totals.availableFunds,
-                          },
-                          totals: { ...draftFin.totals, activeMonthlyDebt: v },
-                        });
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Available Funds (Down Pmt + Closing + Reserves) ($)</label>
-                    <input
-                      type="number"
-                      style={inputStyle}
-                      value={draftFin.directTotals?.availableFunds ?? draftFin.totals.availableFunds}
-                      onChange={(e) => {
-                        const v = Number(e.target.value) || 0;
-                        setDraftFin({
-                          ...draftFin,
-                          useDirectTotals: true,
-                          directTotals: {
-                            qualifyingMonthlyIncome: draftFin.directTotals?.qualifyingMonthlyIncome ?? draftFin.totals.qualifyingMonthlyIncome,
-                            activeMonthlyDebt: draftFin.directTotals?.activeMonthlyDebt ?? draftFin.totals.activeMonthlyDebt,
-                            availableFunds: v,
-                          },
-                          totals: { ...draftFin.totals, availableFunds: v },
-                        });
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+              {/* Private Qualifying Financials Card (Itemized Multi-Borrower) */}
+              <BorrowerFinancialsEditor
+                borrowers={draftFin.borrowers || []}
+                crmEntries={crmEntries}
+                suggestedFamily={suggestedFamily}
+                onChangeBorrowers={(nextBorrowers) => {
+                  const agg = aggregateBorrowerFinancials(nextBorrowers);
+                  setDraftFin({
+                    ...draftFin,
+                    borrowers: nextBorrowers,
+                    useDirectTotals: false,
+                    totals: agg,
+                  });
+                  // Auto-sync household display name & emails from borrowers
+                  const formatted = formatHouseholdDisplayName(nextBorrowers);
+                  const brwEmails = Array.from(
+                    new Set(nextBorrowers.map((b) => normalizeEmail(b.email || '')).filter(Boolean))
+                  );
+                  if (formatted) {
+                    setDraftWs((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            displayName: formatted,
+                            buyerEmails: brwEmails.length > 0 ? brwEmails : prev.buyerEmails,
+                          }
+                        : prev
+                    );
+                  }
+                  if (brwEmails.length > 0) {
+                    setBuyerEmailsText(brwEmails.join(', '));
+                  }
+                }}
+              />
 
               {/* Side-by-Side Loan Programs A & B */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>

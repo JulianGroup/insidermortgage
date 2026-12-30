@@ -181,25 +181,42 @@ describe('Homebuyer Engine', () => {
     expect(overRes.overallLevel).toBe('exceeds');
   });
 
-  it('aggregates multi-borrower financials excluding liabilities marked paidOffToQualify', () => {
+  it('aggregates itemized multi-borrower income, debts (excluding paidOffToQualify), and available funds', () => {
     const agg = aggregateBorrowerFinancials([
       {
         id: 'b1',
-        firstName: 'John',
-        lastName: 'Doe',
-        email: 'john@example.com',
+        firstName: 'Jordan',
+        lastName: 'Kangwijaya',
+        email: 'jkangwi@gmail.com',
         phone: '858-555-0100',
-        income: { baseMonthly: 10000, bonusMonthly: 1000, commissionMonthly: 0, selfEmployedMonthly: 0, rsuMonthly: 2000 },
-        assets: { checking: 50000, savings: 100000, investment: 50000, retirement: 0 },
+        incomeItems: [
+          { id: 'i1', type: 'Salary', description: 'Base W-2', monthlyAmount: 10000 },
+          { id: 'i2', type: 'RSU / Stock', description: '2-yr avg RSU', monthlyAmount: 2500 },
+          { id: 'i3', type: 'Other', description: 'Consulting', monthlyAmount: 500 },
+        ],
+        assetItems: [
+          { id: 'a1', type: 'Checking', description: 'Chase', amount: 45000 },
+          { id: 'a2', type: 'Brokerage / Investments', description: 'Fidelity', amount: 120000 },
+        ],
         liabilities: [
-          { id: 'l1', type: 'Auto Loan', monthlyPayment: 550, paidOffToQualify: false },
-          { id: 'l2', type: 'Credit Card', monthlyPayment: 300, paidOffToQualify: true },
+          { id: 'l1', type: 'Auto Loan', description: 'Tesla', monthlyPayment: 550, paidOffToQualify: false },
+          { id: 'l2', type: 'Credit Card', description: 'Amex', monthlyPayment: 300, paidOffToQualify: true },
         ],
       },
+      {
+        id: 'b2',
+        firstName: 'Spouse',
+        lastName: 'Kangwijaya',
+        email: 'spouse@gmail.com',
+        phone: '',
+        incomeItems: [{ id: 'i4', type: 'Salary', description: 'W-2', monthlyAmount: 6000 }],
+        assetItems: [{ id: 'a3', type: 'Savings / HYSA', description: 'Ally', amount: 55000 }],
+        liabilities: [{ id: 'l3', type: 'Student Loan', description: 'Navient', monthlyPayment: 200, paidOffToQualify: false }],
+      },
     ]);
-    expect(agg.qualifyingMonthlyIncome).toBe(13000);
-    expect(agg.activeMonthlyDebt).toBe(550);
-    expect(agg.availableFunds).toBe(200000);
+    expect(agg.qualifyingMonthlyIncome).toBe(19000);
+    expect(agg.activeMonthlyDebt).toBe(750);
+    expect(agg.availableFunds).toBe(220000);
   });
 
   it('aggregates multi-location monthly commute hours and miles accurately', () => {

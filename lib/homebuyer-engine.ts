@@ -101,6 +101,7 @@ export function suggestPropertyTaxRate(zip?: string, state?: string): { rate: nu
 
 /**
  * Aggregate multi-borrower income, active debts (excluding paidOffToQualify), and assets.
+ * Supports both itemized arrays (incomeItems / assetItems) and legacy flat breakdowns.
  */
 export function aggregateBorrowerFinancials(borrowers: WorkspaceBorrower[]) {
   let qualifyingMonthlyIncome = 0;
@@ -108,25 +109,35 @@ export function aggregateBorrowerFinancials(borrowers: WorkspaceBorrower[]) {
   let availableFunds = 0;
 
   for (const b of borrowers || []) {
-    const inc = b.income || { baseMonthly: 0, bonusMonthly: 0, commissionMonthly: 0, selfEmployedMonthly: 0 };
-    qualifyingMonthlyIncome +=
-      (Number(inc.baseMonthly) || 0) +
-      (Number(inc.bonusMonthly) || 0) +
-      (Number(inc.commissionMonthly) || 0) +
-      (Number(inc.selfEmployedMonthly) || 0) +
-      (Number(inc.rsuMonthly) || 0);
+    if (Array.isArray(b.incomeItems)) {
+      for (const item of b.incomeItems) {
+        qualifyingMonthlyIncome += Math.max(0, Number(item.monthlyAmount) || 0);
+      }
+    } else if (b.income) {
+      qualifyingMonthlyIncome +=
+        (Number(b.income.baseMonthly) || 0) +
+        (Number(b.income.bonusMonthly) || 0) +
+        (Number(b.income.commissionMonthly) || 0) +
+        (Number(b.income.selfEmployedMonthly) || 0) +
+        (Number(b.income.rsuMonthly) || 0);
+    }
 
-    const ast = b.assets || { checking: 0, savings: 0, investment: 0, retirement: 0 };
-    availableFunds +=
-      (Number(ast.checking) || 0) +
-      (Number(ast.savings) || 0) +
-      (Number(ast.investment) || 0) +
-      (Number(ast.retirement) || 0) +
-      (Number(ast.giftFunds) || 0);
+    if (Array.isArray(b.assetItems)) {
+      for (const item of b.assetItems) {
+        availableFunds += Math.max(0, Number(item.amount) || 0);
+      }
+    } else if (b.assets) {
+      availableFunds +=
+        (Number(b.assets.checking) || 0) +
+        (Number(b.assets.savings) || 0) +
+        (Number(b.assets.investment) || 0) +
+        (Number(b.assets.retirement) || 0) +
+        (Number(b.assets.giftFunds) || 0);
+    }
 
     for (const liab of b.liabilities || []) {
       if (!liab.paidOffToQualify) {
-        activeMonthlyDebt += Number(liab.monthlyPayment) || 0;
+        activeMonthlyDebt += Math.max(0, Number(liab.monthlyPayment) || 0);
       }
     }
   }
@@ -138,7 +149,27 @@ export function aggregateBorrowerFinancials(borrowers: WorkspaceBorrower[]) {
   };
 }
 
+/** Format a clean household display name from 1+ borrowers (e.g., "Jordan & Sarah Kangwijaya") */
+export function formatHouseholdDisplayName(borrowers: WorkspaceBorrower[]): string {
+  const named = (borrowers || []).filter((b) => (b.firstName || '').trim() || (b.lastName || '').trim());
+  if (named.length === 0) return '';
+  if (named.length === 1) {
+    return `${named[0].firstName || ''} ${named[0].lastName || ''}`.trim();
+  }
+  const sameLast =
+    named.length === 2 &&
+    named[0].lastName.trim() &&
+    named[0].lastName.trim().toLowerCase() === named[1].lastName.trim().toLowerCase();
+  if (sameLast) {
+    return `${named[0].firstName.trim()} & ${named[1].firstName.trim()} ${named[0].lastName.trim()}`.trim();
+  }
+  return named.map((b) => `${b.firstName || ''} ${b.lastName || ''}`.trim()).join(' & ');
+}
+
 export function getEffectiveFinancialTotals(financials: BuyerFinancials) {
+  if (Array.isArray(financials.borrowers) && financials.borrowers.length > 0 && !financials.useDirectTotals) {
+    return aggregateBorrowerFinancials(financials.borrowers);
+  }
   if (financials.useDirectTotals && financials.directTotals) {
     return {
       qualifyingMonthlyIncome: Number(financials.directTotals.qualifyingMonthlyIncome) || 0,

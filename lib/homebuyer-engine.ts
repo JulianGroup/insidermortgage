@@ -1,0 +1,725 @@
+import { lookupCAZipTaxRate } from '../src/data/caZipTaxRates';
+import type {
+  BuyerFinancials,
+  CashToCloseBreakdown,
+  ClosingCostSchedule,
+  CommuteDestination,
+  CostLineItem,
+  DestinationCommuteResult,
+  LoanProgramTerms,
+  PitiaBreakdown,
+  ProgramGuardrails,
+  PropertyCommuteSummary,
+  QualificationResult,
+  SafeFitLevel,
+  WorkspaceBorrower,
+  WorkspaceProperty,
+} from './homebuyer-types';
+
+/** Default itemized California-realistic buyer closing cost schedule */
+export function createDefaultClosingCostSchedule(): ClosingCostSchedule {
+  return {
+    lenderFees: 1295, // Underwriting, processing & admin
+    originationPointsPct: 0, // Discount / origination points (% of loan)
+    appraisalFee: 650,
+    creditReportFee: 150, // Credit report, flood cert & tax service
+    titleRatePct: 0.25, // Lender's title policy & endorsements (% of loan)
+    escrowRatePct: 0.20, // Buyer's share of escrow (% of purchase price)
+    escrowBaseFee: 500, // Base settlement/escrow fee
+    recordingAndNotaryFee: 350, // Recording, notary & wire
+    hoaCertFee: 450, // HOA cert / transfer / demand (only charged when HOA > $0)
+  };
+}
+
+/** Standard California property tax impound months by closing month (1–12) */
+const CA_TAX_IMPOUND_MONTHS_BY_CLOSE_MONTH: Record<number, number> = {
+  1: 4, // Jan close (1st pmt Mar)
+  2: 5, // Feb close
+  3: 6, // Mar close
+  4: 2, // Apr close (2nd installment paid at close)
+  5: 3, // May close
+  6: 4, // Jun close
+  7: 5, // Jul close
+  8: 6, // Aug close
+  9: 7, // Sep close
+  10: 2, // Oct close (1st installment paid at close)
+  11: 3, // Nov close
+  12: 4, // Dec close
+};
+
+export function getDefaultEstimatedClosingDate(daysFromToday = 30): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromToday);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseIsoDateParts(iso?: string): { year: number; month: number; day: number; daysInMonth: number } | null {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const daysInMonth = new Date(y, m, 0).getDate();
+  return { year: y, month: m, day: Math.min(d, daysInMonth), daysInMonth };
+}
+
+/** National baseline FHA MIP threshold ($726,200 in HUD Mortgagee Letter 2023-05) */
+export const FHA_MIP_BASE_THRESHOLD = 726200;
+export const WEEKS_PER_MONTH = 52 / 12; // 4.3333...
+
+export function round2(n: number): number {
+  return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
+}
+
+export function roundWhole(n: number): number {
+  return Math.round(Number.isFinite(n) ? n : 0);
+}
+
+/**
+ * Default property tax rate lookup (uses California BOE ZIP lookup when in CA,
+ * otherwise sensible state defaults across Insider Mortgage's licensed states).
+ */
+export function suggestPropertyTaxRate(zip?: string, state?: string): { rate: number; sourceLabel: string } {
+  const caMatch = lookupCAZipTaxRate(zip || '');
+  if (caMatch) {
+    return { rate: caMatch.rate, sourceLabel: `${caMatch.county} est.` };
+  }
+  const st = (state || '').trim().toUpperCase();
+  const stateDefaults: Record<string, number> = {
+    CA: 1.17,
+    AZ: 0.62,
+    FL: 0.98,
+    UT: 0.58,
+    WA: 0.94,
+  };
+  if (st && stateDefaults[st] !== undefined) {
+    return { rate: stateDefaults[st], sourceLabel: `${st} state avg.` };
+  }
+  return { rate: 1.15, sourceLabel: 'Default est.' };
+}
+
+/**
+ * Aggregate multi-borrower income, active debts (excluding paidOffToQualify), and assets.
+ */
+export function aggregateBorrowerFinancials(borrowers: WorkspaceBorrower[]) {
+  let qualifyingMonthlyIncome = 0;
+  let activeMonthlyDebt = 0;
+  let availableFunds = 0;
+
+  for (const b of borrowers || []) {
+    const inc = b.income || { baseMonthly: 0, bonusMonthly: 0, commissionMonthly: 0, selfEmployedMonthly: 0 };
+    qualifyingMonthlyIncome +=
+      (Number(inc.baseMonthly) || 0) +
+      (Number(inc.bonusMonthly) || 0) +
+      (Number(inc.commissionMonthly) || 0) +
+      (Number(inc.selfEmployedMonthly) || 0) +
+      (Number(inc.rsuMonthly) || 0);
+
+    const ast = b.assets || { checking: 0, savings: 0, investment: 0, retirement: 0 };
+    availableFunds +=
+      (Number(ast.checking) || 0) +
+      (Number(ast.savings) || 0) +
+      (Number(ast.investment) || 0) +
+      (Number(ast.retirement) || 0) +
+      (Number(ast.giftFunds) || 0);
+
+    for (const liab of b.liabilities || []) {
+      if (!liab.paidOffToQualify) {
+        activeMonthlyDebt += Number(liab.monthlyPayment) || 0;
+      }
+    }
+  }
+
+  return {
+    qualifyingMonthlyIncome: round2(qualifyingMonthlyIncome),
+    activeMonthlyDebt: round2(activeMonthlyDebt),
+    availableFunds: round2(availableFunds),
+  };
+}
+
+export function getEffectiveFinancialTotals(financials: BuyerFinancials) {
+  if (financials.useDirectTotals && financials.directTotals) {
+    return {
+      qualifyingMonthlyIncome: Number(financials.directTotals.qualifyingMonthlyIncome) || 0,
+      activeMonthlyDebt: Number(financials.directTotals.activeMonthlyDebt) || 0,
+      availableFunds: Number(financials.directTotals.availableFunds) || 0,
+    };
+  }
+  if (financials.totals && (financials.totals.qualifyingMonthlyIncome > 0 || financials.totals.availableFunds > 0)) {
+    return {
+      qualifyingMonthlyIncome: Number(financials.totals.qualifyingMonthlyIncome) || 0,
+      activeMonthlyDebt: Number(financials.totals.activeMonthlyDebt) || 0,
+      availableFunds: Number(financials.totals.availableFunds) || 0,
+    };
+  }
+  return aggregateBorrowerFinancials(financials.borrowers || []);
+}
+
+/**
+ * Compute financed upfront fee (FHA 1.75% UFMIP or VA Funding Fee).
+ */
+export function calculateFinancedUpfrontFee(
+  purchasePrice: number,
+  baseLoanAmount: number,
+  program: LoanProgramTerms
+): number {
+  if (baseLoanAmount <= 0 || purchasePrice <= 0) return 0;
+
+  if (program.loanType === 'FHA' && program.financeUFMIP !== false) {
+    return round2(baseLoanAmount * 0.0175);
+  }
+
+  if (program.loanType === 'VA' && !program.vaExempt && program.financeVAFundingFee !== false) {
+    const downPaymentPercent = ((purchasePrice - baseLoanAmount) / purchasePrice) * 100;
+    let fundingFeeFactor = 0;
+    if ((program.vaUsage || 'First-Time') === 'First-Time') {
+      if (downPaymentPercent < 5) fundingFeeFactor = 0.0215;
+      else if (downPaymentPercent < 10) fundingFeeFactor = 0.015;
+      else fundingFeeFactor = 0.0125;
+    } else {
+      if (downPaymentPercent < 5) fundingFeeFactor = 0.033;
+      else if (downPaymentPercent < 10) fundingFeeFactor = 0.015;
+      else fundingFeeFactor = 0.0125;
+    }
+    return round2(baseLoanAmount * fundingFeeFactor);
+  }
+
+  return 0;
+}
+
+/**
+ * Compute monthly PITIA breakdown for a property + loan program.
+ * Safe for both Buyer, LO, and Agent (uses zero private borrower financial data).
+ */
+export function calculatePropertyPitia(
+  property: Pick<
+    WorkspaceProperty,
+    'purchasePrice' | 'hoaDues' | 'propertyTaxRate' | 'melloRoosMonthly' | 'annualInsurance'
+  >,
+  program: LoanProgramTerms
+): PitiaBreakdown {
+  const price = Math.max(0, Number(property.purchasePrice) || 0);
+  const dpPct = Math.min(100, Math.max(0, Number(program.downPaymentPercent) || 0));
+  const downPaymentDollars = round2(price * (dpPct / 100));
+  const baseLoanAmount = Math.max(0, round2(price - downPaymentDollars));
+
+  const financedUpfrontFee = calculateFinancedUpfrontFee(price, baseLoanAmount, program);
+  const finalLoanAmount = round2(baseLoanAmount + financedUpfrontFee);
+  const ltv = price > 0 ? round2((baseLoanAmount / price) * 100) : 0;
+
+  // Monthly Principal & Interest
+  const monthlyRate = (Math.max(0, Number(program.noteRate) || 0) / 100) / 12;
+  const numPayments = Math.max(1, Number(program.loanTermMonths) || 360);
+  let monthlyPI = 0;
+  if (finalLoanAmount > 0) {
+    if (monthlyRate === 0) {
+      monthlyPI = finalLoanAmount / numPayments;
+    } else {
+      const pow = Math.pow(1 + monthlyRate, numPayments);
+      monthlyPI = (finalLoanAmount * (monthlyRate * pow)) / (pow - 1);
+    }
+  }
+
+  // Taxes (Base ad valorem + Mello-Roos / CFD / special assessments)
+  const taxRatePct = Math.max(0, Number(property.propertyTaxRate) || 1.17);
+  const monthlyBaseTaxes = (price * (taxRatePct / 100)) / 12;
+  const monthlyMelloRoos = Math.max(0, Number(property.melloRoosMonthly) || 0);
+  const monthlyTotalTaxes = monthlyBaseTaxes + monthlyMelloRoos;
+
+  // Homeowners Insurance (annual override or default 0.35% of purchase price)
+  const annualIns =
+    property.annualInsurance && property.annualInsurance > 0
+      ? Number(property.annualInsurance)
+      : price * 0.0035;
+  const monthlyInsurance = annualIns / 12;
+
+  // Mortgage Insurance (MI)
+  let monthlyMI = 0;
+  let miAnnualFactorPct = 0;
+
+  if (program.loanType === 'FHA' && baseLoanAmount > 0) {
+    let fhaBps = 55;
+    if (numPayments > 180) {
+      if (baseLoanAmount <= FHA_MIP_BASE_THRESHOLD) {
+        fhaBps = ltv <= 95 ? 50 : 55;
+      } else {
+        fhaBps = ltv <= 95 ? 70 : 75;
+      }
+    } else {
+      if (baseLoanAmount <= FHA_MIP_BASE_THRESHOLD) {
+        fhaBps = ltv <= 90 ? 15 : 40;
+      } else {
+        fhaBps = ltv <= 78 ? 15 : ltv <= 90 ? 40 : 65;
+      }
+    }
+    miAnnualFactorPct = fhaBps / 100;
+    monthlyMI = (baseLoanAmount * (fhaBps / 10000)) / 12;
+  } else if (program.loanType === 'VA') {
+    monthlyMI = 0;
+    miAnnualFactorPct = 0;
+  } else if (ltv > 80 && baseLoanAmount > 0) {
+    // Conventional / Non-QM PMI when LTV > 80%
+    miAnnualFactorPct =
+      program.manualMIFactor !== undefined && program.manualMIFactor >= 0
+        ? Number(program.manualMIFactor)
+        : ltv > 95
+        ? 0.65
+        : ltv > 90
+        ? 0.50
+        : ltv > 85
+        ? 0.35
+        : 0.25;
+    monthlyMI = (baseLoanAmount * (miAnnualFactorPct / 100)) / 12;
+  }
+
+  const monthlyHOA = Math.max(0, Number(property.hoaDues) || 0);
+  const totalMonthlyPITIA = monthlyPI + monthlyTotalTaxes + monthlyInsurance + monthlyMI + monthlyHOA;
+
+  return {
+    baseLoanAmount: round2(baseLoanAmount),
+    finalLoanAmount: round2(finalLoanAmount),
+    financedUpfrontFee: round2(financedUpfrontFee),
+    ltv,
+    downPaymentDollars: round2(downPaymentDollars),
+    monthlyPI: round2(monthlyPI),
+    monthlyBaseTaxes: round2(monthlyBaseTaxes),
+    monthlyMelloRoos: round2(monthlyMelloRoos),
+    monthlyTotalTaxes: round2(monthlyTotalTaxes),
+    monthlyInsurance: round2(monthlyInsurance),
+    monthlyMI: round2(monthlyMI),
+    miAnnualFactorPct: round2(miAnnualFactorPct),
+    monthlyHOA: round2(monthlyHOA),
+    totalMonthlyPITIA: round2(totalMonthlyPITIA),
+  };
+}
+
+/**
+ * Compute itemized estimated Cash to Close breakdown for a property + loan program,
+ * including closing-date pro-rations for prepaid daily interest, property taxes, and HOA dues.
+ * Safe for both Buyer, LO, and Agent.
+ */
+export function calculateCashToClose(
+  property: Pick<
+    WorkspaceProperty,
+    'purchasePrice' | 'hoaDues' | 'propertyTaxRate' | 'melloRoosMonthly' | 'annualInsurance' | 'sellerCreditOverride'
+  > & { state?: string },
+  program: LoanProgramTerms,
+  precomputedPitia?: PitiaBreakdown,
+  estimatedClosingDate?: string
+): CashToCloseBreakdown {
+  const pitia = precomputedPitia || calculatePropertyPitia(property, program);
+  const price = Math.max(0, Number(property.purchasePrice) || 0);
+  const downPayment = pitia.downPaymentDollars;
+
+  // 1. Itemized Closing Costs (Lender, Points, Appraisal, Credit, Title, Escrow, Recording, HOA Cert)
+  const sched: ClosingCostSchedule = program.closingCostSchedule || createDefaultClosingCostSchedule();
+  const closingCostLineItems: CostLineItem[] = [];
+
+  const lenderFees = Math.max(0, Number(sched.lenderFees) || 0);
+  closingCostLineItems.push({
+    label: 'Lender Fees (Underwriting / Processing)',
+    detail: 'Origination, underwriting & processing',
+    amount: round2(lenderFees),
+  });
+
+  const pointsPct = Math.max(0, Number(sched.originationPointsPct) || 0);
+  const discountPoints = round2(pitia.finalLoanAmount * (pointsPct / 100));
+  closingCostLineItems.push({
+    label: 'Origination / Discount Points',
+    detail: pointsPct > 0 ? `${pointsPct}% of $${roundWhole(pitia.finalLoanAmount).toLocaleString()} loan` : '0% (No points)',
+    amount: discountPoints,
+  });
+
+  const appraisalFee = Math.max(0, Number(sched.appraisalFee) || 0);
+  closingCostLineItems.push({
+    label: 'Appraisal Fee',
+    detail: 'Independent property valuation',
+    amount: round2(appraisalFee),
+  });
+
+  const creditReportFee = Math.max(0, Number(sched.creditReportFee) || 0);
+  closingCostLineItems.push({
+    label: 'Credit Report, Flood & Tax Service',
+    detail: 'Credit pull, flood zone cert & tax monitoring',
+    amount: round2(creditReportFee),
+  });
+
+  const titleRatePct = Math.max(0, Number(sched.titleRatePct) || 0);
+  const titleFee = pitia.finalLoanAmount > 0 ? round2(Math.max(950, pitia.finalLoanAmount * (titleRatePct / 100))) : 0;
+  closingCostLineItems.push({
+    label: 'Title Insurance & Title Fees',
+    detail: `Lender's title policy & endorsements (~${titleRatePct}% of loan)`,
+    amount: titleFee,
+  });
+
+  const escrowRatePct = Math.max(0, Number(sched.escrowRatePct) || 0);
+  const escrowBase = Math.max(0, Number(sched.escrowBaseFee) || 0);
+  const escrowFee = price > 0 ? round2(price * (escrowRatePct / 100) + escrowBase) : 0;
+  closingCostLineItems.push({
+    label: 'Escrow / Settlement Fees',
+    detail: `Buyer's share (~${escrowRatePct}% of price + $${roundWhole(escrowBase)} base)`,
+    amount: escrowFee,
+  });
+
+  const recordingFee = Math.max(0, Number(sched.recordingAndNotaryFee) || 0);
+  closingCostLineItems.push({
+    label: 'Recording, Notary & Wire Fees',
+    detail: 'County deed/mortgage recording & mobile notary',
+    amount: round2(recordingFee),
+  });
+
+  const hasHoa = (Number(property.hoaDues) || 0) > 0;
+  const hoaCertFee = hasHoa ? Math.max(0, Number(sched.hoaCertFee) || 0) : 0;
+  closingCostLineItems.push({
+    label: 'HOA Certification / Demand & Transfer',
+    detail: hasHoa ? 'HOA questionnaire, demand & transfer packet' : 'N/A (No HOA)',
+    amount: round2(hoaCertFee),
+  });
+
+  const estimatedClosingCosts = round2(closingCostLineItems.reduce((sum, item) => sum + item.amount, 0));
+
+  // 2. Prepaids, Impounds & Closing-Date Pro-Rations
+  const dateParts = parseIsoDateParts(estimatedClosingDate);
+  const remainingDaysInMonth = dateParts
+    ? Math.max(1, dateParts.daysInMonth - dateParts.day + 1)
+    : Math.max(1, Number(program.prepaidInterestDays ?? 15));
+
+  const dailyInterest =
+    pitia.finalLoanAmount > 0 ? (pitia.finalLoanAmount * ((Number(program.noteRate) || 0) / 100)) / 365 : 0;
+  const prepaidInterest = round2(dailyInterest * remainingDaysInMonth);
+
+  // Homeowners Insurance: 12 months first year upfront + reserve cushion (e.g. 2 months)
+  const totalInsMonths = Math.max(12, Number(program.prepaidMonthsInsurance ?? 14));
+  const insReserveMonths = Math.max(0, totalInsMonths - 12);
+  const firstYearInsurance = round2(pitia.monthlyInsurance * 12);
+  const insuranceImpoundReserve = round2(pitia.monthlyInsurance * insReserveMonths);
+  const prepaidInsurance = round2(firstYearInsurance + insuranceImpoundReserve);
+
+  // Property Tax Impound Reserve (calendar-aware when closing date is provided)
+  const taxImpoundMonths = dateParts
+    ? CA_TAX_IMPOUND_MONTHS_BY_CLOSE_MONTH[dateParts.month] ?? Math.max(0, Number(program.prepaidMonthsTax ?? 4))
+    : Math.max(0, Number(program.prepaidMonthsTax ?? 4));
+  const prepaidTaxes = round2(pitia.monthlyTotalTaxes * taxImpoundMonths);
+
+  // Pro-rated Property Taxes (buyer's remaining days in closing month)
+  const proratedTaxes = dateParts
+    ? round2((pitia.monthlyTotalTaxes / dateParts.daysInMonth) * remainingDaysInMonth)
+    : 0;
+
+  // Pro-rated HOA Dues (remaining days of closing month; plus next month if closing on/after the 15th)
+  let proratedHoa = 0;
+  let hoaDetail = 'N/A (No HOA)';
+  if (hasHoa && dateParts) {
+    const partialHoa = (pitia.monthlyHOA / dateParts.daysInMonth) * remainingDaysInMonth;
+    const includeNextMonth = dateParts.day >= 15;
+    proratedHoa = round2(partialHoa + (includeNextMonth ? pitia.monthlyHOA : 0));
+    hoaDetail = includeNextMonth
+      ? `${remainingDaysInMonth} days remaining + next month's HOA (closing on/after 15th)`
+      : `${remainingDaysInMonth} days remaining in closing month`;
+  } else if (hasHoa) {
+    proratedHoa = round2(pitia.monthlyHOA * 0.5);
+    hoaDetail = 'Est. half-month pro-ration (set closing date for exact days)';
+  }
+
+  const prepaidLineItems: CostLineItem[] = [
+    {
+      label: 'Prepaid Daily Mortgage Interest',
+      detail: `${remainingDaysInMonth} days × $${dailyInterest.toFixed(2)}/day${dateParts ? ` (close ${estimatedClosingDate} through month-end)` : ''}`,
+      amount: prepaidInterest,
+    },
+    {
+      label: 'First-Year Homeowners Insurance',
+      detail: '12 months paid at closing',
+      amount: firstYearInsurance,
+    },
+    {
+      label: 'Homeowners Insurance Impound Reserve',
+      detail: `${insReserveMonths} mo cushion × $${roundWhole(pitia.monthlyInsurance).toLocaleString()}/mo`,
+      amount: insuranceImpoundReserve,
+    },
+    {
+      label: 'Property Tax Impound Reserve',
+      detail: `${taxImpoundMonths} mos × $${roundWhole(pitia.monthlyTotalTaxes).toLocaleString()}/mo${dateParts ? ` (based on closing month)` : ''}`,
+      amount: prepaidTaxes,
+    },
+  ];
+
+  if (proratedTaxes > 0) {
+    prepaidLineItems.push({
+      label: 'Pro-Rated Property Taxes',
+      detail: `${remainingDaysInMonth} days remaining in closing month (est. buyer share)`,
+      amount: proratedTaxes,
+    });
+  }
+
+  if (hasHoa) {
+    prepaidLineItems.push({
+      label: 'Pro-Rated HOA Dues',
+      detail: hoaDetail,
+      amount: proratedHoa,
+    });
+  }
+
+  const totalPrepaidsAndImpounds = round2(prepaidLineItems.reduce((sum, item) => sum + item.amount, 0));
+
+  const sellerCredit = Math.max(
+    0,
+    property.sellerCreditOverride !== undefined
+      ? Number(property.sellerCreditOverride) || 0
+      : Number(program.sellerCredit) || 0
+  );
+
+  const totalCashToClose = Math.max(
+    0,
+    round2(downPayment + estimatedClosingCosts + totalPrepaidsAndImpounds - sellerCredit)
+  );
+
+  return {
+    closingDateUsed: estimatedClosingDate,
+    downPayment: round2(downPayment),
+    estimatedClosingCosts,
+    closingCostLineItems,
+    prepaidTaxes,
+    proratedTaxes,
+    prepaidInsurance,
+    prepaidInterest,
+    prepaidInterestDaysUsed: remainingDaysInMonth,
+    proratedHoa,
+    totalPrepaidsAndImpounds,
+    prepaidLineItems,
+    sellerCredit: round2(sellerCredit),
+    totalCashToClose,
+  };
+}
+
+/**
+ * Full 3-Way Primary-Residence Qualification Check (LO + Buyer ONLY):
+ * 1. Back-End DTI vs LO thresholds (e.g., 43% warn / 45% target / 50% hard max)
+ * 2. Cash to Close vs Available Funds
+ * 3. Remaining Funds After Closing vs LO-Defined Required Reserves
+ */
+export function evaluatePropertyQualification(
+  programKey: 'A' | 'B',
+  property: WorkspaceProperty,
+  program: LoanProgramTerms,
+  guardrails: ProgramGuardrails,
+  financials: BuyerFinancials,
+  estimatedClosingDate?: string
+): QualificationResult {
+  const pitia = calculatePropertyPitia(property, program);
+  const cashToClose = calculateCashToClose(property, program, pitia, estimatedClosingDate);
+  const { qualifyingMonthlyIncome, activeMonthlyDebt, availableFunds } = getEffectiveFinancialTotals(financials);
+
+  const frontEndDti =
+    qualifyingMonthlyIncome > 0 ? round2((pitia.totalMonthlyPITIA / qualifyingMonthlyIncome) * 100) : 999;
+  const backEndDti =
+    qualifyingMonthlyIncome > 0
+      ? round2(((pitia.totalMonthlyPITIA + activeMonthlyDebt) / qualifyingMonthlyIncome) * 100)
+      : 999;
+
+  const warnDti = Number(guardrails.warnDti) || 43;
+  const targetMaxDti = Number(guardrails.targetMaxDti) || 45;
+  const hardMaxDti = Number(guardrails.hardMaxDti) || 50;
+
+  let dtiStatus: 'green' | 'yellow' | 'orange' | 'red' = 'green';
+  let dtiMessage = `DTI ${backEndDti.toFixed(1)}% (within ${warnDti}% standard guideline)`;
+
+  if (qualifyingMonthlyIncome <= 0) {
+    dtiStatus = 'red';
+    dtiMessage = 'Qualifying income not set yet';
+  } else if (backEndDti > hardMaxDti) {
+    const maxAllowedTotalDebt = qualifyingMonthlyIncome * (hardMaxDti / 100);
+    const monthlyOver = roundWhole(pitia.totalMonthlyPITIA + activeMonthlyDebt - maxAllowedTotalDebt);
+    dtiStatus = 'red';
+    dtiMessage = `DTI ${backEndDti.toFixed(1)}% exceeds ${hardMaxDti}% max (~$${monthlyOver.toLocaleString()}/mo over)`;
+  } else if (backEndDti > targetMaxDti) {
+    dtiStatus = 'orange';
+    dtiMessage = `DTI ${backEndDti.toFixed(1)}% (stretch tier ${targetMaxDti}%–${hardMaxDti}% — LO review needed)`;
+  } else if (backEndDti > warnDti) {
+    dtiStatus = 'yellow';
+    dtiMessage = `DTI ${backEndDti.toFixed(1)}% (between ${warnDti}%–${targetMaxDti}% target)`;
+  }
+
+  // Cash to Close check
+  const cashSurplusOrShortfall = round2(availableFunds - cashToClose.totalCashToClose);
+  const passesCashToClose = cashSurplusOrShortfall >= 0;
+
+  // Post-closing Reserves check
+  const requiredReservesDollars =
+    guardrails.reservesMode === 'fixed_amount'
+      ? Math.max(0, Number(guardrails.requiredReservesFixed) || 0)
+      : round2(pitia.totalMonthlyPITIA * Math.max(0, Number(guardrails.requiredReservesMonths) || 0));
+
+  const remainingFundsAfterClosing = round2(availableFunds - cashToClose.totalCashToClose);
+  const reservesSurplusOrShortfall = round2(remainingFundsAfterClosing - requiredReservesDollars);
+  const passesReserves = reservesSurplusOrShortfall >= 0;
+
+  const summaryReasons: string[] = [];
+  if (dtiStatus === 'red') summaryReasons.push(dtiMessage);
+  else if (dtiStatus === 'orange' || dtiStatus === 'yellow') summaryReasons.push(dtiMessage);
+
+  if (!passesCashToClose) {
+    summaryReasons.push(
+      `Short $${roundWhole(Math.abs(cashSurplusOrShortfall)).toLocaleString()} for estimated cash to close`
+    );
+  }
+  if (passesCashToClose && !passesReserves) {
+    summaryReasons.push(
+      `Short $${roundWhole(Math.abs(reservesSurplusOrShortfall)).toLocaleString()} for required post-closing reserves ($${roundWhole(requiredReservesDollars).toLocaleString()} needed)`
+    );
+  }
+
+  let overallLevel: SafeFitLevel = 'fits';
+  if (dtiStatus === 'red' || !passesCashToClose || !passesReserves) {
+    overallLevel = 'exceeds';
+  } else if (dtiStatus === 'orange' || dtiStatus === 'yellow') {
+    overallLevel = 'review';
+  }
+
+  if (summaryReasons.length === 0) {
+    summaryReasons.push('Within estimated DTI, cash-to-close, and reserve guidelines');
+  }
+
+  return {
+    programKey,
+    pitia,
+    cashToClose,
+    frontEndDti,
+    backEndDti,
+    dtiStatus,
+    dtiMessage,
+    cashSurplusOrShortfall,
+    passesCashToClose,
+    requiredReservesDollars,
+    remainingFundsAfterClosing,
+    reservesSurplusOrShortfall,
+    passesReserves,
+    overallLevel,
+    summaryReasons,
+  };
+}
+
+/**
+ * Aggregate multi-location daily commute results into Monthly & Annual Commute totals.
+ */
+export function buildPropertyCommuteSummary(
+  entries: Array<{
+    destination: CommuteDestination;
+    morningMinutes: number;
+    eveningMinutes: number;
+    distanceMiles: number;
+    source: 'google_routes' | 'manual';
+  }>
+): PropertyCommuteSummary {
+  const byDestination: Record<string, DestinationCommuteResult> = {};
+  let totalDailyRoundTripMinutes = 0;
+  let totalMonthlyHours = 0;
+  let totalMonthlyMiles = 0;
+  const now = new Date().toISOString();
+
+  for (const item of entries) {
+    const workdays = Math.max(0, Math.min(7, Number(item.destination.workdaysPerWeek) || 5));
+    const am = Math.max(0, Number(item.morningMinutes) || 0);
+    const pm = Math.max(0, Number(item.eveningMinutes) || 0);
+    const dist = Math.max(0, Number(item.distanceMiles) || 0);
+    const dailyRoundTripMinutes = round2(am + pm);
+    const monthlyHours = round2((dailyRoundTripMinutes * workdays * WEEKS_PER_MONTH) / 60);
+    const monthlyMiles = round2(dist * 2 * workdays * WEEKS_PER_MONTH);
+
+    byDestination[item.destination.id] = {
+      destinationId: item.destination.id,
+      label: item.destination.label,
+      morningMinutes: round2(am),
+      eveningMinutes: round2(pm),
+      distanceMiles: round2(dist),
+      workdaysPerWeek: workdays,
+      dailyRoundTripMinutes,
+      monthlyHours,
+      monthlyMiles,
+      source: item.source,
+      updatedAt: now,
+    };
+
+    totalDailyRoundTripMinutes += dailyRoundTripMinutes;
+    totalMonthlyHours += monthlyHours;
+    totalMonthlyMiles += monthlyMiles;
+  }
+
+  return {
+    byDestination,
+    totalDailyRoundTripMinutes: round2(totalDailyRoundTripMinutes),
+    totalMonthlyHours: round2(totalMonthlyHours),
+    totalAnnualHours: round2(totalMonthlyHours * 12),
+    totalMonthlyMiles: round2(totalMonthlyMiles),
+    computedAt: now,
+  };
+}
+
+/** Sensible default templates for LO creating a new buyer workspace */
+export function createDefaultProgramA(): LoanProgramTerms {
+  return {
+    label: 'Conventional 20% Down',
+    loanType: 'Conventional',
+    loanTermMonths: 360,
+    noteRate: 6.375,
+    downPaymentPercent: 20,
+    closingCostPercent: 0.75,
+    fixedClosingCosts: 2500,
+    closingCostSchedule: createDefaultClosingCostSchedule(),
+    prepaidMonthsTax: 4,
+    prepaidMonthsInsurance: 14,
+    prepaidInterestDays: 15,
+    sellerCredit: 0,
+    manualMIFactor: 0,
+  };
+}
+
+export function createDefaultProgramB(): LoanProgramTerms {
+  return {
+    label: 'Conventional 10% Down',
+    loanType: 'Conventional',
+    loanTermMonths: 360,
+    noteRate: 6.375,
+    downPaymentPercent: 10,
+    closingCostPercent: 0.75,
+    fixedClosingCosts: 2500,
+    closingCostSchedule: createDefaultClosingCostSchedule(),
+    prepaidMonthsTax: 4,
+    prepaidMonthsInsurance: 14,
+    prepaidInterestDays: 15,
+    sellerCredit: 0,
+    manualMIFactor: 0.35,
+  };
+}
+
+export function createDefaultGuardrailsA(): ProgramGuardrails {
+  return {
+    warnDti: 43,
+    targetMaxDti: 45,
+    hardMaxDti: 50,
+    reservesMode: 'months_pitia',
+    requiredReservesMonths: 2,
+    requiredReservesFixed: 0,
+  };
+}
+
+export function createDefaultGuardrailsB(): ProgramGuardrails {
+  return {
+    warnDti: 43,
+    targetMaxDti: 45,
+    hardMaxDti: 50,
+    reservesMode: 'months_pitia',
+    requiredReservesMonths: 2,
+    requiredReservesFixed: 0,
+  };
+}
+
+export const DEFAULT_PREAPPROVAL_CONDITIONS = [
+  'Fully executed purchase, and counter offers, if any',
+  'Satisfactory appraisal report to support sales price',
+  'Escrow instructions and final vesting',
+  'Preliminary title report',
+  'Estimated Settlement statement reflecting all closing costs',
+  'Lock-in interest rate and finalize loan amount',
+];

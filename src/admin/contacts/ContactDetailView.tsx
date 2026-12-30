@@ -1755,6 +1755,28 @@ export default function ContactDetailView({
                   Vendor / Partner Screen
                 </button>
               </div>
+
+              {viewMode === 'client' && draft.id && (
+                <a
+                  href={`/admin/homebuyer-portal/?fromCrmContact=${encodeURIComponent(draft.id)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '0.26rem 0.68rem',
+                    borderRadius: '999px',
+                    background: '#EFF6FF',
+                    border: '1px solid #93C5FD',
+                    color: '#0468E9',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                  title="Open or create this client's HomeSearch property comparison workspace"
+                >
+                  🏡 HomeSearch Portal ↗
+                </a>
+              )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>

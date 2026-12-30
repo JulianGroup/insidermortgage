@@ -29,6 +29,7 @@ out
 .firebase
 *.tsbuildinfo
 functions-client-interview/lib
+functions-workspace/lib
 
 # Environment & credentials
 .env

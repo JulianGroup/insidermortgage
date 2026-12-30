@@ -35,6 +35,19 @@ service firebase.storage {
         && (request.resource == null || request.resource.size <= 25 * 1024 * 1024);
     }
 
+    // Private HomeSearch bank statement attachments for Pre-Approval PDF merge (LO only, max 25 MB)
+    function isHomeSearchStaff() {
+      return isGoogleVerified()
+        && firestore.exists(/databases/(default)/documents/staff/$(request.auth.token.email.lower()))
+        && firestore.get(/databases/(default)/documents/staff/$(request.auth.token.email.lower())).data.active != false
+        && 'homebuyer-portal' in firestore.get(/databases/(default)/documents/staff/$(request.auth.token.email.lower())).data.permissions;
+    }
+    match /workspace-bank-statements/{workspaceId}/{fileName} {
+      allow read: if isOwner() || isHomeSearchStaff();
+      allow write: if (isOwner() || isHomeSearchStaff())
+        && (request.resource == null || request.resource.size <= 25 * 1024 * 1024);
+    }
+
     // Deny all other storage paths by default
     match /{allPaths=**} {
       allow read, write: if false;

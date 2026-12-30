@@ -1,0 +1,1872 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
+  Home,
+  Columns2,
+  MapPin,
+  SlidersHorizontal,
+  Plus,
+  LogOut,
+  ShieldCheck,
+  Lock,
+  ExternalLink,
+  MessageSquare,
+  FileText,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Clock,
+  Trash2,
+  X,
+  RefreshCw,
+  Eye,
+} from 'lucide-react';
+import { auth } from '../../lib/firebase';
+import { ADMIN_EMAIL_WHITELIST } from '../../data/taxonomy';
+import type {
+  BuyerFinancials,
+  BuyerWorkspace,
+  CommuteDestination,
+  NoteTag,
+  PreApprovalRequest,
+  PropertyNote,
+  WorkspaceProperty,
+} from '../../../lib/homebuyer-types';
+import {
+  buildPropertyCommuteSummary,
+  calculateCashToClose,
+  calculatePropertyPitia,
+  evaluatePropertyQualification,
+  getDefaultEstimatedClosingDate,
+  getEffectiveFinancialTotals,
+  suggestPropertyTaxRate,
+} from '../../../lib/homebuyer-engine';
+import {
+  appendPropertyNote,
+  computePropertyCommutesViaCloud,
+  createPreApprovalRequest,
+  deleteProperty,
+  listAllWorkspaces,
+  listWorkspacesForUser,
+  saveManualPropertyCommutes,
+  saveProperty,
+  subscribeFinancials,
+  subscribeProperties,
+  subscribeWorkspace,
+  subscribeWorkspacePreApprovalRequests,
+  updateWorkspaceCommuteDestinations,
+} from '../../lib/homebuyerService';
+import { DEMO_FINANCIALS, DEMO_PROPERTIES, DEMO_REQUESTS, DEMO_WORKSPACE } from './demoData';
+import PropertyComparisonTable from './PropertyComparisonTable';
+import './HomeSearch.css';
+
+const fmt = (n: number) => `$${Math.round(n || 0).toLocaleString('en-US')}`;
+
+export default function HomeSearchApp() {
+  // Auth state
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('login');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authInfo, setAuthInfo] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
+  // Interactive demo mode (lets Rakesh/David/visitors preview Buyer vs Agent view immediately)
+  const [demoRole, setDemoRole] = useState<'buyer' | 'agent' | null>(null);
+
+  // Workspace state
+  const [availableWorkspaces, setAvailableWorkspaces] = useState<
+    Array<BuyerWorkspace & { userRole: 'buyer' | 'agent' }>
+  >([]);
+  const [activeWsId, setActiveWsId] = useState<string | null>(null);
+  const [workspace, setWorkspace] = useState<BuyerWorkspace | null>(null);
+  const [financials, setFinancials] = useState<BuyerFinancials | null>(null);
+  const [role, setRole] = useState<'buyer' | 'agent'>('buyer');
+  const [properties, setProperties] = useState<WorkspaceProperty[]>([]);
+  const [requests, setRequests] = useState<PreApprovalRequest[]>([]);
+  const [wsLoading, setWsLoading] = useState(false);
+
+  // Navigation tab
+  const [tab, setTab] = useState<'homes' | 'compare' | 'commutes' | 'programs'>('homes');
+  const [estimatedClosingDate, setEstimatedClosingDate] = useState<string>(() =>
+    getDefaultEstimatedClosingDate(30)
+  );
+
+  // Add Property Modal
+  const [showAddProp, setShowAddProp] = useState(false);
+  const [propDraft, setPropDraft] = useState({
+    address: '',
+    city: 'San Diego',
+    state: 'CA',
+    zip: '',
+    listingUrl: '',
+    purchasePrice: 950000,
+    hoaDues: 0,
+    propertyTaxRate: 1.17,
+    melloRoosMonthly: 0,
+    beds: 3,
+    baths: 2,
+    sqft: 1850,
+    initialNote: '',
+    initialTag: 'note' as NoteTag,
+  });
+
+  // Notes drawer per property
+  const [expandedNotesId, setExpandedNotesId] = useState<string | null>(null);
+  const [noteText, setNoteText] = useState('');
+  const [noteTag, setNoteTag] = useState<NoteTag>('note');
+
+  // Pre-Approval Request Modal (Option A — LO Controlled)
+  const [reqModal, setReqModal] = useState<{
+    property: WorkspaceProperty;
+    programKey: 'A' | 'B';
+    offerPrice: number;
+    note: string;
+  } | null>(null);
+  const [reqSubmitting, setReqSubmitting] = useState(false);
+
+  // Commute editing state
+  const [destDraft, setDestDraft] = useState({
+    label: '',
+    address: '',
+    workdaysPerWeek: 5,
+    morningTimeMode: 'arrive_by' as 'arrive_by' | 'leave_at',
+    targetArrivalTime: '08:30',
+    typicalDepartureTime: '17:30',
+  });
+  const [manualCommutePropId, setManualCommutePropId] = useState<string | null>(null);
+  const [manualMinutes, setManualMinutes] = useState<
+    Record<string, { am: number; pm: number; miles: number }>
+  >({});
+  const [routingPropId, setRoutingPropId] = useState<string | null>(null);
+
+  // Subscribe to Firebase Auth
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      setAuthLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
+  const isOwnerEmail = Boolean(
+    user?.email && ADMIN_EMAIL_WHITELIST.map((e) => e.toLowerCase()).includes(user.email.toLowerCase())
+  );
+
+  // Load workspaces for signed-in user
+  useEffect(() => {
+    if (demoRole) return;
+    if (!user?.email) {
+      setAvailableWorkspaces([]);
+      setWorkspace(null);
+      setFinancials(null);
+      setProperties([]);
+      return;
+    }
+    setWsLoading(true);
+    const loader = isOwnerEmail
+      ? listAllWorkspaces().then((all) =>
+          all
+            .filter((w) => w.status !== 'archived')
+            .map((w) => ({ ...w, userRole: 'buyer' as const }))
+        )
+      : listWorkspacesForUser(user.email);
+
+    loader
+      .then((list) => {
+        setAvailableWorkspaces(list);
+        if (list.length > 0) {
+          const urlParams = new URLSearchParams(window.location.search);
+          const requestedId = urlParams.get('id');
+          const initial = list.find((w) => w.id === requestedId) || list[0];
+          setActiveWsId(initial.id);
+          setRole(initial.userRole);
+        } else {
+          setActiveWsId(null);
+        }
+      })
+      .finally(() => setWsLoading(false));
+  }, [user, demoRole, isOwnerEmail]);
+
+  // Subscribe to active workspace, properties, requests, and (if Buyer) private financials
+  useEffect(() => {
+    if (demoRole) return;
+    if (!activeWsId) return;
+
+    const unsubWs = subscribeWorkspace(activeWsId, (ws) => {
+      setWorkspace(ws);
+      if (ws?.estimatedClosingDate) setEstimatedClosingDate(ws.estimatedClosingDate);
+    });
+    const unsubProps = subscribeProperties(activeWsId, (list) => setProperties(list));
+    const unsubReqs = subscribeWorkspacePreApprovalRequests(activeWsId, (list) => setRequests(list));
+
+    let unsubFin = () => {};
+    if (role === 'buyer') {
+      unsubFin = subscribeFinancials(
+        activeWsId,
+        (fin) => setFinancials(fin),
+        () => setFinancials(null)
+      );
+    } else {
+      // Strictly never subscribe or hold borrower financials in Agent role
+      setFinancials(null);
+    }
+
+    return () => {
+      unsubWs();
+      unsubProps();
+      unsubReqs();
+      unsubFin();
+    };
+  }, [activeWsId, role, demoRole]);
+
+  // Enter demo mode
+  const startDemo = (chosenRole: 'buyer' | 'agent') => {
+    setDemoRole(chosenRole);
+    setRole(chosenRole);
+    setWorkspace(DEMO_WORKSPACE);
+    if (DEMO_WORKSPACE.estimatedClosingDate) {
+      setEstimatedClosingDate(DEMO_WORKSPACE.estimatedClosingDate);
+    }
+    setFinancials(chosenRole === 'buyer' ? DEMO_FINANCIALS : null);
+    setProperties(DEMO_PROPERTIES);
+    setRequests(DEMO_REQUESTS);
+    setTab('compare');
+  };
+
+  const exitDemo = () => {
+    setDemoRole(null);
+    setWorkspace(null);
+    setFinancials(null);
+    setProperties([]);
+    setRequests([]);
+  };
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthInfo('');
+    setAuthBusy(true);
+    try {
+      const cleanEmail = emailInput.trim().toLowerCase();
+      if (authMode === 'login') {
+        await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
+      } else if (authMode === 'register') {
+        await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
+      } else {
+        await sendPasswordResetEmail(auth, cleanEmail);
+        setAuthInfo('Password reset email sent! Check your inbox and return here to sign in.');
+        setAuthMode('login');
+      }
+    } catch (err: any) {
+      setAuthError(err?.message?.replace('Firebase: ', '') || 'Authentication failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const currentUserName = demoRole
+    ? demoRole === 'buyer'
+      ? 'Alex Taylor'
+      : 'Taylor Realty Group'
+    : role === 'agent'
+    ? workspace?.agentName || user?.email || 'Agent'
+    : workspace?.displayName || user?.email || 'Buyer';
+
+  const currentUserEmail = demoRole
+    ? demoRole === 'buyer'
+      ? 'buyer@demo.insidermtg.com'
+      : 'agent@demo.insidermtg.com'
+    : user?.email || '';
+
+  // Add Property handler (works for BOTH Buyer and Buyer's Agent!)
+  const handleAddProperty = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!workspace) return;
+    if (!propDraft.address.trim() || !propDraft.purchasePrice) return;
+
+    const now = new Date().toISOString();
+    const initialNotes: PropertyNote[] = propDraft.initialNote.trim()
+      ? [
+          {
+            id: `note_${Date.now().toString(36)}`,
+            authorRole: role,
+            authorName: currentUserName,
+            authorEmail: currentUserEmail,
+            text: propDraft.initialNote.trim(),
+            tag: propDraft.initialTag,
+            createdAt: now,
+          },
+        ]
+      : [];
+
+    const newProp: WorkspaceProperty = {
+      id: `prop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      address: propDraft.address.trim(),
+      city: propDraft.city.trim(),
+      state: propDraft.state.trim().toUpperCase(),
+      zip: propDraft.zip.trim(),
+      listingUrl: propDraft.listingUrl.trim() || undefined,
+      purchasePrice: Number(propDraft.purchasePrice) || 0,
+      hoaDues: Number(propDraft.hoaDues) || 0,
+      propertyTaxRate: Number(propDraft.propertyTaxRate) || 1.17,
+      melloRoosMonthly: Number(propDraft.melloRoosMonthly) || 0,
+      beds: Number(propDraft.beds) || undefined,
+      baths: Number(propDraft.baths) || undefined,
+      sqft: Number(propDraft.sqft) || undefined,
+      addedByRole: role,
+      addedByName: currentUserName,
+      addedByEmail: currentUserEmail,
+      verifiedByLo: false,
+      selectedForCompare: true,
+      notes: initialNotes,
+      safeFitStatus: { programA: 'pending', programB: 'pending', evaluatedAt: now },
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (demoRole) {
+      // Compute demo safe fit locally for preview
+      const qA = evaluatePropertyQualification('A', newProp, DEMO_WORKSPACE.programA, DEMO_FINANCIALS.programAGuardrails, DEMO_FINANCIALS);
+      const qB = evaluatePropertyQualification('B', newProp, DEMO_WORKSPACE.programB, DEMO_FINANCIALS.programBGuardrails, DEMO_FINANCIALS);
+      newProp.safeFitStatus = { programA: qA.overallLevel, programB: qB.overallLevel, evaluatedAt: now };
+      setProperties((prev) => [newProp, ...prev]);
+    } else {
+      await saveProperty(workspace.id, newProp);
+    }
+
+    setShowAddProp(false);
+    setPropDraft({
+      address: '',
+      city: 'San Diego',
+      state: 'CA',
+      zip: '',
+      listingUrl: '',
+      purchasePrice: 950000,
+      hoaDues: 0,
+      propertyTaxRate: 1.17,
+      melloRoosMonthly: 0,
+      beds: 3,
+      baths: 2,
+      sqft: 1850,
+      initialNote: '',
+      initialTag: 'note',
+    });
+  };
+
+  const handleToggleCompare = async (prop: WorkspaceProperty) => {
+    if (!workspace) return;
+    const updated = { ...prop, selectedForCompare: !prop.selectedForCompare };
+    if (demoRole) {
+      setProperties((prev) => prev.map((p) => (p.id === prop.id ? updated : p)));
+    } else {
+      await saveProperty(workspace.id, updated);
+    }
+  };
+
+  const handleAddNote = async (prop: WorkspaceProperty) => {
+    if (!workspace || !noteText.trim()) return;
+    const note: PropertyNote = {
+      id: `note_${Date.now().toString(36)}`,
+      authorRole: role,
+      authorName: currentUserName,
+      authorEmail: currentUserEmail,
+      text: noteText.trim(),
+      tag: noteTag,
+      createdAt: new Date().toISOString(),
+    };
+    if (demoRole) {
+      setProperties((prev) =>
+        prev.map((p) => (p.id === prop.id ? { ...p, notes: [...(p.notes || []), note] } : p))
+      );
+    } else {
+      await appendPropertyNote(workspace.id, prop, note);
+    }
+    setNoteText('');
+    setNoteTag('note');
+  };
+
+  const handleDeleteProperty = async (prop: WorkspaceProperty) => {
+    if (!workspace) return;
+    if (!confirm(`Remove ${prop.address} from your interest list?`)) return;
+    if (demoRole) {
+      setProperties((prev) => prev.filter((p) => p.id !== prop.id));
+    } else {
+      await deleteProperty(workspace.id, prop.id);
+    }
+  };
+
+  const handleSubmitPreApprovalRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!workspace || !reqModal) return;
+    setReqSubmitting(true);
+    try {
+      const prog = reqModal.programKey === 'A' ? workspace.programA : workspace.programB;
+      const newReq: PreApprovalRequest = {
+        id: `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        workspaceId: workspace.id,
+        workspaceName: workspace.displayName,
+        propertyId: reqModal.property.id,
+        propertyAddress: reqModal.property.address,
+        purchasePrice: Number(reqModal.offerPrice) || reqModal.property.purchasePrice,
+        programKey: reqModal.programKey,
+        programLabel: prog.label,
+        requestedByRole: role,
+        requestedByName: currentUserName,
+        requestedByEmail: currentUserEmail,
+        note: reqModal.note.trim() || undefined,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+      if (demoRole) {
+        setRequests((prev) => [newReq, ...prev]);
+      } else {
+        await createPreApprovalRequest(newReq);
+      }
+      setReqModal(null);
+      alert('Request sent to Rakesh / Team Insider! Your Loan Officer will review and issue the Pre-Approval Letter.');
+    } catch (err: any) {
+      alert(`Failed to submit request: ${err?.message || err}`);
+    } finally {
+      setReqSubmitting(false);
+    }
+  };
+
+  const handleAddDestination = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!workspace || !destDraft.label.trim() || !destDraft.address.trim()) return;
+    const nextDest: CommuteDestination = {
+      id: `dest_${Date.now().toString(36)}`,
+      label: destDraft.label.trim(),
+      address: destDraft.address.trim(),
+      workdaysPerWeek: Number(destDraft.workdaysPerWeek) || 5,
+      morningTimeMode: destDraft.morningTimeMode,
+      targetArrivalTime: destDraft.targetArrivalTime || '08:30',
+      typicalDepartureTime: destDraft.typicalDepartureTime || '17:30',
+    };
+    const nextList = [...(workspace.commuteDestinations || []), nextDest];
+    if (demoRole) {
+      setWorkspace({ ...workspace, commuteDestinations: nextList });
+    } else {
+      await updateWorkspaceCommuteDestinations(workspace.id, nextList);
+    }
+    setDestDraft({
+      label: '',
+      address: '',
+      workdaysPerWeek: 5,
+      morningTimeMode: 'arrive_by',
+      targetArrivalTime: '08:30',
+      typicalDepartureTime: '17:30',
+    });
+  };
+
+  const handleRemoveDestination = async (destId: string) => {
+    if (!workspace) return;
+    const nextList = (workspace.commuteDestinations || []).filter((d) => d.id !== destId);
+    if (demoRole) {
+      setWorkspace({ ...workspace, commuteDestinations: nextList });
+    } else {
+      await updateWorkspaceCommuteDestinations(workspace.id, nextList);
+    }
+  };
+
+  const handleAutoComputeCommute = async (prop: WorkspaceProperty) => {
+    if (!workspace) return;
+    if (demoRole) {
+      alert('Live Google Maps traffic routing runs automatically for signed-in workspaces once GOOGLE_MAPS_API_KEY is added to Firebase Secrets. In Demo mode, use "Edit Commute Times" below!');
+      return;
+    }
+    setRoutingPropId(prop.id);
+    try {
+      await computePropertyCommutesViaCloud(workspace.id, prop.id);
+    } catch (err: any) {
+      alert(err?.message || 'Google Routes API key not configured yet — you can enter manual commute times below.');
+    } finally {
+      setRoutingPropId(null);
+    }
+  };
+
+  const openManualCommuteEditor = (prop: WorkspaceProperty) => {
+    const initial: Record<string, { am: number; pm: number; miles: number }> = {};
+    for (const d of workspace?.commuteDestinations || []) {
+      const existing = prop.commuteSummary?.byDestination?.[d.id];
+      initial[d.id] = {
+        am: existing?.morningMinutes ?? 20,
+        pm: existing?.eveningMinutes ?? 25,
+        miles: existing?.distanceMiles ?? 10,
+      };
+    }
+    setManualMinutes(initial);
+    setManualCommutePropId(prop.id);
+  };
+
+  const handleSaveManualCommutes = async (prop: WorkspaceProperty) => {
+    if (!workspace) return;
+    const entries = (workspace.commuteDestinations || []).map((d) => ({
+      destination: d,
+      morningMinutes: Number(manualMinutes[d.id]?.am) || 0,
+      eveningMinutes: Number(manualMinutes[d.id]?.pm) || 0,
+      distanceMiles: Number(manualMinutes[d.id]?.miles) || 0,
+      source: 'manual' as const,
+    }));
+    const summary = buildPropertyCommuteSummary(entries);
+    if (demoRole) {
+      setProperties((prev) => prev.map((p) => (p.id === prop.id ? { ...p, commuteSummary: summary } : p)));
+    } else {
+      await saveManualPropertyCommutes(workspace.id, prop.id, summary);
+    }
+    setManualCommutePropId(null);
+  };
+
+  // ---------- AUTH SCREEN ----------
+  if (!demoRole && (authLoading || !user)) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          background: 'linear-gradient(160deg, #060A2D 0%, #0C1764 55%, #0468E9 100%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '1.25rem',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '430px',
+            background: '#ffffff',
+            borderRadius: '18px',
+            padding: '1.75rem',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.3)',
+          }}
+        >
+          <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
+            <div
+              style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, #0468E9, #EFB51E)',
+                color: '#060A2D',
+                display: 'grid',
+                placeItems: 'center',
+                margin: '0 auto 0.7rem',
+              }}
+            >
+              <Home size={24} />
+            </div>
+            <h1 style={{ fontSize: '1.5rem', margin: 0, color: '#060A2D' }}>Insider HomeSearch</h1>
+            <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: '#475569' }}>
+              Compare Monthly PITIA, Cash to Close &amp; Monthly Commutes with your Loan Officer and Agent.
+            </p>
+          </div>
+
+          {authLoading ? (
+            <p style={{ textAlign: 'center', color: '#64748b' }}>Checking session...</p>
+          ) : (
+            <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
+                  Invited Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  className="hs-input"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </div>
+
+              {authMode !== 'reset' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    className="hs-input"
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    placeholder="••••••••"
+                  />
+                </div>
+              )}
+
+              {authError && (
+                <div style={{ background: '#fef2f2', color: '#b91c1c', padding: '0.6rem 0.75rem', borderRadius: '8px', fontSize: '0.8rem' }}>
+                  {authError}
+                </div>
+              )}
+              {authInfo && (
+                <div style={{ background: '#f0fdf4', color: '#15803d', padding: '0.6rem 0.75rem', borderRadius: '8px', fontSize: '0.8rem' }}>
+                  {authInfo}
+                </div>
+              )}
+
+              <button type="submit" disabled={authBusy} className="hs-btn-primary" style={{ width: '100%', padding: '0.72rem' }}>
+                {authBusy
+                  ? 'Please wait...'
+                  : authMode === 'login'
+                  ? 'Sign In'
+                  : authMode === 'register'
+                  ? 'Create Password & Enter'
+                  : 'Send Password Reset Email'}
+              </button>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginTop: '0.25rem' }}>
+                {authMode === 'login' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode('register');
+                        setAuthError('');
+                      }}
+                      style={{ background: 'none', border: 'none', color: '#0468E9', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      First time? Create password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode('reset');
+                        setAuthError('');
+                      }}
+                      style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer' }}
+                    >
+                      Forgot password?
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('login');
+                      setAuthError('');
+                    }}
+                    style={{ background: 'none', border: 'none', color: '#0468E9', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Back to Sign In
+                  </button>
+                )}
+              </div>
+            </form>
+          )}
+
+          {/* Instant Interactive Preview Switcher (Buyer vs Agent View) */}
+          <div style={{ marginTop: '1.35rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0' }}>
+            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: '0.55rem', textTransform: 'uppercase' }}>
+              Preview Interactive Sample
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+              <button
+                type="button"
+                onClick={() => startDemo('buyer')}
+                className="hs-btn-outline"
+                style={{ fontSize: '0.78rem', padding: '0.5rem' }}
+              >
+                <Eye size={14} /> Buyer View
+              </button>
+              <button
+                type="button"
+                onClick={() => startDemo('agent')}
+                className="hs-btn-outline"
+                style={{ fontSize: '0.78rem', padding: '0.5rem' }}
+              >
+                <Lock size={14} /> Agent View
+              </button>
+            </div>
+          </div>
+
+          <div style={{ textAlign: 'center', marginTop: '1rem', fontSize: '0.74rem', color: '#94a3b8' }}>
+            <Link href="/" style={{ color: '#64748b' }}>
+              ← Return to InsiderMortgage.com
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- SIGNED IN BUT NO INVITED WORKSPACE YET ----------
+  if (!demoRole && !wsLoading && !workspace) {
+    return (
+      <div className="hs-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
+        <div className="hs-card" style={{ maxWidth: '480px', textAlign: 'center', padding: '2rem' }}>
+          <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.3rem' }}>
+            {isOwnerEmail ? 'Loan Officer Account Signed In' : 'No Active HomeSearch Workspace Yet'}
+          </h2>
+          <p style={{ fontSize: '0.9rem', color: '#475569', marginBottom: '1.25rem' }}>
+            {isOwnerEmail ? (
+              <>
+                You&apos;re signed in as <strong>{user?.email}</strong>, and no buyer workspaces have been created yet. Create your first buyer in the LO Admin Desk, or preview the interactive sample below.
+              </>
+            ) : (
+              <>
+                Signed in as <strong>{user?.email}</strong>. Ask Rakesh Jain (858-848-5653) to add your email to your buyer or agent workspace.
+              </>
+            )}
+          </p>
+          <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            {isOwnerEmail && (
+              <Link href="/admin/homebuyer-portal/" className="hs-btn-dark">
+                Open LO Admin Desk
+              </Link>
+            )}
+            <button type="button" onClick={() => startDemo('buyer')} className="hs-btn-primary">
+              Explore Sample Demo
+            </button>
+            <button type="button" onClick={() => signOut(auth)} className="hs-btn-outline">
+              <LogOut size={15} /> Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!workspace) {
+    return (
+      <div className="hs-shell" style={{ display: 'grid', placeItems: 'center' }}>
+        <p style={{ color: '#64748b' }}>Loading your HomeSearch workspace...</p>
+      </div>
+    );
+  }
+
+  const effectiveTotals = role === 'buyer' && financials ? getEffectiveFinancialTotals(financials) : null;
+  const selectedCount = properties.filter((p) => p.selectedForCompare).length;
+
+  return (
+    <div className="hs-shell">
+      {/* Top Sticky App Bar */}
+      <header className="hs-topbar">
+        <div className="hs-topbar-inner">
+          <div className="hs-brand">
+            <div className="hs-brand-mark">
+              <Home size={18} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', lineHeight: 1.15 }}>
+                Insider HomeSearch
+              </div>
+              <div style={{ fontSize: '0.73rem', color: '#cbd5e1' }}>
+                {workspace.displayName}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {/* Workspace Switcher for Agents with multiple clients */}
+            {!demoRole && availableWorkspaces.length > 1 && (
+              <select
+                value={activeWsId || ''}
+                onChange={(e) => {
+                  const chosen = availableWorkspaces.find((w) => w.id === e.target.value);
+                  if (chosen) {
+                    setActiveWsId(chosen.id);
+                    setRole(chosen.userRole);
+                  }
+                }}
+                style={{
+                  background: '#0C1764',
+                  color: '#fff',
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  borderRadius: '8px',
+                  padding: '0.35rem 0.6rem',
+                  fontSize: '0.78rem',
+                }}
+              >
+                {availableWorkspaces.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.displayName} ({w.userRole})
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Demo Role Toggle */}
+            {demoRole && (
+              <button
+                type="button"
+                onClick={() => startDemo(demoRole === 'buyer' ? 'agent' : 'buyer')}
+                style={{
+                  background: '#EFB51E',
+                  color: '#060A2D',
+                  border: 'none',
+                  borderRadius: '999px',
+                  padding: '0.32rem 0.7rem',
+                  fontSize: '0.73rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                Demo: {demoRole === 'buyer' ? 'Buyer' : 'Agent'} (Switch)
+              </button>
+            )}
+
+            <span
+              className={`hs-pill ${role === 'agent' ? 'hs-pill-amber' : 'hs-pill-blue'}`}
+              style={{ fontSize: '0.7rem' }}
+            >
+              {role === 'agent' ? (
+                <>
+                  <Lock size={11} /> Agent View
+                </>
+              ) : (
+                'Buyer View'
+              )}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => (demoRole ? exitDemo() : signOut(auth))}
+              style={{
+                background: 'rgba(255,255,255,0.12)',
+                border: 'none',
+                color: '#fff',
+                borderRadius: '8px',
+                padding: '0.4rem 0.55rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '0.76rem',
+              }}
+              title={demoRole ? 'Exit Demo' : 'Sign Out'}
+            >
+              <LogOut size={14} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="hs-container">
+        {/* Privacy Banner for Agents */}
+        {role === 'agent' && (
+          <div
+            style={{
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              borderRadius: '11px',
+              padding: '0.65rem 0.9rem',
+              marginBottom: '0.9rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+              fontSize: '0.8rem',
+              color: '#1e3a8a',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Lock size={15} />
+              <span>
+                <strong>Agent Collaboration View:</strong> Add homes to the buyer&apos;s interest list and compare Monthly PITIA, Cash to Close &amp; Commutes. Borrower income, assets, liabilities &amp; DTI remain strictly private.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Desktop Tab Bar */}
+        <div className="hs-desktop-tabs">
+          <button type="button" className={`hs-tab-btn ${tab === 'homes' ? 'active' : ''}`} onClick={() => setTab('homes')}>
+            <Home size={16} /> Homes ({properties.length})
+          </button>
+          <button type="button" className={`hs-tab-btn ${tab === 'compare' ? 'active' : ''}`} onClick={() => setTab('compare')}>
+            <Columns2 size={16} /> Compare ({selectedCount})
+          </button>
+          <button type="button" className={`hs-tab-btn ${tab === 'commutes' ? 'active' : ''}`} onClick={() => setTab('commutes')}>
+            <MapPin size={16} /> Commutes ({workspace.commuteDestinations?.length || 0})
+          </button>
+          <button type="button" className={`hs-tab-btn ${tab === 'programs' ? 'active' : ''}`} onClick={() => setTab('programs')}>
+            <SlidersHorizontal size={16} /> Loan Programs &amp; Requests
+          </button>
+        </div>
+
+        {/* ==================== TAB 1: HOMES (INTEREST LIST) ==================== */}
+        {tab === 'homes' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Property Interest List</h2>
+                <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                  Check homes to compare side by side. Both buyers and buyer&apos;s agents can add listings.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                {selectedCount > 0 && (
+                  <button type="button" className="hs-btn-outline" onClick={() => setTab('compare')}>
+                    <Columns2 size={15} /> Compare ({selectedCount})
+                  </button>
+                )}
+                <button type="button" className="hs-btn-primary" onClick={() => setShowAddProp(true)}>
+                  <Plus size={16} /> Add Property
+                </button>
+              </div>
+            </div>
+
+            {properties.length === 0 ? (
+              <div className="hs-card" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
+                <Home size={32} color="#94a3b8" style={{ marginBottom: '0.5rem' }} />
+                <p style={{ margin: '0 0 1rem', color: '#475569' }}>
+                  No homes saved yet. Tap <strong>Add Property</strong> to log your first listing!
+                </p>
+                <button type="button" className="hs-btn-primary" onClick={() => setShowAddProp(true)}>
+                  <Plus size={16} /> Add First Property
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '0.9rem' }}>
+                {properties.map((prop) => {
+                  const pitiaA = calculatePropertyPitia(prop, workspace.programA);
+                  const ctcA = calculateCashToClose(prop, workspace.programA, pitiaA, estimatedClosingDate);
+                  const pitiaB = calculatePropertyPitia(prop, workspace.programB);
+                  const ctcB = calculateCashToClose(prop, workspace.programB, pitiaB, estimatedClosingDate);
+                  const qualA =
+                    role === 'buyer' && financials
+                      ? evaluatePropertyQualification('A', prop, workspace.programA, financials.programAGuardrails, financials, estimatedClosingDate)
+                      : null;
+                  const qualB =
+                    role === 'buyer' && financials
+                      ? evaluatePropertyQualification('B', prop, workspace.programB, financials.programBGuardrails, financials, estimatedClosingDate)
+                      : null;
+
+                  const notesOpen = expandedNotesId === prop.id;
+                  const canDelete = role === 'buyer' || prop.addedByRole === 'agent';
+
+                  return (
+                    <div key={prop.id} className="hs-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                      {/* Card Header */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '1rem', color: '#060A2D' }}>{prop.address}</div>
+                          <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                            {[prop.city, prop.state, prop.zip].filter(Boolean).join(', ')}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '5px', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0468E9' }}>
+                              {fmt(prop.purchasePrice)}
+                            </span>
+                            {prop.verifiedByLo && (
+                              <span
+                                className="hs-pill hs-pill-green"
+                                title="Property taxes, Mello-Roos, HOA & insurance estimates verified by your Loan Officer"
+                              >
+                                <ShieldCheck size={11} /> LO Verified
+                              </span>
+                            )}
+                            {prop.addedByRole === 'agent' && (
+                              <span className="hs-pill hs-pill-blue">Added by Agent</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <label
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            color: prop.selectedForCompare ? '#0468E9' : '#64748b',
+                            background: prop.selectedForCompare ? '#eff6ff' : '#f8fafc',
+                            border: `1px solid ${prop.selectedForCompare ? '#93c5fd' : '#e2e8f0'}`,
+                            padding: '4px 9px',
+                            borderRadius: '999px',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={prop.selectedForCompare}
+                            onChange={() => handleToggleCompare(prop)}
+                          />
+                          Compare
+                        </label>
+                      </div>
+
+                      {/* Side-by-Side Program A & Program B Mini Cards */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+                        {[
+                          {
+                            key: 'A' as const,
+                            label: workspace.programA.label,
+                            pitia: pitiaA,
+                            ctc: ctcA,
+                            qual: qualA,
+                            safeFit: prop.safeFitStatus?.programA,
+                            accent: '#0468E9',
+                          },
+                          {
+                            key: 'B' as const,
+                            label: workspace.programB.label,
+                            pitia: pitiaB,
+                            ctc: ctcB,
+                            qual: qualB,
+                            safeFit: prop.safeFitStatus?.programB,
+                            accent: '#060A2D',
+                          },
+                        ].map((item) => (
+                          <div
+                            key={item.key}
+                            style={{
+                              background: '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              borderTop: `3px solid ${item.accent}`,
+                              borderRadius: '10px',
+                              padding: '0.6rem',
+                            }}
+                          >
+                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: item.accent }}>
+                              PROG {item.key}
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {item.label}
+                            </div>
+                            <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#060A2D', marginTop: '4px' }}>
+                              {fmt(item.pitia.totalMonthlyPITIA)}
+                              <span style={{ fontSize: '0.7rem', fontWeight: 500, color: '#64748b' }}>/mo</span>
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: '#475569', marginTop: '2px' }}>
+                              Cash: <strong>{fmt(item.ctc.totalCashToClose)}</strong>
+                            </div>
+
+                            {/* Buyer sees full DTI/Cash/Reserves status; Agent sees Safe Fit badge only */}
+                            <div style={{ marginTop: '6px' }}>
+                              {role === 'buyer' && item.qual ? (
+                                <>
+                                  <span
+                                    className={`hs-pill ${
+                                      item.qual.overallLevel === 'fits'
+                                        ? 'hs-pill-green'
+                                        : item.qual.overallLevel === 'review'
+                                        ? 'hs-pill-amber'
+                                        : 'hs-pill-red'
+                                    }`}
+                                    style={{ fontSize: '0.66rem' }}
+                                  >
+                                    {item.qual.overallLevel === 'fits' ? (
+                                      <CheckCircle2 size={10} />
+                                    ) : item.qual.overallLevel === 'review' ? (
+                                      <AlertTriangle size={10} />
+                                    ) : (
+                                      <XCircle size={10} />
+                                    )}
+                                    DTI {item.qual.backEndDti.toFixed(1)}%
+                                  </span>
+                                  {!item.qual.passesCashToClose && (
+                                    <div style={{ fontSize: '0.68rem', color: '#b91c1c', marginTop: '3px', fontWeight: 600 }}>
+                                      Short {fmt(Math.abs(item.qual.cashSurplusOrShortfall))} cash
+                                    </div>
+                                  )}
+                                  {item.qual.passesCashToClose && !item.qual.passesReserves && (
+                                    <div style={{ fontSize: '0.68rem', color: '#b91c1c', marginTop: '3px', fontWeight: 600 }}>
+                                      Short {fmt(Math.abs(item.qual.reservesSurplusOrShortfall))} reserves
+                                    </div>
+                                  )}
+                                </>
+                              ) : (
+                                <span
+                                  className={`hs-pill ${
+                                    item.safeFit === 'fits'
+                                      ? 'hs-pill-green'
+                                      : item.safeFit === 'review'
+                                      ? 'hs-pill-amber'
+                                      : item.safeFit === 'exceeds'
+                                      ? 'hs-pill-red'
+                                      : 'hs-pill-slate'
+                                  }`}
+                                  style={{ fontSize: '0.66rem' }}
+                                >
+                                  {item.safeFit === 'fits'
+                                    ? 'Fits Guidelines'
+                                    : item.safeFit === 'review' || item.safeFit === 'exceeds'
+                                    ? 'Check w/ Rakesh'
+                                    : 'Pending Review'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Commute & Property Details Strip */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: '#475569', flexWrap: 'wrap', gap: '0.4rem' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <Clock size={13} color="#0468E9" />
+                          {prop.commuteSummary && prop.commuteSummary.totalMonthlyHours > 0 ? (
+                            <strong>{prop.commuteSummary.totalMonthlyHours.toFixed(1)} hrs/mo commute</strong>
+                          ) : (
+                            <span>Commute not set</span>
+                          )}
+                        </span>
+                        <span>
+                          HOA {fmt(prop.hoaDues)} · Tax {prop.propertyTaxRate}%
+                          {prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)} CFD` : ''}
+                        </span>
+                      </div>
+
+                      {/* Card Footer Actions */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', borderTop: '1px solid #eef2f6', paddingTop: '0.65rem' }}>
+                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="hs-btn-outline"
+                            style={{ padding: '0.38rem 0.65rem', fontSize: '0.76rem' }}
+                            onClick={() => setExpandedNotesId(notesOpen ? null : prop.id)}
+                          >
+                            <MessageSquare size={13} /> Notes ({prop.notes?.length || 0})
+                          </button>
+                          {prop.listingUrl && (
+                            <a
+                              href={prop.listingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hs-btn-outline"
+                              style={{ padding: '0.38rem 0.65rem', fontSize: '0.76rem' }}
+                            >
+                              <ExternalLink size={13} /> Listing
+                            </a>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProperty(prop)}
+                              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px' }}
+                              title="Remove property"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          className="hs-btn-dark"
+                          style={{ padding: '0.4rem 0.72rem', fontSize: '0.75rem' }}
+                          onClick={() =>
+                            setReqModal({
+                              property: prop,
+                              programKey: 'A',
+                              offerPrice: prop.purchasePrice,
+                              note: '',
+                            })
+                          }
+                        >
+                          <FileText size={13} /> Request Letter
+                        </button>
+                      </div>
+
+                      {/* Expandable Property Notes Section */}
+                      {notesOpen && (
+                        <div style={{ background: '#f8fafc', borderRadius: '10px', padding: '0.7rem', border: '1px solid #e2e8f0' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.6rem' }}>
+                            {(prop.notes || []).length === 0 ? (
+                              <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>No notes on this property yet.</div>
+                            ) : (
+                              prop.notes.map((n) => (
+                                <div key={n.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.5rem' }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: '2px' }}>
+                                    <strong>
+                                      {n.authorName} ({n.authorRole})
+                                    </strong>
+                                    <span className="hs-pill hs-pill-slate" style={{ fontSize: '0.64rem' }}>
+                                      {n.tag.replace('_', ' ')}
+                                    </span>
+                                  </div>
+                                  <div style={{ fontSize: '0.8rem', color: '#334155' }}>{n.text}</div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            <select
+                              value={noteTag}
+                              onChange={(e) => setNoteTag(e.target.value as NoteTag)}
+                              style={{ padding: '0.4rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
+                            >
+                              <option value="note">Note</option>
+                              <option value="must_have">Must Have</option>
+                              <option value="concern">Concern</option>
+                              <option value="deal_breaker">Deal-Breaker</option>
+                            </select>
+                            <input
+                              className="hs-input"
+                              style={{ flex: 1, minWidth: '150px', padding: '0.4rem 0.6rem', fontSize: '0.82rem' }}
+                              placeholder="Add impression, question, or tour note..."
+                              value={noteText}
+                              onChange={(e) => setNoteText(e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="hs-btn-primary"
+                              style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem' }}
+                              onClick={() => handleAddNote(prop)}
+                            >
+                              Add
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== TAB 2: SIDE-BY-SIDE COMPARE ==================== */}
+        {tab === 'compare' && (
+          <PropertyComparisonTable
+            workspace={workspace}
+            financials={role === 'buyer' ? financials : null}
+            properties={properties}
+            role={role}
+            estimatedClosingDate={estimatedClosingDate}
+            onChangeClosingDate={setEstimatedClosingDate}
+            onToggleCompare={handleToggleCompare}
+            onRequestPreApproval={(prop, programKey) =>
+              setReqModal({
+                property: prop,
+                programKey,
+                offerPrice: prop.purchasePrice,
+                note: '',
+              })
+            }
+          />
+        )}
+
+        {/* ==================== TAB 3: MULTI-LOCATION COMMUTES ==================== */}
+        {tab === 'commutes' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="hs-card">
+              <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.15rem' }}>
+                Household Commute Destinations (Multi-Location)
+              </h2>
+              <p style={{ margin: '0 0 0.9rem', fontSize: '0.82rem', color: '#64748b' }}>
+                Add workplaces, schools, childcare, or frequent stops once to compare total <strong>Monthly Commute Hours</strong> across every home.
+              </p>
+
+              {(workspace.commuteDestinations || []).length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem' }}>
+                  {workspace.commuteDestinations.map((d) => (
+                    <div
+                      key={d.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '10px',
+                        padding: '0.65rem 0.85rem',
+                        gap: '0.5rem',
+                      }}
+                    >
+                      <div>
+                        <strong style={{ fontSize: '0.9rem' }}>{d.label}</strong>
+                        <div style={{ fontSize: '0.78rem', color: '#475569' }}>{d.address}</div>
+                        <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '2px' }}>
+                          {d.workdaysPerWeek} days/wk ·{' '}
+                          {d.morningTimeMode === 'leave_at' ? 'Leave home' : 'Arrive by'} {d.targetArrivalTime} / PM leave {d.typicalDepartureTime}
+                        </div>
+                      </div>
+                      {role === 'buyer' && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDestination(d.id)}
+                          style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}
+                          title="Remove destination"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {role === 'buyer' && (
+                <form
+                  onSubmit={handleAddDestination}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                    gap: '0.6rem',
+                    paddingTop: '0.85rem',
+                    borderTop: '1px solid #e2e8f0',
+                  }}
+                >
+                  <div>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Destination Label *</label>
+                    <input
+                      className="hs-input"
+                      required
+                      placeholder="e.g., Partner 1 Work"
+                      value={destDraft.label}
+                      onChange={(e) => setDestDraft({ ...destDraft, label: e.target.value })}
+                    />
+                  </div>
+                  <div style={{ gridColumn: 'span 2' }}>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Address *</label>
+                    <input
+                      className="hs-input"
+                      required
+                      placeholder="Street, City, State ZIP"
+                      value={destDraft.address}
+                      onChange={(e) => setDestDraft({ ...destDraft, address: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Days / Week</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={7}
+                      className="hs-input"
+                      value={destDraft.workdaysPerWeek}
+                      onChange={(e) => setDestDraft({ ...destDraft, workdaysPerWeek: Number(e.target.value) || 5 })}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Morning Timing</label>
+                    <select
+                      className="hs-input"
+                      value={destDraft.morningTimeMode}
+                      onChange={(e) =>
+                        setDestDraft({ ...destDraft, morningTimeMode: e.target.value as 'arrive_by' | 'leave_at' })
+                      }
+                    >
+                      <option value="arrive_by">Arrive at location by</option>
+                      <option value="leave_at">Leave home at</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>
+                      {destDraft.morningTimeMode === 'leave_at' ? 'Leave Home Time' : 'Target Arrival Time'}
+                    </label>
+                    <input
+                      type="time"
+                      className="hs-input"
+                      value={destDraft.targetArrivalTime}
+                      onChange={(e) => setDestDraft({ ...destDraft, targetArrivalTime: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Evening Departure</label>
+                    <input
+                      type="time"
+                      className="hs-input"
+                      value={destDraft.typicalDepartureTime}
+                      onChange={(e) => setDestDraft({ ...destDraft, typicalDepartureTime: e.target.value })}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+                    <button type="submit" className="hs-btn-primary" style={{ width: '100%' }}>
+                      <Plus size={15} /> Add Location
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+
+            {/* Per-Property Commute Summary & Refresh */}
+            <div className="hs-card">
+              <h3 style={{ margin: '0 0 0.75rem', fontSize: '1.05rem' }}>Monthly Commute Totals by Property</h3>
+              {properties.length === 0 ? (
+                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: 0 }}>Add properties first to compare commutes.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {properties.map((p) => (
+                    <div
+                      key={p.id}
+                      style={{
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '12px',
+                        padding: '0.85rem',
+                        background: '#f8fafc',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                        <div>
+                          <strong>{p.address}</strong>
+                          <div style={{ fontSize: '0.8rem', color: '#0468E9', fontWeight: 700, marginTop: '2px' }}>
+                            {p.commuteSummary && p.commuteSummary.totalMonthlyHours > 0
+                              ? `${p.commuteSummary.totalMonthlyHours.toFixed(1)} hrs/mo (${Math.round(p.commuteSummary.totalAnnualHours)} hrs/yr · ${Math.round(p.commuteSummary.totalMonthlyMiles)} mi/mo)`
+                              : 'No commute times calculated yet'}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="hs-btn-primary"
+                            style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }}
+                            disabled={routingPropId === p.id || (workspace.commuteDestinations?.length || 0) === 0}
+                            onClick={() => handleAutoComputeCommute(p)}
+                          >
+                            <RefreshCw size={13} /> {routingPropId === p.id ? 'Calculating...' : 'Auto-Calculate Traffic'}
+                          </button>
+                          <button
+                            type="button"
+                            className="hs-btn-outline"
+                            style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }}
+                            disabled={(workspace.commuteDestinations?.length || 0) === 0}
+                            onClick={() => openManualCommuteEditor(p)}
+                          >
+                            Edit Commute Times
+                          </button>
+                        </div>
+                      </div>
+
+                      {manualCommutePropId === p.id && (
+                        <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed #cbd5e1', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                          {(workspace.commuteDestinations || []).map((d) => (
+                            <div
+                              key={d.id}
+                              style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 1fr', gap: '0.45rem', alignItems: 'center' }}
+                            >
+                              <div style={{ fontSize: '0.8rem', fontWeight: 600 }}>{d.label}</div>
+                              <label style={{ fontSize: '0.7rem', color: '#475569' }}>
+                                AM (min)
+                                <input
+                                  type="number"
+                                  className="hs-input"
+                                  style={{ padding: '0.35rem' }}
+                                  value={manualMinutes[d.id]?.am ?? 0}
+                                  onChange={(e) =>
+                                    setManualMinutes((prev) => ({
+                                      ...prev,
+                                      [d.id]: { ...prev[d.id], am: Number(e.target.value) || 0 },
+                                    }))
+                                  }
+                                />
+                              </label>
+                              <label style={{ fontSize: '0.7rem', color: '#475569' }}>
+                                PM (min)
+                                <input
+                                  type="number"
+                                  className="hs-input"
+                                  style={{ padding: '0.35rem' }}
+                                  value={manualMinutes[d.id]?.pm ?? 0}
+                                  onChange={(e) =>
+                                    setManualMinutes((prev) => ({
+                                      ...prev,
+                                      [d.id]: { ...prev[d.id], pm: Number(e.target.value) || 0 },
+                                    }))
+                                  }
+                                />
+                              </label>
+                              <label style={{ fontSize: '0.7rem', color: '#475569' }}>
+                                One-Way Mi
+                                <input
+                                  type="number"
+                                  step="0.5"
+                                  className="hs-input"
+                                  style={{ padding: '0.35rem' }}
+                                  value={manualMinutes[d.id]?.miles ?? 0}
+                                  onChange={(e) =>
+                                    setManualMinutes((prev) => ({
+                                      ...prev,
+                                      [d.id]: { ...prev[d.id], miles: Number(e.target.value) || 0 },
+                                    }))
+                                  }
+                                />
+                              </label>
+                            </div>
+                          ))}
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.4rem' }}>
+                            <button type="button" className="hs-btn-outline" onClick={() => setManualCommutePropId(null)}>
+                              Cancel
+                            </button>
+                            <button type="button" className="hs-btn-primary" onClick={() => handleSaveManualCommutes(p)}>
+                              Save Commutes
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 4: LOAN PROGRAMS & REQUESTS ==================== */}
+        {tab === 'programs' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {/* Private Buyer Financial Summary (STRICTLY BUYER ONLY — NEVER RENDERED FOR AGENT) */}
+            {role === 'buyer' && financials && effectiveTotals && (
+              <div className="hs-card" style={{ borderLeft: '4px solid #16a34a' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.75rem' }}>
+                  <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Your Private Pre-Approval Profile</h3>
+                  <span className="hs-pill hs-pill-green">
+                    <Lock size={11} /> Visible Only to You &amp; Your Loan Officer
+                  </span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
+                  <div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Qualifying Monthly Income</div>
+                    <strong style={{ fontSize: '1.05rem' }}>{fmt(effectiveTotals.qualifyingMonthlyIncome)}/mo</strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Existing Monthly Debts</div>
+                    <strong style={{ fontSize: '1.05rem' }}>{fmt(effectiveTotals.activeMonthlyDebt)}/mo</strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Available Funds</div>
+                    <strong style={{ fontSize: '1.05rem' }}>{fmt(effectiveTotals.availableFunds)}</strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Required Reserves (Prog A / B)</div>
+                    <strong style={{ fontSize: '0.92rem' }}>
+                      {financials.programAGuardrails.reservesMode === 'months_pitia'
+                        ? `${financials.programAGuardrails.requiredReservesMonths} mo`
+                        : fmt(financials.programAGuardrails.requiredReservesFixed)}
+                      {' / '}
+                      {financials.programBGuardrails.reservesMode === 'months_pitia'
+                        ? `${financials.programBGuardrails.requiredReservesMonths} mo`
+                        : fmt(financials.programBGuardrails.requiredReservesFixed)}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Program A & B Terms Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.9rem' }}>
+              {[
+                { key: 'A', prog: workspace.programA, guard: role === 'buyer' ? financials?.programAGuardrails : null, color: '#0468E9' },
+                { key: 'B', prog: workspace.programB, guard: role === 'buyer' ? financials?.programBGuardrails : null, color: '#060A2D' },
+              ].map(({ key, prog, guard, color }) => (
+                <div key={key} className="hs-card" style={{ borderTop: `4px solid ${color}` }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color }}>LOAN PROGRAM {key}</div>
+                  <h3 style={{ margin: '2px 0 0.7rem', fontSize: '1.08rem' }}>{prog.label}</h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem', fontSize: '0.84rem' }}>
+                    <div>Type: <strong>{prog.loanType}</strong></div>
+                    <div>Term: <strong>{Math.round(prog.loanTermMonths / 12)} Yr Fixed</strong></div>
+                    <div>Down Payment: <strong>{prog.downPaymentPercent}%</strong></div>
+                    <div>Est. Note Rate: <strong>{prog.noteRate}%</strong></div>
+                    <div>Lender Fees: <strong>{fmt(prog.closingCostSchedule?.lenderFees ?? 1295)}</strong></div>
+                    <div>Discount Points: <strong>{prog.closingCostSchedule?.originationPointsPct ?? 0}%</strong></div>
+                    <div>Seller Credit: <strong>{fmt(prog.sellerCredit)}</strong></div>
+                  </div>
+                  {guard && (
+                    <div style={{ marginTop: '0.7rem', paddingTop: '0.6rem', borderTop: '1px dashed #e2e8f0', fontSize: '0.78rem', color: '#475569' }}>
+                      <strong>DTI Guardrails:</strong> Caution &gt;{guard.warnDti}% · Target ≤{guard.targetMaxDti}% · Max {guard.hardMaxDti}%
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Option A Pre-Approval Request History */}
+            <div className="hs-card">
+              <h3 style={{ margin: '0 0 0.7rem', fontSize: '1.05rem' }}>
+                Pre-Approval Letter Requests ({requests.length})
+              </h3>
+              {requests.length === 0 ? (
+                <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>
+                  No Pre-Approval Letter requests submitted yet. Tap <strong>Request Letter</strong> on any shortlisted home when ready to make an offer.
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  {requests.map((r) => (
+                    <div
+                      key={r.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '10px',
+                        padding: '0.65rem 0.85rem',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                      }}
+                    >
+                      <div>
+                        <strong>{r.propertyAddress}</strong> — {fmt(r.purchasePrice)} ({r.programLabel})
+                        <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                          Requested by {r.requestedByName} on {new Date(r.createdAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                      <span
+                        className={`hs-pill ${
+                          r.status === 'issued' ? 'hs-pill-green' : r.status === 'pending' ? 'hs-pill-amber' : 'hs-pill-slate'
+                        }`}
+                      >
+                        {r.status === 'pending' ? 'Pending LO Review' : r.status.toUpperCase()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Compliance & Licensing Footer */}
+        <footer
+          style={{
+            marginTop: '2rem',
+            paddingTop: '1rem',
+            borderTop: '1px solid #e2e8f0',
+            fontSize: '0.72rem',
+            color: '#64748b',
+            lineHeight: 1.5,
+          }}
+        >
+          <p style={{ margin: '0 0 0.4rem' }}>
+            <strong>Important Estimate Disclosure:</strong> Monthly PITIA, Cash-to-Close figures, qualification indicators, and commute estimates shown in HomeSearch are planning estimates only—not a Loan Estimate, formal credit decision, or commitment to lend. Final terms require full underwriting, property appraisal, title/HOA/tax verification, and rate lock.
+          </p>
+          <p style={{ margin: 0 }}>
+            <strong>Rakesh Jain</strong>, Licensed Loan Officer (NMLS #240594 | CA DRE #01336748 | AZ 1050797 | FL LO121680 | UT 13917645 | WA MLO-240594) · <strong>C2 Financial Corporation dba Insider Mortgage</strong> (NMLS #135622 | CA DRE #01821025 | AZ BK-2009362 | FL MLD2635 | UT 13748829 | WA MB135622) · 858-848-5653 · RJain@InsiderMtg.com
+          </p>
+        </footer>
+      </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="hs-bottom-nav" aria-label="HomeSearch navigation">
+        <button type="button" className={tab === 'homes' ? 'active' : ''} onClick={() => setTab('homes')}>
+          <Home size={19} />
+          <span>Homes ({properties.length})</span>
+        </button>
+        <button type="button" className={tab === 'compare' ? 'active' : ''} onClick={() => setTab('compare')}>
+          <Columns2 size={19} />
+          <span>Compare ({selectedCount})</span>
+        </button>
+        <button type="button" className={tab === 'commutes' ? 'active' : ''} onClick={() => setTab('commutes')}>
+          <MapPin size={19} />
+          <span>Commutes</span>
+        </button>
+        <button type="button" className={tab === 'programs' ? 'active' : ''} onClick={() => setTab('programs')}>
+          <SlidersHorizontal size={19} />
+          <span>Programs</span>
+        </button>
+      </nav>
+
+      {/* ==================== ADD PROPERTY MODAL (Buyer & Agent) ==================== */}
+      {showAddProp && (
+        <div className="hs-modal-backdrop" onClick={() => setShowAddProp(false)}>
+          <form className="hs-modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleAddProperty}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem' }}>
+                {role === 'agent' ? 'Add Property for Buyer' : 'Add Property to Interest List'}
+              </h3>
+              <button type="button" onClick={() => setShowAddProp(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Street Address *</label>
+                <input
+                  className="hs-input"
+                  required
+                  placeholder="1234 Carmel View Way"
+                  value={propDraft.address}
+                  onChange={(e) => setPropDraft({ ...propDraft, address: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>City</label>
+                <input
+                  className="hs-input"
+                  value={propDraft.city}
+                  onChange={(e) => setPropDraft({ ...propDraft, city: e.target.value })}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '70px 1fr', gap: '0.45rem' }}>
+                <div>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>State</label>
+                  <input
+                    className="hs-input"
+                    value={propDraft.state}
+                    onChange={(e) => setPropDraft({ ...propDraft, state: e.target.value.toUpperCase() })}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>ZIP</label>
+                  <input
+                    className="hs-input"
+                    placeholder="92130"
+                    value={propDraft.zip}
+                    onChange={(e) => {
+                      const z = e.target.value;
+                      const tax = suggestPropertyTaxRate(z, propDraft.state);
+                      setPropDraft({ ...propDraft, zip: z, propertyTaxRate: tax.rate });
+                    }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>List / Offer Price ($) *</label>
+                <input
+                  type="number"
+                  required
+                  className="hs-input"
+                  value={propDraft.purchasePrice}
+                  onChange={(e) => setPropDraft({ ...propDraft, purchasePrice: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Monthly HOA ($)</label>
+                <input
+                  type="number"
+                  className="hs-input"
+                  value={propDraft.hoaDues}
+                  onChange={(e) => setPropDraft({ ...propDraft, hoaDues: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Est. Tax Rate (%)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  className="hs-input"
+                  value={propDraft.propertyTaxRate}
+                  onChange={(e) => setPropDraft({ ...propDraft, propertyTaxRate: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Mello-Roos / CFD ($/mo)</label>
+                <input
+                  type="number"
+                  className="hs-input"
+                  value={propDraft.melloRoosMonthly}
+                  onChange={(e) => setPropDraft({ ...propDraft, melloRoosMonthly: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Listing URL (Paragon / Zillow / Redfin link)</label>
+                <input
+                  className="hs-input"
+                  placeholder="https://..."
+                  value={propDraft.listingUrl}
+                  onChange={(e) => setPropDraft({ ...propDraft, listingUrl: e.target.value })}
+                />
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Initial Property Note (Optional)</label>
+                <textarea
+                  rows={2}
+                  className="hs-input"
+                  placeholder={role === 'agent' ? 'e.g., Touring Saturday at 2 PM — seller motivated' : 'Likes, dislikes, questions...'}
+                  value={propDraft.initialNote}
+                  onChange={(e) => setPropDraft({ ...propDraft, initialNote: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1rem' }}>
+              <button type="button" className="hs-btn-outline" onClick={() => setShowAddProp(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="hs-btn-primary">
+                Save to Interest List
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ==================== REQUEST PRE-APPROVAL LETTER MODAL (Option A) ==================== */}
+      {reqModal && (
+        <div className="hs-modal-backdrop" onClick={() => setReqModal(null)}>
+          <form className="hs-modal-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmitPreApprovalRequest}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.12rem' }}>Request Pre-Approval Letter</h3>
+              <button type="button" onClick={() => setReqModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                <X size={20} />
+              </button>
+            </div>
+            <p style={{ margin: '0 0 0.85rem', fontSize: '0.84rem', color: '#475569' }}>
+              Property: <strong>{reqModal.property.address}</strong>. Your request goes directly to Rakesh / Team Insider to verify numbers and issue an official Pre-Approval Letter PDF.
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginBottom: '0.85rem' }}>
+              {(['A', 'B'] as const).map((k) => {
+                const prog = k === 'A' ? workspace.programA : workspace.programB;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setReqModal({ ...reqModal, programKey: k })}
+                    style={{
+                      padding: '0.65rem',
+                      borderRadius: '10px',
+                      border: reqModal.programKey === k ? '2px solid #0468E9' : '1px solid #cbd5e1',
+                      background: reqModal.programKey === k ? '#eff6ff' : '#fff',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0468E9' }}>PROGRAM {k}</div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 600 }}>{prog.label}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Target Offer Price ($)</label>
+                <input
+                  type="number"
+                  required
+                  className="hs-input"
+                  value={reqModal.offerPrice}
+                  onChange={(e) => setReqModal({ ...reqModal, offerPrice: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Note for Rakesh (Optional — contingency days, offer deadline, etc.)</label>
+                <textarea
+                  rows={3}
+                  className="hs-input"
+                  placeholder="e.g., Submitting offer by 5 PM today, hoping for 14-day loan contingency & 21-day close."
+                  value={reqModal.note}
+                  onChange={(e) => setReqModal({ ...reqModal, note: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1rem' }}>
+              <button type="button" className="hs-btn-outline" onClick={() => setReqModal(null)}>
+                Cancel
+              </button>
+              <button type="submit" disabled={reqSubmitting} className="hs-btn-primary">
+                <FileText size={15} /> {reqSubmitting ? 'Sending...' : 'Send Request to Loan Officer'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

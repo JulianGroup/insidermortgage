@@ -110,5 +110,78 @@ service cloud.firestore {
       allow read: if isGoogleVerified() && isOwner();
       allow update, delete: if false;
     }
+
+    // ---------- HomeSearch Buyer & Agent Portal (/homesearch/ & /admin/homebuyer-portal/) ----------
+    function signedInEmail() {
+      return request.auth != null && request.auth.token.email != null
+        ? request.auth.token.email.lower()
+        : '';
+    }
+    function isHomeSearchLO() {
+      return isOwner() || hasPermission('homebuyer-portal');
+    }
+    function workspaceData(wsId) {
+      return get(/databases/$(database)/documents/buyerWorkspaces/$(wsId)).data;
+    }
+    function isWorkspaceBuyer(wsId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/buyerWorkspaces/$(wsId))
+        && signedInEmail() in workspaceData(wsId).buyerEmails;
+    }
+    function isWorkspaceAgent(wsId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/buyerWorkspaces/$(wsId))
+        && workspaceData(wsId).agentEmail != null
+        && workspaceData(wsId).agentEmail != ''
+        && signedInEmail() == workspaceData(wsId).agentEmail;
+    }
+
+    // SHARED Workspace metadata, loan program terms (A & B), and commute destinations.
+    // Contains ZERO borrower income, assets, liabilities, reserves, or DTI data.
+    match /buyerWorkspaces/{workspaceId} {
+      allow read: if isHomeSearchLO()
+        || (request.auth != null && signedInEmail() in resource.data.buyerEmails)
+        || (request.auth != null && resource.data.agentEmail != null && resource.data.agentEmail != '' && signedInEmail() == resource.data.agentEmail);
+      allow create, delete: if isHomeSearchLO();
+      // Buyers may update commuteDestinations & updatedAt; all loan terms and membership remain LO-only.
+      allow update: if isHomeSearchLO()
+        || (request.auth != null
+            && signedInEmail() in resource.data.buyerEmails
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commuteDestinations', 'updatedAt']));
+
+      // SHARED Interest List properties (Buyer, Agent, and LO may add/edit properties & notes).
+      // Non-LOs cannot spoof verifiedByLo or tamper with server-computed safeFitStatus.
+      match /properties/{propertyId} {
+        allow read: if isHomeSearchLO() || isWorkspaceBuyer(workspaceId) || isWorkspaceAgent(workspaceId);
+        allow create: if isHomeSearchLO()
+          || ((isWorkspaceBuyer(workspaceId) || isWorkspaceAgent(workspaceId))
+              && request.resource.data.verifiedByLo == false);
+        allow update: if isHomeSearchLO()
+          || ((isWorkspaceBuyer(workspaceId) || isWorkspaceAgent(workspaceId))
+              && request.resource.data.verifiedByLo == resource.data.verifiedByLo
+              && request.resource.data.safeFitStatus == resource.data.safeFitStatus);
+        allow delete: if isHomeSearchLO()
+          || isWorkspaceBuyer(workspaceId)
+          || (isWorkspaceAgent(workspaceId) && resource.data.addedByRole == 'agent');
+      }
+    }
+
+    // STRICTLY PRIVATE Borrower Financials (income, debts, assets, reserves, DTI guardrails, bank statements).
+    // Readable ONLY by Loan Officer and the invited Buyer(s). Explicitly DENIED to Real Estate Agents.
+    match /buyerFinancials/{workspaceId} {
+      allow read: if isHomeSearchLO() || isWorkspaceBuyer(workspaceId);
+      allow write: if isHomeSearchLO();
+    }
+
+    // Option A (LO-Controlled) Pre-Approval Letter Requests
+    match /preApprovalRequests/{requestId} {
+      allow create: if isHomeSearchLO()
+        || isWorkspaceBuyer(request.resource.data.workspaceId)
+        || isWorkspaceAgent(request.resource.data.workspaceId);
+      allow read: if isHomeSearchLO()
+        || isWorkspaceBuyer(resource.data.workspaceId)
+        || isWorkspaceAgent(resource.data.workspaceId);
+      allow update, delete: if isHomeSearchLO();
+    }
   }
 }

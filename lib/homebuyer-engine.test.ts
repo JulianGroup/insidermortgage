@@ -1,0 +1,242 @@
+import { describe, it, expect } from 'vitest';
+import {
+  aggregateBorrowerFinancials,
+  buildPropertyCommuteSummary,
+  calculateCashToClose,
+  calculatePropertyPitia,
+  createDefaultGuardrailsA,
+  createDefaultProgramA,
+  evaluatePropertyQualification,
+  suggestPropertyTaxRate,
+} from './homebuyer-engine';
+import type { BuyerFinancials, LoanProgramTerms, ProgramGuardrails, WorkspaceProperty } from './homebuyer-types';
+
+const sampleProperty: WorkspaceProperty = {
+  id: 'prop-1',
+  address: '1234 Carmel Valley Rd',
+  city: 'San Diego',
+  state: 'CA',
+  zip: '92130',
+  purchasePrice: 1000000,
+  hoaDues: 250,
+  propertyTaxRate: 1.17,
+  melloRoosMonthly: 200,
+  annualInsurance: 2400,
+  addedByRole: 'buyer',
+  addedByName: 'Jane Smith',
+  addedByEmail: 'jane@example.com',
+  verifiedByLo: false,
+  selectedForCompare: true,
+  notes: [],
+  createdAt: '2026-12-30T00:00:00Z',
+  updatedAt: '2026-12-30T00:00:00Z',
+};
+
+const baseFinancials: BuyerFinancials = {
+  workspaceId: 'ws-1',
+  borrowers: [],
+  totals: {
+    qualifyingMonthlyIncome: 18000,
+    activeMonthlyDebt: 750,
+    availableFunds: 250000,
+  },
+  programAGuardrails: createDefaultGuardrailsA(),
+  programBGuardrails: createDefaultGuardrailsA(),
+  preApprovalDefaults: {
+    includeOrangeFlag: false,
+    contingencyDays: 15,
+    closingDays: 25,
+    includeAssetsSentence: false,
+    verifiedAssetsAmount: 250000,
+    customConditions: [],
+  },
+  bankStatements: [],
+  updatedAt: '2026-12-30T00:00:00Z',
+};
+
+describe('Homebuyer Engine', () => {
+  it('looks up San Diego CA ZIP property tax rate accurately', () => {
+    const res = suggestPropertyTaxRate('92130', 'CA');
+    expect(res.rate).toBeCloseTo(1.18, 2);
+    expect(res.sourceLabel).toContain('San Diego');
+  });
+
+  it('calculates Conventional 20% down PITIA with Mello-Roos and HOA (no PMI)', () => {
+    const program = createDefaultProgramA(); // 20% down, 6.375%, 30yr
+    const pitia = calculatePropertyPitia(sampleProperty, program);
+
+    expect(pitia.baseLoanAmount).toBe(800000);
+    expect(pitia.finalLoanAmount).toBe(800000);
+    expect(pitia.ltv).toBe(80);
+    expect(pitia.monthlyMI).toBe(0);
+    expect(pitia.monthlyPI).toBeCloseTo(4990.96, 1);
+    expect(pitia.monthlyBaseTaxes).toBeCloseTo(975, 1);
+    expect(pitia.monthlyMelloRoos).toBe(200);
+    expect(pitia.monthlyInsurance).toBe(200);
+    expect(pitia.monthlyHOA).toBe(250);
+    expect(pitia.totalMonthlyPITIA).toBeCloseTo(6615.96, 1);
+  });
+
+  it('calculates FHA 3.5% down with 1.75% UFMIP financed and high-balance annual MIP', () => {
+    const fhaProgram: LoanProgramTerms = {
+      ...createDefaultProgramA(),
+      label: 'FHA 3.5% Down',
+      loanType: 'FHA',
+      downPaymentPercent: 3.5,
+      noteRate: 6.0,
+      financeUFMIP: true,
+    };
+    const pitia = calculatePropertyPitia(sampleProperty, fhaProgram);
+    expect(pitia.baseLoanAmount).toBe(965000);
+    expect(pitia.financedUpfrontFee).toBeCloseTo(16887.5, 1);
+    expect(pitia.finalLoanAmount).toBeCloseTo(981887.5, 1);
+    // Base loan > $726,200 and LTV 96.5% (>95%) => 75 bps annual MIP
+    expect(pitia.miAnnualFactorPct).toBe(0.75);
+    expect(pitia.monthlyMI).toBeCloseTo((965000 * 0.0075) / 12, 1);
+  });
+
+  it('calculates VA Funding Fee for first-time zero-down vs exempt veteran', () => {
+    const vaProgram: LoanProgramTerms = {
+      ...createDefaultProgramA(),
+      loanType: 'VA',
+      downPaymentPercent: 0,
+      vaUsage: 'First-Time',
+      vaExempt: false,
+      financeVAFundingFee: true,
+    };
+    const pitia = calculatePropertyPitia(sampleProperty, vaProgram);
+    expect(pitia.financedUpfrontFee).toBe(21500); // 2.15%
+    expect(pitia.monthlyMI).toBe(0);
+
+    const exemptPitia = calculatePropertyPitia(sampleProperty, { ...vaProgram, vaExempt: true });
+    expect(exemptPitia.financedUpfrontFee).toBe(0);
+  });
+
+  it('calculates itemized Cash to Close with lender, title, escrow, HOA cert, and closing-date pro-rations', () => {
+    const program: LoanProgramTerms = {
+      ...createDefaultProgramA(),
+      sellerCredit: 5000,
+    };
+    // Closing Jan 20, 2027 (31-day month => 12 days remaining; day >= 15 => HOA includes next month)
+    const ctc = calculateCashToClose(sampleProperty, program, undefined, '2027-01-20');
+    expect(ctc.downPayment).toBe(200000);
+    expect(ctc.closingCostLineItems.length).toBeGreaterThanOrEqual(8);
+    expect(ctc.closingCostLineItems.find((i) => i.label.includes('HOA'))?.amount).toBe(450);
+    expect(ctc.prepaidInterestDaysUsed).toBe(12);
+    // Jan close => 4 months CA tax impound reserve + 12 days tax pro-ration
+    expect(ctc.prepaidTaxes).toBeCloseTo(1175 * 4, 1);
+    expect(ctc.proratedTaxes).toBeCloseTo((1175 / 31) * 12, 1);
+    // HOA $250/mo, closing on 20th => 12/31 * 250 + 250 next month
+    expect(ctc.proratedHoa).toBeCloseTo((250 / 31) * 12 + 250, 1);
+    expect(ctc.sellerCredit).toBe(5000);
+    expect(ctc.totalCashToClose).toBeCloseTo(
+      200000 + ctc.estimatedClosingCosts + ctc.totalPrepaidsAndImpounds - 5000,
+      1
+    );
+
+    // Property with $0 HOA should have $0 HOA cert fee and $0 prorated HOA
+    const noHoaCtc = calculateCashToClose({ ...sampleProperty, hoaDues: 0 }, program, undefined, '2027-01-20');
+    expect(noHoaCtc.closingCostLineItems.find((i) => i.label.includes('HOA'))?.amount).toBe(0);
+    expect(noHoaCtc.proratedHoa).toBe(0);
+  });
+
+  it('evaluates DTI tiers (43% / 45% / 50%) and flags reserves shortfall accurately', () => {
+    const program = createDefaultProgramA();
+    // PITIA ~6616, debt 750 => total 7366 / 18000 = 40.92% (green <= 43%)
+    // Cash to close ~225k, availableFunds = 250k => remaining ~25k.
+    // With 2 months PITIA reserves (~13.2k), should PASS all 3 checks!
+    const passRes = evaluatePropertyQualification('A', sampleProperty, program, createDefaultGuardrailsA(), baseFinancials);
+    expect(passRes.dtiStatus).toBe('green');
+    expect(passRes.passesCashToClose).toBe(true);
+    expect(passRes.passesReserves).toBe(true);
+    expect(passRes.overallLevel).toBe('fits');
+
+    // Require 6 months reserves (~39.7k) -> remaining ~25k is SHORT on reserves!
+    const strictReserves: ProgramGuardrails = {
+      ...createDefaultGuardrailsA(),
+      requiredReservesMonths: 6,
+    };
+    const reserveFail = evaluatePropertyQualification('A', sampleProperty, program, strictReserves, baseFinancials);
+    expect(reserveFail.passesCashToClose).toBe(true);
+    expect(reserveFail.passesReserves).toBe(false);
+    expect(reserveFail.overallLevel).toBe('exceeds');
+    expect(reserveFail.summaryReasons.join(' ')).toContain('reserves');
+
+    // Stretch DTI between 45% and 50% (income 15,500 => 7366 / 15500 = 47.5%)
+    const stretchFinancials: BuyerFinancials = {
+      ...baseFinancials,
+      totals: { ...baseFinancials.totals, qualifyingMonthlyIncome: 15500 },
+    };
+    const stretchRes = evaluatePropertyQualification('A', sampleProperty, program, createDefaultGuardrailsA(), stretchFinancials);
+    expect(stretchRes.dtiStatus).toBe('orange');
+    expect(stretchRes.overallLevel).toBe('review');
+
+    // Over 50% hard max DTI (income 14,000 => 7366 / 14000 = 52.6%)
+    const overFinancials: BuyerFinancials = {
+      ...baseFinancials,
+      totals: { ...baseFinancials.totals, qualifyingMonthlyIncome: 14000 },
+    };
+    const overRes = evaluatePropertyQualification('A', sampleProperty, program, createDefaultGuardrailsA(), overFinancials);
+    expect(overRes.dtiStatus).toBe('red');
+    expect(overRes.overallLevel).toBe('exceeds');
+  });
+
+  it('aggregates multi-borrower financials excluding liabilities marked paidOffToQualify', () => {
+    const agg = aggregateBorrowerFinancials([
+      {
+        id: 'b1',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john@example.com',
+        phone: '858-555-0100',
+        income: { baseMonthly: 10000, bonusMonthly: 1000, commissionMonthly: 0, selfEmployedMonthly: 0, rsuMonthly: 2000 },
+        assets: { checking: 50000, savings: 100000, investment: 50000, retirement: 0 },
+        liabilities: [
+          { id: 'l1', type: 'Auto Loan', monthlyPayment: 550, paidOffToQualify: false },
+          { id: 'l2', type: 'Credit Card', monthlyPayment: 300, paidOffToQualify: true },
+        ],
+      },
+    ]);
+    expect(agg.qualifyingMonthlyIncome).toBe(13000);
+    expect(agg.activeMonthlyDebt).toBe(550);
+    expect(agg.availableFunds).toBe(200000);
+  });
+
+  it('aggregates multi-location monthly commute hours and miles accurately', () => {
+    const summary = buildPropertyCommuteSummary([
+      {
+        destination: {
+          id: 'd1',
+          label: 'Work 1',
+          address: 'Sorrento Valley, CA',
+          workdaysPerWeek: 5,
+          targetArrivalTime: '08:30',
+          typicalDepartureTime: '17:30',
+        },
+        morningMinutes: 25,
+        eveningMinutes: 35,
+        distanceMiles: 14,
+        source: 'google_routes',
+      },
+      {
+        destination: {
+          id: 'd2',
+          label: 'School',
+          address: 'Del Mar, CA',
+          workdaysPerWeek: 5,
+          targetArrivalTime: '08:00',
+          typicalDepartureTime: '15:00',
+        },
+        morningMinutes: 10,
+        eveningMinutes: 10,
+        distanceMiles: 4,
+        source: 'google_routes',
+      },
+    ]);
+
+    // 60 min/day * 5 days * 4.3333 / 60 = 21.67 hrs/mo + 20 min/day * 5 * 4.3333 / 60 = 7.22 hrs/mo => 28.89 hrs/mo
+    expect(summary.totalDailyRoundTripMinutes).toBe(80);
+    expect(summary.totalMonthlyHours).toBeCloseTo(28.89, 1);
+    expect(summary.totalMonthlyMiles).toBeCloseTo((14 * 2 + 4 * 2) * 5 * (52 / 12), 1);
+  });
+});

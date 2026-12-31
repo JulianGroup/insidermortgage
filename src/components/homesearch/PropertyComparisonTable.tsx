@@ -296,37 +296,11 @@ export default function PropertyComparisonTable({
             </div>
           </div>
         </div>
-
-        {/* Toggle chips to include/exclude properties */}
-        {properties.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-            {properties.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onToggleCompare(p)}
-                style={{
-                  padding: '0.35rem 0.7rem',
-                  borderRadius: '999px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  border: p.selectedForCompare ? '1.5px solid #0468E9' : '1px solid #cbd5e1',
-                  background: p.selectedForCompare ? '#eff6ff' : '#fff',
-                  color: p.selectedForCompare ? '#0468E9' : '#64748b',
-                }}
-              >
-                {p.selectedForCompare ? '✓ ' : '+ '}
-                {p.address}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {computed.length === 0 ? (
         <div className="hs-card" style={{ textAlign: 'center', padding: '2.5rem 1rem', color: '#64748b' }}>
-          Select at least one property above (or add homes in the <strong>Homes</strong> tab) to compare Monthly PITIA, Cash to Close, and Monthly Commute side by side.
+          Check at least one property on the <strong>Homes</strong> tab to compare Monthly PITIA, Cash to Close, and Monthly Commute side by side.
         </div>
       ) : (
         <div className="hs-compare-wrap">
@@ -405,46 +379,50 @@ export default function PropertyComparisonTable({
                           .join(' · ')}
                       </div>
                     )}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                      <span style={{ color: '#EFB51E', fontWeight: 800, fontSize: '0.95rem' }}>
-                        {fmt(prop.purchasePrice)}
-                      </span>
-                      {onEditProperty && (
-                        <button
-                          type="button"
-                          onClick={() => onEditProperty(prop)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '3px',
-                            background: 'rgba(255,255,255,0.14)',
-                            border: '1px solid rgba(255,255,255,0.25)',
-                            color: '#fff',
-                            borderRadius: '999px',
-                            padding: '1px 7px',
-                            fontSize: '0.66rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                          }}
-                          title="Edit purchase price, HOA, taxes, or seller credit"
-                        >
-                          <Pencil size={10} /> Edit
-                        </button>
-                      )}
-                      {prop.verifiedByLo && (
-                        <span
-                          className="hs-pill hs-pill-green"
-                          style={{ fontSize: '0.66rem', cursor: 'help' }}
-                          title="Property taxes, Mello-Roos, HOA & insurance estimates verified by your Loan Officer"
-                        >
-                          <ShieldCheck size={11} /> LO Verified
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ color: '#EFB51E', fontWeight: 800, fontSize: '0.95rem' }}>
+                          {fmt(prop.purchasePrice)}
                         </span>
-                      )}
-                      {prop.addedByRole === 'agent' && (
-                        <span className="hs-pill hs-pill-blue" style={{ fontSize: '0.66rem' }}>
-                          Agent Pick
-                        </span>
-                      )}
+                        {onEditProperty && (
+                          <button
+                            type="button"
+                            onClick={() => onEditProperty(prop)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '3px',
+                              background: 'rgba(255,255,255,0.14)',
+                              border: '1px solid rgba(255,255,255,0.25)',
+                              color: '#fff',
+                              borderRadius: '999px',
+                              padding: '1px 7px',
+                              fontSize: '0.66rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                            title="Edit purchase price, HOA, taxes, or seller credit"
+                          >
+                            <Pencil size={10} /> Edit
+                          </button>
+                        )}
+                      </div>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', marginLeft: 'auto' }}>
+                        {prop.addedByRole === 'agent' && (
+                          <span className="hs-pill hs-pill-blue" style={{ fontSize: '0.66rem' }}>
+                            Agent Pick
+                          </span>
+                        )}
+                        {prop.verifiedByLo && (
+                          <span
+                            className="hs-pill hs-pill-green"
+                            style={{ fontSize: '0.66rem', cursor: 'help' }}
+                            title="Property taxes, Mello-Roos, HOA & insurance estimates verified by your Loan Officer"
+                          >
+                            <ShieldCheck size={11} /> LO Verified
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </th>
                 ))}

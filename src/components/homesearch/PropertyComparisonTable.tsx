@@ -32,6 +32,7 @@ import {
   formatDownPaymentLabel,
   getEffectiveFinancialTotals,
 } from '../../../lib/homebuyer-engine';
+import { getCountyTaxLookupUrl } from '../../lib/parcelLookup';
 
 interface Props {
   workspace: BuyerWorkspace;
@@ -404,6 +405,27 @@ export default function PropertyComparisonTable({
                       {prop.isAttachedCondo ? 'Attached Condo · ' : ''}Tax {fmtPct3(prop.propertyTaxRate)}{prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)}/mo CFD` : ''} · HOA{' '}
                       {fmt(prop.hoaDues)}/mo
                     </div>
+                    {prop.parcelNumber && (
+                      <div style={{ marginTop: '2px', fontSize: '0.75rem', color: '#334155' }}>
+                        APN: <strong>{prop.parcelNumber}</strong>
+                        {(() => {
+                          const taxLink = getCountyTaxLookupUrl(prop.parcelNumber, prop.state, prop.zip);
+                          return taxLink ? (
+                            <>
+                              {' '}
+                              <a
+                                href={taxLink.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ color: '#0468E9', fontWeight: 600, textDecoration: 'underline' }}
+                              >
+                                ({taxLink.label} ↗)
+                              </a>
+                            </>
+                          ) : null;
+                        })()}
+                      </div>
+                    )}
                     {prop.listingUrl && (
                       <a
                         href={prop.listingUrl}

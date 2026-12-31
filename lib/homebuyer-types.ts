@@ -271,6 +271,7 @@ export interface WorkspaceProperty {
   city: string;
   state: string;
   zip: string;
+  parcelNumber?: string; // Assessor Parcel Number (APN), auto-populated from free County GIS when available
   listingUrl?: string;
   purchasePrice: number;
   hoaDues: number; // Monthly HOA + Master HOA

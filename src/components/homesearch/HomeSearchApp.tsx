@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { auth } from '../../lib/firebase';
 import { ADMIN_EMAIL_WHITELIST } from '../../data/taxonomy';
+import { getCountyTaxLookupUrl, lookupParcelNumber } from '../../lib/parcelLookup';
 import type {
   BuyerFinancials,
   BuyerWorkspace,
@@ -113,12 +114,14 @@ export default function HomeSearchApp() {
   const [showAddProp, setShowAddProp] = useState(false);
   const [editingProp, setEditingProp] = useState<WorkspaceProperty | null>(null);
   const [autoSaveMsg, setAutoSaveMsg] = useState('');
+  const [lookingUpParcel, setLookingUpParcel] = useState(false);
   const [commuteAutoSaveMsg, setCommuteAutoSaveMsg] = useState('');
   const [propDraft, setPropDraft] = useState({
     address: '',
     city: '',
     state: '',
     zip: '',
+    parcelNumber: '',
     listingUrl: '',
     purchasePrice: '' as string | number,
     hoaDues: '' as string | number,
@@ -310,6 +313,7 @@ export default function HomeSearchApp() {
       city: '',
       state: '',
       zip: '',
+      parcelNumber: '',
       listingUrl: '',
       purchasePrice: '',
       hoaDues: '',
@@ -335,6 +339,7 @@ export default function HomeSearchApp() {
       city: prop.city || '',
       state: prop.state || '',
       zip: prop.zip || '',
+      parcelNumber: prop.parcelNumber || '',
       listingUrl: prop.listingUrl || '',
       purchasePrice: prop.purchasePrice || '',
       hoaDues: prop.hoaDues ? prop.hoaDues : '',
@@ -353,11 +358,32 @@ export default function HomeSearchApp() {
     setShowAddProp(true);
   };
 
-  // Auto-save property immediately when an assisted address suggestion is picked
+  const handleManualParcelLookup = async () => {
+    if (!propDraft.address.trim()) return;
+    setLookingUpParcel(true);
+    try {
+      const res = await lookupParcelNumber({
+        street: propDraft.address,
+        city: propDraft.city,
+        state: propDraft.state,
+        zip: propDraft.zip,
+      });
+      if (res?.parcelNumber) {
+        setPropDraft((prev) => ({ ...prev, parcelNumber: res.parcelNumber }));
+        setAutoSaveMsg(`Found APN ${res.parcelNumber} (${res.county})`);
+      } else {
+        setAutoSaveMsg('Parcel # not found automatically for this address — you can type it manually.');
+      }
+    } finally {
+      setLookingUpParcel(false);
+    }
+  };
+
+  // Auto-save property immediately when an assisted address suggestion is picked (and auto-lookup APN)
   const handleSelectAssistedPropertyAddress = async (addr: ParsedAddressSelection) => {
     if (!workspace) return;
     const tax = suggestPropertyTaxRate(addr.zip, addr.state || propDraft.state);
-    const nextDraft = {
+    const baseDraft = {
       ...propDraft,
       address: addr.street,
       city: addr.city || propDraft.city,
@@ -365,8 +391,31 @@ export default function HomeSearchApp() {
       zip: addr.zip || propDraft.zip,
       propertyTaxRate: tax.rate,
     };
-    setPropDraft(nextDraft);
+    setPropDraft(baseDraft);
+    setLookingUpParcel(true);
+    setAutoSaveMsg('Looking up Parcel Number (APN) & saving...');
 
+    let resolvedApn = baseDraft.parcelNumber.trim();
+    try {
+      const parcelRes = await lookupParcelNumber({
+        street: baseDraft.address,
+        city: baseDraft.city,
+        state: baseDraft.state,
+        zip: baseDraft.zip,
+        lat: addr.lat,
+        lng: addr.lng,
+      });
+      if (parcelRes?.parcelNumber) {
+        resolvedApn = parcelRes.parcelNumber;
+        setPropDraft((prev) => ({ ...prev, parcelNumber: resolvedApn }));
+      }
+    } catch {
+      // Non-fatal — keep manual field editable
+    } finally {
+      setLookingUpParcel(false);
+    }
+
+    const nextDraft = { ...baseDraft, parcelNumber: resolvedApn };
     const now = new Date().toISOString();
     const parsedCreditOverride =
       nextDraft.sellerCreditOverride === '' || nextDraft.sellerCreditOverride === null
@@ -380,6 +429,7 @@ export default function HomeSearchApp() {
           city: nextDraft.city,
           state: nextDraft.state,
           zip: nextDraft.zip,
+          parcelNumber: resolvedApn || undefined,
           propertyTaxRate: nextDraft.propertyTaxRate,
           purchasePrice: Number(nextDraft.purchasePrice) || editingProp.purchasePrice,
           hoaDues: Number(nextDraft.hoaDues) || 0,
@@ -395,6 +445,7 @@ export default function HomeSearchApp() {
           city: nextDraft.city,
           state: nextDraft.state,
           zip: nextDraft.zip,
+          parcelNumber: resolvedApn || undefined,
           listingUrl: nextDraft.listingUrl.trim() || undefined,
           purchasePrice: Number(nextDraft.purchasePrice) || 0,
           hoaDues: Number(nextDraft.hoaDues) || 0,
@@ -430,7 +481,11 @@ export default function HomeSearchApp() {
       }
       // Switch modal into editing that saved record so further edits update it instead of creating a duplicate
       setEditingProp(record);
-      setAutoSaveMsg(`Auto-saved "${record.address}" (Tax ${fmtPct3(record.propertyTaxRate)})`);
+      setAutoSaveMsg(
+        `Auto-saved "${record.address}" (Tax ${fmtPct3(record.propertyTaxRate)}${
+          resolvedApn ? ` · APN ${resolvedApn}` : ''
+        })`
+      );
     } catch (err: any) {
       setAutoSaveMsg(`Could not auto-save: ${err?.message || 'error'}`);
     }
@@ -455,6 +510,7 @@ export default function HomeSearchApp() {
         city: propDraft.city.trim(),
         state: propDraft.state.trim().toUpperCase(),
         zip: propDraft.zip.trim(),
+        parcelNumber: propDraft.parcelNumber.trim() || undefined,
         listingUrl: propDraft.listingUrl.trim() || undefined,
         purchasePrice: Number(propDraft.purchasePrice) || 0,
         hoaDues: Number(propDraft.hoaDues) || 0,
@@ -503,6 +559,7 @@ export default function HomeSearchApp() {
       city: propDraft.city.trim(),
       state: propDraft.state.trim().toUpperCase(),
       zip: propDraft.zip.trim(),
+      parcelNumber: propDraft.parcelNumber.trim() || undefined,
       listingUrl: propDraft.listingUrl.trim() || undefined,
       purchasePrice: Number(propDraft.purchasePrice) || 0,
       hoaDues: Number(propDraft.hoaDues) || 0,
@@ -1132,8 +1189,29 @@ export default function HomeSearchApp() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
                         <div>
                           <div style={{ fontWeight: 700, fontSize: '1rem', color: '#060A2D' }}>{prop.address}</div>
-                          <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                            {[prop.city, prop.state, prop.zip].filter(Boolean).join(', ')}
+                          <div style={{ fontSize: '0.78rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <span>{[prop.city, prop.state, prop.zip].filter(Boolean).join(', ')}</span>
+                            {prop.parcelNumber && (
+                              <span style={{ color: '#475569', fontWeight: 600 }}>
+                                · APN {prop.parcelNumber}
+                                {(() => {
+                                  const taxLink = getCountyTaxLookupUrl(prop.parcelNumber, prop.state, prop.zip);
+                                  return taxLink ? (
+                                    <>
+                                      {' '}
+                                      <a
+                                        href={taxLink.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{ color: '#0468E9', fontWeight: 600, textDecoration: 'underline' }}
+                                      >
+                                        ({taxLink.label} ↗)
+                                      </a>
+                                    </>
+                                  ) : null;
+                                })()}
+                              </span>
+                            )}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '5px', flexWrap: 'wrap' }}>
                             <span style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0468E9' }}>
@@ -2018,6 +2096,29 @@ export default function HomeSearchApp() {
                       });
                     }}
                   />
+                </div>
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>
+                  Parcel Number (APN){' '}
+                  <span style={{ fontWeight: 400, color: '#64748b' }}>(Auto-populates in supported counties)</span>
+                </label>
+                <div style={{ display: 'flex', gap: '0.45rem' }}>
+                  <input
+                    className="hs-input"
+                    placeholder={lookingUpParcel ? 'Looking up APN...' : 'e.g., 122-386-14-00'}
+                    value={propDraft.parcelNumber}
+                    onChange={(e) => setPropDraft({ ...propDraft, parcelNumber: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    className="hs-btn-outline"
+                    disabled={lookingUpParcel || !propDraft.address.trim()}
+                    onClick={handleManualParcelLookup}
+                    style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
+                  >
+                    {lookingUpParcel ? 'Looking up...' : 'Lookup APN'}
+                  </button>
                 </div>
               </div>
               <div>

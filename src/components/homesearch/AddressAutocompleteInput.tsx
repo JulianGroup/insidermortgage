@@ -9,6 +9,8 @@ export interface ParsedAddressSelection {
   city: string;
   state: string;
   zip: string;
+  lat?: number;
+  lng?: number;
 }
 
 const US_STATE_TO_ABBR: Record<string, string> = {
@@ -72,6 +74,9 @@ export default function AddressAutocompleteInput({
         }
         const data = (await res.json()) as {
           features?: Array<{
+            geometry?: {
+              coordinates?: [number, number]; // [lon, lat]
+            };
             properties?: {
               countrycode?: string;
               housenumber?: string;
@@ -105,7 +110,10 @@ export default function AddressAutocompleteInput({
           const dedupe = fullLabel.toLowerCase();
           if (seen.has(dedupe)) continue;
           seen.add(dedupe);
-          parsed.push({ fullLabel, street, city, state, zip });
+          const coords = f.geometry?.coordinates;
+          const lng = Array.isArray(coords) && Number.isFinite(coords[0]) ? coords[0] : undefined;
+          const lat = Array.isArray(coords) && Number.isFinite(coords[1]) ? coords[1] : undefined;
+          parsed.push({ fullLabel, street, city, state, zip, lat, lng });
           if (parsed.length >= 6) break;
         }
         setSuggestions(parsed);

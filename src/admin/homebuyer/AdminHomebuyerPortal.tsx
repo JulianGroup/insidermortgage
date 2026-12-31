@@ -26,6 +26,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAdminAuth } from '../AuthContext';
+import { getCountyTaxLookupUrl, lookupParcelNumber } from '../../lib/parcelLookup';
 import {
   loadContact,
   loadDirectoryIndex,
@@ -186,11 +187,13 @@ export default function AdminHomebuyerPortal() {
   const [showAddProp, setShowAddProp] = useState(false);
   const [editingProp, setEditingProp] = useState<WorkspaceProperty | null>(null);
   const [propAutoSaveMsg, setPropAutoSaveMsg] = useState('');
+  const [lookingUpParcel, setLookingUpParcel] = useState(false);
   const [propForm, setPropForm] = useState({
     address: '',
     city: '',
     state: '',
     zip: '',
+    parcelNumber: '',
     listingUrl: '',
     purchasePrice: '' as string | number,
     hoaDues: '' as string | number,
@@ -488,6 +491,7 @@ export default function AdminHomebuyerPortal() {
       city: '',
       state: '',
       zip: '',
+      parcelNumber: '',
       listingUrl: '',
       purchasePrice: '',
       hoaDues: '',
@@ -511,6 +515,7 @@ export default function AdminHomebuyerPortal() {
       city: p.city || '',
       state: p.state || '',
       zip: p.zip || '',
+      parcelNumber: p.parcelNumber || '',
       listingUrl: p.listingUrl || '',
       purchasePrice: p.purchasePrice || '',
       hoaDues: p.hoaDues ? p.hoaDues : '',
@@ -526,10 +531,31 @@ export default function AdminHomebuyerPortal() {
     setShowAddProp(true);
   };
 
+  const handleAdminParcelLookup = async () => {
+    if (!propForm.address.trim()) return;
+    setLookingUpParcel(true);
+    try {
+      const res = await lookupParcelNumber({
+        street: propForm.address,
+        city: propForm.city,
+        state: propForm.state,
+        zip: propForm.zip,
+      });
+      if (res?.parcelNumber) {
+        setPropForm((prev) => ({ ...prev, parcelNumber: res.parcelNumber }));
+        setPropAutoSaveMsg(`Found APN ${res.parcelNumber} (${res.county})`);
+      } else {
+        setPropAutoSaveMsg('Parcel # not found automatically for this address — you can type it manually.');
+      }
+    } finally {
+      setLookingUpParcel(false);
+    }
+  };
+
   const handleSelectAssistedAdminAddress = async (addr: ParsedAddressSelection) => {
     if (!draftWs) return;
     const tax = suggestPropertyTaxRate(addr.zip, addr.state || propForm.state);
-    const nextForm = {
+    const baseForm = {
       ...propForm,
       address: addr.street,
       city: addr.city || propForm.city,
@@ -537,14 +563,38 @@ export default function AdminHomebuyerPortal() {
       zip: addr.zip || propForm.zip,
       propertyTaxRate: tax.rate,
     };
-    setPropForm(nextForm);
+    setPropForm(baseForm);
+    setLookingUpParcel(true);
+    setPropAutoSaveMsg('Looking up Parcel Number (APN) & saving...');
 
+    let resolvedApn = baseForm.parcelNumber.trim();
+    try {
+      const parcelRes = await lookupParcelNumber({
+        street: baseForm.address,
+        city: baseForm.city,
+        state: baseForm.state,
+        zip: baseForm.zip,
+        lat: addr.lat,
+        lng: addr.lng,
+      });
+      if (parcelRes?.parcelNumber) {
+        resolvedApn = parcelRes.parcelNumber;
+        setPropForm((prev) => ({ ...prev, parcelNumber: resolvedApn }));
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setLookingUpParcel(false);
+    }
+
+    const nextForm = { ...baseForm, parcelNumber: resolvedApn };
     const now = new Date().toISOString();
     const numericFields = {
       address: nextForm.address,
       city: nextForm.city,
       state: nextForm.state,
       zip: nextForm.zip,
+      parcelNumber: resolvedApn || undefined,
       listingUrl: nextForm.listingUrl.trim() || undefined,
       purchasePrice: Number(nextForm.purchasePrice) || 0,
       hoaDues: Number(nextForm.hoaDues) || 0,
@@ -581,7 +631,11 @@ export default function AdminHomebuyerPortal() {
     try {
       await saveProperty(draftWs.id, record);
       setEditingProp(record);
-      setPropAutoSaveMsg(`Auto-saved "${record.address}" (Tax ${fmtPct3(record.propertyTaxRate)})`);
+      setPropAutoSaveMsg(
+        `Auto-saved "${record.address}" (Tax ${fmtPct3(record.propertyTaxRate)}${
+          resolvedApn ? ` · APN ${resolvedApn}` : ''
+        })`
+      );
     } catch (err: any) {
       setPropAutoSaveMsg(`Could not auto-save: ${err?.message || 'error'}`);
     }
@@ -600,6 +654,7 @@ export default function AdminHomebuyerPortal() {
       city: propForm.city.trim(),
       state: propForm.state.trim().toUpperCase(),
       zip: propForm.zip.trim(),
+      parcelNumber: propForm.parcelNumber.trim() || undefined,
       listingUrl: propForm.listingUrl.trim() || undefined,
       purchasePrice: Number(propForm.purchasePrice) || 0,
       hoaDues: Number(propForm.hoaDues) || 0,
@@ -2178,6 +2233,36 @@ export default function AdminHomebuyerPortal() {
                       />
                     </div>
                     <div>
+                      <label style={labelStyle}>Parcel Number (APN)</label>
+                      <div style={{ display: 'flex', gap: '4px' }}>
+                        <input
+                          style={inputStyle}
+                          placeholder={lookingUpParcel ? 'Looking up...' : 'Auto-fills (e.g. 122-386-14-00)'}
+                          value={propForm.parcelNumber}
+                          onChange={(e) => setPropForm({ ...propForm, parcelNumber: e.target.value })}
+                        />
+                        <button
+                          type="button"
+                          disabled={lookingUpParcel || !propForm.address.trim()}
+                          onClick={handleAdminParcelLookup}
+                          style={{
+                            padding: '0 0.65rem',
+                            borderRadius: '8px',
+                            border: '1px solid #cbd5e1',
+                            background: '#fff',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            color: '#0468E9',
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                          title="Look up Parcel Number from free County GIS"
+                        >
+                          {lookingUpParcel ? '...' : 'Lookup'}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
                       <label style={labelStyle}>Purchase Price ($) *</label>
                       <NumericFormat
                         required
@@ -2335,7 +2420,30 @@ export default function AdminHomebuyerPortal() {
                             </span>
                           </div>
                           <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '3px' }}>
-                            {[p.city, p.state, p.zip].filter(Boolean).join(', ')} · Tax {fmtPct3(p.propertyTaxRate)}
+                            {[p.city, p.state, p.zip].filter(Boolean).join(', ')}
+                            {p.parcelNumber && (
+                              <>
+                                {' · '}
+                                <strong style={{ color: '#334155' }}>APN {p.parcelNumber}</strong>
+                                {(() => {
+                                  const taxLink = getCountyTaxLookupUrl(p.parcelNumber, p.state, p.zip);
+                                  return taxLink ? (
+                                    <>
+                                      {' '}
+                                      <a
+                                        href={taxLink.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{ color: '#0468E9', fontWeight: 600, textDecoration: 'underline' }}
+                                      >
+                                        ({taxLink.label} ↗)
+                                      </a>
+                                    </>
+                                  ) : null;
+                                })()}
+                              </>
+                            )}
+                            {' · '}Tax {fmtPct3(p.propertyTaxRate)}
                             {p.melloRoosMonthly > 0 ? ` + $${p.melloRoosMonthly}/mo Mello-Roos` : ''} · HOA ${p.hoaDues}/mo
                             {p.commuteSummary ? ` · Monthly Commute: ${p.commuteSummary.totalMonthlyHours} hrs/mo` : ''}
                           </div>

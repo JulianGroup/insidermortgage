@@ -72,6 +72,16 @@ export function round2(n: number): number {
   return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
 }
 
+export function round3(n: number): number {
+  return Math.round((Number.isFinite(n) ? n : 0) * 1000) / 1000;
+}
+
+/** Format any percentage consistently to 3 decimal places (e.g., 1.150%, 49.012%) */
+export function fmtPct3(n: number | undefined | null): string {
+  const v = Number(n);
+  return `${(Number.isFinite(v) ? v : 0).toFixed(3)}%`;
+}
+
 export function roundWhole(n: number): number {
   return Math.round(Number.isFinite(n) ? n : 0);
 }
@@ -257,7 +267,7 @@ export function calculatePropertyPitia(
 
   const financedUpfrontFee = calculateFinancedUpfrontFee(price, baseLoanAmount, program);
   const finalLoanAmount = round2(baseLoanAmount + financedUpfrontFee);
-  const ltv = price > 0 ? round2((baseLoanAmount / price) * 100) : 0;
+  const ltv = price > 0 ? round3((baseLoanAmount / price) * 100) : 0;
 
   // Monthly Principal & Interest
   const monthlyRate = (Math.max(0, Number(program.noteRate) || 0) / 100) / 12;
@@ -339,7 +349,7 @@ export function calculatePropertyPitia(
     monthlyTotalTaxes: round2(monthlyTotalTaxes),
     monthlyInsurance: round2(monthlyInsurance),
     monthlyMI: round2(monthlyMI),
-    miAnnualFactorPct: round2(miAnnualFactorPct),
+    miAnnualFactorPct: round3(miAnnualFactorPct),
     monthlyHOA: round2(monthlyHOA),
     totalMonthlyPITIA: round2(totalMonthlyPITIA),
   };
@@ -379,7 +389,7 @@ export function calculateCashToClose(
   const discountPoints = round2(pitia.finalLoanAmount * (pointsPct / 100));
   closingCostLineItems.push({
     label: 'Origination / Discount Points',
-    detail: pointsPct > 0 ? `${pointsPct}% of $${roundWhole(pitia.finalLoanAmount).toLocaleString()} loan` : '0% (No points)',
+    detail: pointsPct > 0 ? `${fmtPct3(pointsPct)} of $${roundWhole(pitia.finalLoanAmount).toLocaleString()} loan` : '0.000% (No points)',
     amount: discountPoints,
   });
 
@@ -401,7 +411,7 @@ export function calculateCashToClose(
   const titleFee = pitia.finalLoanAmount > 0 ? round2(Math.max(950, pitia.finalLoanAmount * (titleRatePct / 100))) : 0;
   closingCostLineItems.push({
     label: 'Title Insurance & Title Fees',
-    detail: `Lender's title policy & endorsements (~${titleRatePct}% of loan)`,
+    detail: `Lender's title policy & endorsements (~${fmtPct3(titleRatePct)} of loan)`,
     amount: titleFee,
   });
 
@@ -410,7 +420,7 @@ export function calculateCashToClose(
   const escrowFee = price > 0 ? round2(price * (escrowRatePct / 100) + escrowBase) : 0;
   closingCostLineItems.push({
     label: 'Escrow / Settlement Fees',
-    detail: `Buyer's share (~${escrowRatePct}% of price + $${roundWhole(escrowBase)} base)`,
+    detail: `Buyer's share (~${fmtPct3(escrowRatePct)} of price + $${roundWhole(escrowBase)} base)`,
     amount: escrowFee,
   });
 
@@ -581,10 +591,10 @@ export function evaluatePropertyQualification(
   );
 
   const frontEndDti =
-    qualifyingMonthlyIncome > 0 ? round2((pitia.totalMonthlyPITIA / qualifyingMonthlyIncome) * 100) : 999;
+    qualifyingMonthlyIncome > 0 ? round3((pitia.totalMonthlyPITIA / qualifyingMonthlyIncome) * 100) : 999;
   const backEndDti =
     qualifyingMonthlyIncome > 0
-      ? round2(((pitia.totalMonthlyPITIA + activeMonthlyDebt) / qualifyingMonthlyIncome) * 100)
+      ? round3(((pitia.totalMonthlyPITIA + activeMonthlyDebt) / qualifyingMonthlyIncome) * 100)
       : 999;
 
   const warnDti = Number(guardrails.warnDti) || 43;
@@ -592,7 +602,7 @@ export function evaluatePropertyQualification(
   const hardMaxDti = Number(guardrails.hardMaxDti) || 50;
 
   let dtiStatus: 'green' | 'yellow' | 'orange' | 'red' = 'green';
-  let dtiMessage = `DTI ${backEndDti.toFixed(1)}% (within ${warnDti}% standard guideline)`;
+  let dtiMessage = `DTI ${fmtPct3(backEndDti)} (within ${fmtPct3(warnDti)} standard guideline)`;
 
   if (qualifyingMonthlyIncome <= 0) {
     dtiStatus = 'red';
@@ -601,13 +611,13 @@ export function evaluatePropertyQualification(
     const maxAllowedTotalDebt = qualifyingMonthlyIncome * (hardMaxDti / 100);
     const monthlyOver = roundWhole(pitia.totalMonthlyPITIA + activeMonthlyDebt - maxAllowedTotalDebt);
     dtiStatus = 'red';
-    dtiMessage = `DTI ${backEndDti.toFixed(1)}% exceeds ${hardMaxDti}% max (~$${monthlyOver.toLocaleString()}/mo over)`;
+    dtiMessage = `DTI ${fmtPct3(backEndDti)} exceeds ${fmtPct3(hardMaxDti)} max (~$${monthlyOver.toLocaleString()}/mo over)`;
   } else if (backEndDti > targetMaxDti) {
     dtiStatus = 'orange';
-    dtiMessage = `DTI ${backEndDti.toFixed(1)}% (stretch tier ${targetMaxDti}%–${hardMaxDti}% — LO review needed)`;
+    dtiMessage = `DTI ${fmtPct3(backEndDti)} (stretch tier ${fmtPct3(targetMaxDti)}–${fmtPct3(hardMaxDti)} — LO review needed)`;
   } else if (backEndDti > warnDti) {
     dtiStatus = 'yellow';
-    dtiMessage = `DTI ${backEndDti.toFixed(1)}% (between ${warnDti}%–${targetMaxDti}% target)`;
+    dtiMessage = `DTI ${fmtPct3(backEndDti)} (between ${fmtPct3(warnDti)}–${fmtPct3(targetMaxDti)} target)`;
   }
 
   // Cash to Close check (against Amt Avail for Down Pmt / Cash)

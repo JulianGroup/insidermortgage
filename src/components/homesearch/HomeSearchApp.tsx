@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { NumericFormat } from 'react-number-format';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -48,6 +49,7 @@ import {
   calculateCashToClose,
   calculatePropertyPitia,
   evaluatePropertyQualification,
+  fmtPct3,
   getDefaultEstimatedClosingDate,
   getEffectiveFinancialTotals,
   suggestPropertyTaxRate,
@@ -1149,7 +1151,7 @@ export default function HomeSearchApp() {
                                     ) : (
                                       <XCircle size={10} />
                                     )}
-                                    DTI {item.qual.backEndDti.toFixed(1)}%
+                                    DTI {fmtPct3(item.qual.backEndDti)}
                                   </span>
                                   {!item.qual.passesCashToClose && (
                                     <div style={{ fontSize: '0.68rem', color: '#b91c1c', marginTop: '3px', fontWeight: 600 }}>
@@ -1198,7 +1200,7 @@ export default function HomeSearchApp() {
                           )}
                         </span>
                         <span>
-                          HOA {fmt(prop.hoaDues)} · Tax {prop.propertyTaxRate}%
+                          HOA {fmt(prop.hoaDues)} · Tax {fmtPct3(prop.propertyTaxRate)}
                           {prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)} CFD` : ''}
                         </span>
                       </div>
@@ -1666,15 +1668,15 @@ export default function HomeSearchApp() {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem', fontSize: '0.84rem' }}>
                     <div>Type: <strong>{prog.loanType}</strong></div>
                     <div>Term: <strong>{Math.round(prog.loanTermMonths / 12)} Yr Fixed</strong></div>
-                    <div>Down Payment: <strong>{prog.downPaymentPercent}%</strong></div>
-                    <div>Est. Note Rate: <strong>{prog.noteRate}%</strong></div>
+                    <div>Down Payment: <strong>{fmtPct3(prog.downPaymentPercent)}</strong></div>
+                    <div>Est. Note Rate: <strong>{fmtPct3(prog.noteRate)}</strong></div>
                     <div>Lender Fees: <strong>{fmt(prog.closingCostSchedule?.lenderFees ?? 1295)}</strong></div>
-                    <div>Discount Points: <strong>{prog.closingCostSchedule?.originationPointsPct ?? 0}%</strong></div>
+                    <div>Discount Points: <strong>{fmtPct3(prog.closingCostSchedule?.originationPointsPct ?? 0)}</strong></div>
                     <div>Seller Credit: <strong>{fmt(prog.sellerCredit)}</strong></div>
                   </div>
                   {guard && (
                     <div style={{ marginTop: '0.7rem', paddingTop: '0.6rem', borderTop: '1px dashed #e2e8f0', fontSize: '0.78rem', color: '#475569' }}>
-                      <strong>DTI Guardrails:</strong> Caution &gt;{guard.warnDti}% · Target ≤{guard.targetMaxDti}% · Max {guard.hardMaxDti}%
+                      <strong>DTI Guardrails:</strong> Caution &gt;{fmtPct3(guard.warnDti)} · Target ≤{fmtPct3(guard.targetMaxDti)} · Max {fmtPct3(guard.hardMaxDti)}
                     </div>
                   )}
                 </div>
@@ -1801,13 +1803,19 @@ export default function HomeSearchApp() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>List / Offer Price ($) *</label>
-                <input
-                  type="number"
+                <NumericFormat
                   required
+                  thousandSeparator=","
+                  decimalScale={0}
+                  allowNegative={false}
+                  isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
                   className="hs-input"
                   style={{ fontWeight: 700, fontSize: '1rem', borderColor: '#0468E9' }}
-                  value={propDraft.purchasePrice}
-                  onChange={(e) => setPropDraft({ ...propDraft, purchasePrice: Number(e.target.value) || 0 })}
+                  placeholder="950,000"
+                  value={propDraft.purchasePrice || ''}
+                  onValueChange={(vals) =>
+                    setPropDraft({ ...propDraft, purchasePrice: vals.floatValue || 0 })
+                  }
                 />
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
@@ -1864,7 +1872,7 @@ export default function HomeSearchApp() {
                 <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Est. Tax Rate (%)</label>
                 <input
                   type="number"
-                  step="0.01"
+                  step="0.001"
                   className="hs-input"
                   value={propDraft.propertyTaxRate}
                   onChange={(e) => setPropDraft({ ...propDraft, propertyTaxRate: Number(e.target.value) || 0 })}
@@ -2017,12 +2025,18 @@ export default function HomeSearchApp() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
               <div>
                 <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Target Offer Price ($)</label>
-                <input
-                  type="number"
+                <NumericFormat
                   required
+                  thousandSeparator=","
+                  decimalScale={0}
+                  allowNegative={false}
+                  isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
                   className="hs-input"
-                  value={reqModal.offerPrice}
-                  onChange={(e) => setReqModal({ ...reqModal, offerPrice: Number(e.target.value) || 0 })}
+                  placeholder="950,000"
+                  value={reqModal.offerPrice || ''}
+                  onValueChange={(vals) =>
+                    setReqModal({ ...reqModal, offerPrice: vals.floatValue || 0 })
+                  }
                 />
               </div>
               <div>

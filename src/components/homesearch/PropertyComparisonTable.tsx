@@ -28,6 +28,7 @@ import {
   calculateCashToClose,
   calculatePropertyPitia,
   evaluatePropertyQualification,
+  fmtPct3,
   getEffectiveFinancialTotals,
 } from '../../../lib/homebuyer-engine';
 
@@ -95,7 +96,7 @@ function renderBuyerQualCell(q: QualificationResult) {
           : 'Exceeds Limit'}
       </span>
       <div style={{ fontSize: '0.78rem', color: '#0f172a' }}>
-        <strong>DTI:</strong> {q.backEndDti.toFixed(1)}%
+        <strong>DTI:</strong> {fmtPct3(q.backEndDti)}
       </div>
       <div style={{ fontSize: '0.76rem', color: q.passesCashToClose ? '#15803d' : '#b91c1c' }}>
         <strong>Cash:</strong>{' '}
@@ -399,7 +400,7 @@ export default function PropertyComparisonTable({
                       {prop.sqft ? `${prop.sqft.toLocaleString()} sqft` : '—'}
                     </div>
                     <div style={{ marginTop: '2px' }}>
-                      Tax {prop.propertyTaxRate}%{prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)}/mo CFD` : ''} · HOA{' '}
+                      Tax {fmtPct3(prop.propertyTaxRate)}{prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)}/mo CFD` : ''} · HOA{' '}
                       {fmt(prop.hoaDues)}/mo
                     </div>
                     {prop.listingUrl && (
@@ -419,7 +420,7 @@ export default function PropertyComparisonTable({
               {/* SECTION: MONTHLY PITIA (Selected Program Only) */}
               <tr className="hs-section-row">
                 <td colSpan={computed.length + 1}>
-                  Monthly Housing Cost (PITIA) — {activeProgram.label} ({activeProgram.downPaymentPercent}% dn · {activeProgram.noteRate}%)
+                  Monthly Housing Cost (PITIA) — {activeProgram.label} ({fmtPct3(activeProgram.downPaymentPercent)} dn · {fmtPct3(activeProgram.noteRate)})
                 </td>
               </tr>
 
@@ -434,7 +435,7 @@ export default function PropertyComparisonTable({
                   <td key={prop.id}>
                     <div style={{ fontSize: '0.78rem', color: '#475569', display: 'grid', gap: '2px' }}>
                       <div>
-                        Loan Amount: <strong>{fmt(pitia.finalLoanAmount)}</strong> ({Math.round(pitia.ltv)}% LTV)
+                        Loan Amount: <strong>{fmt(pitia.finalLoanAmount)}</strong> ({fmtPct3(pitia.ltv)} LTV)
                       </div>
                       <div>P&amp;I: <strong>{fmt(pitia.monthlyPI)}</strong></div>
                       <div>
@@ -443,7 +444,7 @@ export default function PropertyComparisonTable({
                       <div>Insurance: <strong>{fmt(pitia.monthlyInsurance)}</strong></div>
                       {pitia.monthlyMI > 0 && (
                         <div>
-                          MI ({pitia.miAnnualFactorPct}%): <strong>{fmt(pitia.monthlyMI)}</strong>
+                          MI ({fmtPct3(pitia.miAnnualFactorPct)}): <strong>{fmt(pitia.monthlyMI)}</strong>
                         </div>
                       )}
                       {pitia.monthlyHOA > 0 && <div>HOA: <strong>{fmt(pitia.monthlyHOA)}</strong></div>}
@@ -481,7 +482,7 @@ export default function PropertyComparisonTable({
                   <td key={prop.id} style={{ fontSize: '0.78rem', color: '#475569' }}>
                     <div style={{ display: 'grid', gap: '4px' }}>
                       <div>
-                        Down Payment ({activeProgram.downPaymentPercent}%): <strong>{fmt(ctc.downPayment)}</strong>
+                        Down Payment ({fmtPct3(activeProgram.downPaymentPercent)}): <strong>{fmt(ctc.downPayment)}</strong>
                       </div>
                       <div>
                         Est. Closing Costs:{' '}

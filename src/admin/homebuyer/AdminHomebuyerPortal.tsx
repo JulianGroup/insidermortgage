@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { NumericFormat } from 'react-number-format';
 import {
   Plus,
   Save,
@@ -55,6 +56,7 @@ import {
   createDefaultProgramB,
   DEFAULT_PREAPPROVAL_CONDITIONS,
   evaluatePropertyQualification,
+  fmtPct3,
   formatHouseholdDisplayName,
   getDefaultEstimatedClosingDate,
   suggestPropertyTaxRate,
@@ -829,7 +831,7 @@ export default function AdminHomebuyerPortal() {
             <label style={labelStyle}>Down Payment (%)</label>
             <input
               type="number"
-              step="0.5"
+              step="0.001"
               style={inputStyle}
               value={prog.downPaymentPercent}
               onChange={(e) => setProg({ downPaymentPercent: Number(e.target.value) || 0 })}
@@ -839,7 +841,7 @@ export default function AdminHomebuyerPortal() {
             <label style={labelStyle}>Note Rate (%)</label>
             <input
               type="number"
-              step="0.125"
+              step="0.001"
               style={inputStyle}
               value={prog.noteRate}
               onChange={(e) => setProg({ noteRate: Number(e.target.value) || 0 })}
@@ -858,7 +860,7 @@ export default function AdminHomebuyerPortal() {
             <label style={labelStyle}>Origination / Discount Pts (%)</label>
             <input
               type="number"
-              step="0.125"
+              step="0.001"
               style={inputStyle}
               value={sched.originationPointsPct}
               onChange={(e) => setSched({ originationPointsPct: Number(e.target.value) || 0 })}
@@ -888,7 +890,7 @@ export default function AdminHomebuyerPortal() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
               <input
                 type="number"
-                step="0.05"
+                step="0.001"
                 style={inputStyle}
                 value={sched.titleRatePct}
                 onChange={(e) => setSched({ titleRatePct: Number(e.target.value) || 0 })}
@@ -896,7 +898,7 @@ export default function AdminHomebuyerPortal() {
               />
               <input
                 type="number"
-                step="0.05"
+                step="0.001"
                 style={inputStyle}
                 value={sched.escrowRatePct}
                 onChange={(e) => setSched({ escrowRatePct: Number(e.target.value) || 0 })}
@@ -937,7 +939,7 @@ export default function AdminHomebuyerPortal() {
               <label style={labelStyle}>Annual MI Factor (% if &lt;20% dn)</label>
               <input
                 type="number"
-                step="0.05"
+                step="0.001"
                 style={inputStyle}
                 value={prog.manualMIFactor ?? 0}
                 onChange={(e) => setProg({ manualMIFactor: Number(e.target.value) || 0 })}
@@ -996,7 +998,7 @@ export default function AdminHomebuyerPortal() {
               <label style={labelStyle}>Caution DTI %</label>
               <input
                 type="number"
-                step="0.5"
+                step="0.001"
                 style={inputStyle}
                 value={guard.warnDti}
                 onChange={(e) => setGuard({ warnDti: Number(e.target.value) || 43 })}
@@ -1006,7 +1008,7 @@ export default function AdminHomebuyerPortal() {
               <label style={labelStyle}>Target Max %</label>
               <input
                 type="number"
-                step="0.5"
+                step="0.001"
                 style={inputStyle}
                 value={guard.targetMaxDti}
                 onChange={(e) => setGuard({ targetMaxDti: Number(e.target.value) || 45 })}
@@ -1016,7 +1018,7 @@ export default function AdminHomebuyerPortal() {
               <label style={labelStyle}>Hard Max %</label>
               <input
                 type="number"
-                step="0.5"
+                step="0.001"
                 style={inputStyle}
                 value={guard.hardMaxDti}
                 onChange={(e) => setGuard({ hardMaxDti: Number(e.target.value) || 50 })}
@@ -1822,19 +1824,25 @@ export default function AdminHomebuyerPortal() {
                     </div>
                     <div>
                       <label style={labelStyle}>Purchase Price ($) *</label>
-                      <input
-                        type="number"
+                      <NumericFormat
                         required
+                        thousandSeparator=","
+                        decimalScale={0}
+                        allowNegative={false}
+                        isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
                         style={inputStyle}
-                        value={propForm.purchasePrice}
-                        onChange={(e) => setPropForm({ ...propForm, purchasePrice: Number(e.target.value) || 0 })}
+                        placeholder="950,000"
+                        value={propForm.purchasePrice || ''}
+                        onValueChange={(vals) =>
+                          setPropForm({ ...propForm, purchasePrice: vals.floatValue || 0 })
+                        }
                       />
                     </div>
                     <div>
                       <label style={labelStyle}>Tax Rate (%)</label>
                       <input
                         type="number"
-                        step="0.01"
+                        step="0.001"
                         style={inputStyle}
                         value={propForm.propertyTaxRate}
                         onChange={(e) => setPropForm({ ...propForm, propertyTaxRate: Number(e.target.value) || 0 })}
@@ -1947,7 +1955,7 @@ export default function AdminHomebuyerPortal() {
                             </span>
                           </div>
                           <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '3px' }}>
-                            {[p.city, p.state, p.zip].filter(Boolean).join(', ')} · Tax {p.propertyTaxRate}%
+                            {[p.city, p.state, p.zip].filter(Boolean).join(', ')} · Tax {fmtPct3(p.propertyTaxRate)}
                             {p.melloRoosMonthly > 0 ? ` + $${p.melloRoosMonthly}/mo Mello-Roos` : ''} · HOA ${p.hoaDues}/mo
                             {p.commuteSummary ? ` · Monthly Commute: ${p.commuteSummary.totalMonthlyHours} hrs/mo` : ''}
                           </div>
@@ -2031,7 +2039,7 @@ export default function AdminHomebuyerPortal() {
                               </div>
                               <div>
                                 <div style={{ color: '#64748b', fontSize: '0.7rem' }}>Back-End DTI</div>
-                                <strong>{q.backEndDti.toFixed(1)}%</strong>
+                                <strong>{fmtPct3(q.backEndDti)}</strong>
                               </div>
                             </div>
                             <div style={{ fontSize: '0.75rem', color: b.text, marginTop: '0.45rem' }}>

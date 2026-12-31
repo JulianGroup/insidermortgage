@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { pdf } from '@react-pdf/renderer';
+import { NumericFormat } from 'react-number-format';
 import { Eye, Download, Share2, X, FileText, Upload, Trash2 } from 'lucide-react';
 import type {
   BankStatementAttachment,
@@ -15,6 +16,7 @@ import {
   calculatePropertyPitia,
   DEFAULT_PREAPPROVAL_CONDITIONS,
   evaluatePropertyQualification,
+  fmtPct3,
 } from '../../../lib/homebuyer-engine';
 import { PreApprovalPDF } from '../../components/workspace/PreApprovalPDF';
 import { buildAcrobatSafePdf } from '../../lib/pdfUtils';
@@ -271,7 +273,7 @@ export default function PreApprovalLetterModal({
             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0468E9' }}>PROGRAM A</div>
             <div style={{ fontWeight: 600, color: '#0f172a' }}>{workspace.programA.label}</div>
             <div style={{ fontSize: '0.8rem', color: '#475569' }}>
-              {workspace.programA.downPaymentPercent}% down · {workspace.programA.noteRate}%
+              {fmtPct3(workspace.programA.downPaymentPercent)} down · {fmtPct3(workspace.programA.noteRate)}
             </div>
           </button>
 
@@ -290,7 +292,7 @@ export default function PreApprovalLetterModal({
             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0468E9' }}>PROGRAM B</div>
             <div style={{ fontWeight: 600, color: '#0f172a' }}>{workspace.programB.label}</div>
             <div style={{ fontSize: '0.8rem', color: '#475569' }}>
-              {workspace.programB.downPaymentPercent}% down · {workspace.programB.noteRate}%
+              {fmtPct3(workspace.programB.downPaymentPercent)} down · {fmtPct3(workspace.programB.noteRate)}
             </div>
           </button>
         </div>
@@ -310,7 +312,7 @@ export default function PreApprovalLetterModal({
         >
           <div>
             <div style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>
-              Loan Amount ({Math.round(pitia.ltv)}% LTV)
+              Loan Amount ({fmtPct3(pitia.ltv)} LTV)
             </div>
             <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>
               ${Math.round(pitia.finalLoanAmount).toLocaleString()}
@@ -348,7 +350,7 @@ export default function PreApprovalLetterModal({
                     : '#b91c1c',
               }}
             >
-              {qual.backEndDti.toFixed(1)}% ({qual.overallLevel.toUpperCase()})
+              {fmtPct3(qual.backEndDti)} ({qual.overallLevel.toUpperCase()})
             </div>
           </div>
         </div>
@@ -357,10 +359,14 @@ export default function PreApprovalLetterModal({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
           <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600 }}>
             Offer / Purchase Price ($)
-            <input
-              type="number"
-              value={purchasePrice}
-              onChange={(e) => setPurchasePrice(Number(e.target.value) || 0)}
+            <NumericFormat
+              thousandSeparator=","
+              decimalScale={0}
+              allowNegative={false}
+              isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
+              value={purchasePrice || ''}
+              onValueChange={(vals) => setPurchasePrice(vals.floatValue || 0)}
+              placeholder="950,000"
               style={{
                 width: '100%',
                 marginTop: '4px',

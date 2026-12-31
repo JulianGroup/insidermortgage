@@ -183,7 +183,6 @@ export default function AdminHomebuyerPortal() {
   const [requests, setRequests] = useState<PreApprovalRequest[]>([]);
   const [activeTab, setActiveTab] = useState<'access' | 'financials' | 'programs' | 'properties' | 'requests'>('access');
   const [manualFinancialsMode, setManualFinancialsMode] = useState(false);
-  const [showCrmBuyerPicker, setShowCrmBuyerPicker] = useState(false);
   const [showCrmAgentPicker, setShowCrmAgentPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
@@ -317,7 +316,6 @@ export default function AdminHomebuyerPortal() {
             setBuyerEmailsText(emails.join(', '));
             setProperties([]);
             setManualFinancialsMode(false);
-            setShowCrmBuyerPicker(false);
             setShowCrmAgentPicker(false);
             setActiveTab('access');
             return;
@@ -358,7 +356,6 @@ export default function AdminHomebuyerPortal() {
     setBuyerEmailsText((ws.buyerEmails || []).join(', '));
     setSaveMsg('');
     setManualFinancialsMode(!ws.crmContactId);
-    setShowCrmBuyerPicker(!ws.crmContactId);
     setShowCrmAgentPicker(false);
     const [fin, privNotes] = await Promise.all([
       getWorkspaceFinancials(ws.id),
@@ -406,7 +403,6 @@ export default function AdminHomebuyerPortal() {
     setBuyerEmailsText('');
     setProperties([]);
     setManualFinancialsMode(true);
-    setShowCrmBuyerPicker(true);
     setShowCrmAgentPicker(false);
     setActiveTab('access');
     setSaveMsg('');
@@ -910,7 +906,6 @@ export default function AdminHomebuyerPortal() {
     });
     setBuyerEmailsText(emails.join(', '));
     setCrmBuyerSearch('');
-    setShowCrmBuyerPicker(false);
     setManualFinancialsMode(false);
   };
 
@@ -1836,13 +1831,6 @@ export default function AdminHomebuyerPortal() {
                         >
                           Open Contact ↗
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => setShowCrmBuyerPicker((v) => !v)}
-                          style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.75rem', fontWeight: 600, color: '#64748b', cursor: 'pointer', textDecoration: 'underline' }}
-                        >
-                          {showCrmBuyerPicker ? 'Hide Search' : 'Change Buyer'}
-                        </button>
                       </>
                     ) : (
                       <span style={{ fontSize: '0.74rem', color: '#475569', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -1852,8 +1840,8 @@ export default function AdminHomebuyerPortal() {
                   </div>
                 </div>
 
-                {/* CRM Buyer Picker — Hidden once linked unless "Change Buyer" is clicked */}
-                {crmEntries.length > 0 && (!draftWs.crmContactId || showCrmBuyerPicker) && (
+                {/* CRM Buyer Picker — Only shown when workspace is not yet linked to Insider CRM */}
+                {crmEntries.length > 0 && !draftWs.crmContactId && (
                   <div
                     style={{
                       marginBottom: '0.95rem',

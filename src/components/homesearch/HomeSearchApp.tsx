@@ -23,10 +23,6 @@ import {
   ExternalLink,
   MessageSquare,
   FileText,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  Clock,
   Trash2,
   X,
   RefreshCw,
@@ -47,8 +43,6 @@ import type {
 } from '../../../lib/homebuyer-types';
 import {
   buildPropertyCommuteSummary,
-  calculateCashToClose,
-  calculatePropertyPitia,
   evaluatePropertyQualification,
   fmtPct3,
   formatDownPaymentLabel,
@@ -1206,205 +1200,85 @@ export default function HomeSearchApp() {
                 </button>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '0.9rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                 {properties.map((prop) => {
-                  const privateDebtsPayoff = role === 'buyer' && effectiveTotals ? effectiveTotals.debtsToBePaidOffAtClosing : 0;
-                  const pitiaA = calculatePropertyPitia(prop, workspace.programA);
-                  const ctcA = calculateCashToClose(prop, workspace.programA, pitiaA, estimatedClosingDate, privateDebtsPayoff);
-                  const pitiaB = calculatePropertyPitia(prop, workspace.programB);
-                  const ctcB = calculateCashToClose(prop, workspace.programB, pitiaB, estimatedClosingDate, privateDebtsPayoff);
-                  const qualA =
-                    role === 'buyer' && financials
-                      ? evaluatePropertyQualification('A', prop, workspace.programA, financials.programAGuardrails, financials, estimatedClosingDate)
-                      : null;
-                  const qualB =
-                    role === 'buyer' && financials
-                      ? evaluatePropertyQualification('B', prop, workspace.programB, financials.programBGuardrails, financials, estimatedClosingDate)
-                      : null;
-
                   const notesOpen = expandedNotesId === prop.id;
                   const canDelete = role === 'buyer' || prop.addedByRole === 'agent';
 
                   return (
-                    <div key={prop.id} className="hs-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                      {/* Card Header */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '1rem', color: '#060A2D' }}>{prop.address}</div>
-                          <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                            {[prop.city, prop.state, prop.zip].filter(Boolean).join(', ')}
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '5px', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0468E9' }}>
-                              {fmt(prop.purchasePrice)}
-                            </span>
-                            {prop.verifiedByLo && (
-                              <span
-                                className="hs-pill hs-pill-green"
-                                title="Property taxes, Mello-Roos, HOA & insurance estimates verified by your Loan Officer"
-                              >
-                                <ShieldCheck size={11} /> LO Verified
-                              </span>
-                            )}
-                            {prop.addedByRole === 'agent' && (
-                              <span className="hs-pill hs-pill-blue">Added by Agent</span>
-                            )}
-                          </div>
-                        </div>
-
-                        <label
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            fontSize: '0.76rem',
-                            fontWeight: 700,
-                            color: prop.selectedForCompare ? '#0468E9' : '#64748b',
-                            background: prop.selectedForCompare ? '#eff6ff' : '#f8fafc',
-                            border: `1px solid ${prop.selectedForCompare ? '#93c5fd' : '#e2e8f0'}`,
-                            padding: '4px 9px',
-                            borderRadius: '999px',
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={prop.selectedForCompare}
-                            onChange={() => handleToggleCompare(prop)}
-                          />
-                          Compare
-                        </label>
-                      </div>
-
-                      {/* Side-by-Side Program A & Program B Mini Cards */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
-                        {[
-                          {
-                            key: 'A' as const,
-                            label: workspace.programA.label,
-                            pitia: pitiaA,
-                            ctc: ctcA,
-                            qual: qualA,
-                            safeFit: prop.safeFitStatus?.programA,
-                            accent: '#0468E9',
-                          },
-                          {
-                            key: 'B' as const,
-                            label: workspace.programB.label,
-                            pitia: pitiaB,
-                            ctc: ctcB,
-                            qual: qualB,
-                            safeFit: prop.safeFitStatus?.programB,
-                            accent: '#060A2D',
-                          },
-                        ].map((item) => (
-                          <div
-                            key={item.key}
+                    <div
+                      key={prop.id}
+                      className="hs-card"
+                      style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', padding: '0.9rem 1.05rem' }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '0.85rem',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        {/* Left: Compare Checkbox + Address + Purchase Price */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap', minWidth: '240px', flex: '1 1 280px' }}>
+                          <label
                             style={{
-                              background: '#f8fafc',
-                              border: '1px solid #e2e8f0',
-                              borderTop: `3px solid ${item.accent}`,
-                              borderRadius: '10px',
-                              padding: '0.6rem',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              fontSize: '0.76rem',
+                              fontWeight: 700,
+                              color: prop.selectedForCompare ? '#0468E9' : '#64748b',
+                              background: prop.selectedForCompare ? '#eff6ff' : '#f8fafc',
+                              border: `1px solid ${prop.selectedForCompare ? '#93c5fd' : '#e2e8f0'}`,
+                              padding: '5px 10px',
+                              borderRadius: '999px',
+                              cursor: 'pointer',
+                              flexShrink: 0,
                             }}
                           >
-                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: item.accent }}>
-                              PROG {item.key}
-                            </div>
-                            <div style={{ fontSize: '0.74rem', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {item.label}
-                            </div>
-                            <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#060A2D', marginTop: '4px' }}>
-                              {fmt(item.pitia.totalMonthlyPITIA)}
-                              <span style={{ fontSize: '0.7rem', fontWeight: 500, color: '#64748b' }}>/mo</span>
-                            </div>
-                            <div style={{ fontSize: '0.74rem', color: '#475569', marginTop: '2px' }}>
-                              Cash: <strong>{fmt(item.ctc.totalCashToClose)}</strong>
-                            </div>
+                            <input
+                              type="checkbox"
+                              checked={prop.selectedForCompare}
+                              onChange={() => handleToggleCompare(prop)}
+                            />
+                            Compare
+                          </label>
 
-                            {/* Buyer sees full DTI/Cash/Reserves status; Agent sees Safe Fit badge only */}
-                            <div style={{ marginTop: '6px' }}>
-                              {role === 'buyer' && item.qual ? (
-                                <>
-                                  <span
-                                    className={`hs-pill ${
-                                      item.qual.overallLevel === 'fits'
-                                        ? 'hs-pill-green'
-                                        : item.qual.overallLevel === 'review'
-                                        ? 'hs-pill-amber'
-                                        : 'hs-pill-red'
-                                    }`}
-                                    style={{ fontSize: '0.66rem' }}
-                                  >
-                                    {item.qual.overallLevel === 'fits' ? (
-                                      <CheckCircle2 size={10} />
-                                    ) : item.qual.overallLevel === 'review' ? (
-                                      <AlertTriangle size={10} />
-                                    ) : (
-                                      <XCircle size={10} />
-                                    )}
-                                    DTI {fmtPct3(item.qual.backEndDti)}
-                                  </span>
-                                  {!item.qual.passesCashToClose && (
-                                    <div style={{ fontSize: '0.68rem', color: '#b91c1c', marginTop: '3px', fontWeight: 600 }}>
-                                      Short {fmt(Math.abs(item.qual.cashSurplusOrShortfall))} cash
-                                    </div>
-                                  )}
-                                  {item.qual.passesCashToClose && !item.qual.passesReserves && (
-                                    <div style={{ fontSize: '0.68rem', color: '#b91c1c', marginTop: '3px', fontWeight: 600 }}>
-                                      Short {fmt(Math.abs(item.qual.reservesSurplusOrShortfall))} reserves
-                                    </div>
-                                  )}
-                                </>
-                              ) : (
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                              <strong style={{ fontSize: '0.98rem', color: '#060A2D' }}>{prop.address}</strong>
+                              <span style={{ fontWeight: 800, fontSize: '1rem', color: '#0468E9' }}>
+                                {fmt(prop.purchasePrice)}
+                              </span>
+                              {prop.verifiedByLo && (
                                 <span
-                                  className={`hs-pill ${
-                                    item.safeFit === 'fits'
-                                      ? 'hs-pill-green'
-                                      : item.safeFit === 'review'
-                                      ? 'hs-pill-amber'
-                                      : item.safeFit === 'exceeds'
-                                      ? 'hs-pill-red'
-                                      : 'hs-pill-slate'
-                                  }`}
-                                  style={{ fontSize: '0.66rem' }}
+                                  className="hs-pill hs-pill-green"
+                                  style={{ fontSize: '0.68rem' }}
+                                  title="Property taxes, Mello-Roos, HOA & insurance estimates verified by your Loan Officer"
                                 >
-                                  {item.safeFit === 'fits'
-                                    ? 'Fits Guidelines'
-                                    : item.safeFit === 'review' || item.safeFit === 'exceeds'
-                                    ? 'Check w/ Rakesh'
-                                    : 'Pending Review'}
+                                  <ShieldCheck size={11} /> LO Verified
+                                </span>
+                              )}
+                              {prop.addedByRole === 'agent' && (
+                                <span className="hs-pill hs-pill-blue" style={{ fontSize: '0.68rem' }}>
+                                  Added by Agent
                                 </span>
                               )}
                             </div>
+                            <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '1px' }}>
+                              {[prop.city, prop.state, prop.zip].filter(Boolean).join(', ')}
+                            </div>
                           </div>
-                        ))}
-                      </div>
+                        </div>
 
-                      {/* Commute & Property Details Strip */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: '#475569', flexWrap: 'wrap', gap: '0.4rem' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Clock size={13} color="#0468E9" />
-                          {prop.commuteSummary && prop.commuteSummary.totalMonthlyHours > 0 ? (
-                            <strong>{prop.commuteSummary.totalMonthlyHours.toFixed(1)} hrs/mo commute</strong>
-                          ) : (
-                            <span>Commute not set</span>
-                          )}
-                        </span>
-                        <span>
-                          {prop.isAttachedCondo ? 'Attached Condo · ' : ''}HOA {fmt(prop.hoaDues)} · Tax {fmtPct3(prop.propertyTaxRate)}
-                          {prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)} CFD` : ''}
-                        </span>
-                      </div>
-
-                      {/* Card Footer Actions */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', borderTop: '1px solid #eef2f6', paddingTop: '0.65rem' }}>
-                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        {/* Right: Actions (Edit, Notes, Listing, Request Pre-Approval Letter, Delete) */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                           <button
                             type="button"
                             className="hs-btn-outline"
-                            style={{ padding: '0.38rem 0.65rem', fontSize: '0.76rem' }}
+                            style={{ padding: '0.4rem 0.7rem', fontSize: '0.78rem' }}
                             onClick={() => openEditPropertyModal(prop)}
                           >
                             <Pencil size={13} /> Edit
@@ -1412,7 +1286,7 @@ export default function HomeSearchApp() {
                           <button
                             type="button"
                             className="hs-btn-outline"
-                            style={{ padding: '0.38rem 0.65rem', fontSize: '0.76rem' }}
+                            style={{ padding: '0.4rem 0.7rem', fontSize: '0.78rem' }}
                             onClick={() => setExpandedNotesId(notesOpen ? null : prop.id)}
                           >
                             <MessageSquare size={13} /> Notes ({prop.notes?.length || 0})
@@ -1423,38 +1297,46 @@ export default function HomeSearchApp() {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="hs-btn-outline"
-                              style={{ padding: '0.38rem 0.65rem', fontSize: '0.76rem' }}
+                              style={{ padding: '0.4rem 0.7rem', fontSize: '0.78rem' }}
                             >
                               <ExternalLink size={13} /> Listing
                             </a>
                           )}
+                          <button
+                            type="button"
+                            className="hs-btn-dark"
+                            style={{ padding: '0.42rem 0.8rem', fontSize: '0.78rem' }}
+                            onClick={() =>
+                              setReqModal({
+                                property: prop,
+                                programKey: 'A',
+                                offerPrice: prop.purchasePrice,
+                                note: '',
+                              })
+                            }
+                          >
+                            <FileText size={13} /> Request Pre-Approval Letter
+                          </button>
                           {canDelete && (
                             <button
                               type="button"
                               onClick={() => handleDeleteProperty(prop)}
-                              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px' }}
+                              style={{
+                                background: '#fef2f2',
+                                border: '1px solid #fecaca',
+                                borderRadius: '8px',
+                                color: '#dc2626',
+                                cursor: 'pointer',
+                                padding: '0.4rem 0.5rem',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                              }}
                               title="Remove property"
                             >
                               <Trash2 size={14} />
                             </button>
                           )}
                         </div>
-
-                        <button
-                          type="button"
-                          className="hs-btn-dark"
-                          style={{ padding: '0.4rem 0.72rem', fontSize: '0.75rem' }}
-                          onClick={() =>
-                            setReqModal({
-                              property: prop,
-                              programKey: 'A',
-                              offerPrice: prop.purchasePrice,
-                              note: '',
-                            })
-                          }
-                        >
-                          <FileText size={13} /> Request Letter
-                        </button>
                       </div>
 
                       {/* Expandable Property Notes Section */}
@@ -1937,7 +1819,7 @@ export default function HomeSearchApp() {
               </h3>
               {requests.length === 0 ? (
                 <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>
-                  No Pre-Approval Letter requests submitted yet. Tap <strong>Request Letter</strong> on any shortlisted home when ready to make an offer.
+                  No Pre-Approval Letter requests submitted yet. Tap <strong>Request Pre-Approval Letter</strong> on any shortlisted home when ready to make an offer.
                 </p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>

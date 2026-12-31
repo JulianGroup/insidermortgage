@@ -24,6 +24,7 @@ import {
   Search,
   UserPlus,
   Users,
+  Eye,
 } from 'lucide-react';
 import { useAdminAuth } from '../AuthContext';
 import { getCountyTaxLookupUrl, lookupParcelNumber } from '../../lib/parcelLookup';
@@ -1488,6 +1489,29 @@ export default function AdminHomebuyerPortal() {
         </div>
 
         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          {draftWs?.id && (
+            <a
+              href={`/homesearch/?id=${encodeURIComponent(draftWs.id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '0.6rem 1rem',
+                borderRadius: '8px',
+                border: '1px solid #0468E9',
+                background: '#eff6ff',
+                color: '#0468E9',
+                fontWeight: 700,
+                textDecoration: 'none',
+                fontSize: '0.85rem',
+              }}
+              title="Open this buyer's live HomeSearch pages to walk through with them"
+            >
+              <Eye size={15} /> Open Buyer View <ExternalLink size={13} />
+            </a>
+          )}
           <button
             type="button"
             onClick={handleCopyPortalLink}

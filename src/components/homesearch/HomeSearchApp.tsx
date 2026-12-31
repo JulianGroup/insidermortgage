@@ -204,9 +204,14 @@ export default function HomeSearchApp() {
         if (list.length > 0) {
           const urlParams = new URLSearchParams(window.location.search);
           const requestedId = urlParams.get('id');
+          const requestedView = urlParams.get('view');
           const initial = list.find((w) => w.id === requestedId) || list[0];
           setActiveWsId(initial.id);
-          setRole(initial.userRole);
+          if (isOwnerEmail && (requestedView === 'agent' || requestedView === 'buyer')) {
+            setRole(requestedView);
+          } else {
+            setRole(initial.userRole);
+          }
         } else {
           setActiveWsId(null);
         }
@@ -1049,6 +1054,43 @@ export default function HomeSearchApp() {
               >
                 Demo: {demoRole === 'buyer' ? 'Buyer' : 'Agent'} (Switch)
               </button>
+            )}
+
+            {/* Loan Officer Live Preview Controls (Buyer vs Agent switch + back to LO Desk) */}
+            {!demoRole && isOwnerEmail && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setRole(role === 'buyer' ? 'agent' : 'buyer')}
+                  style={{
+                    background: '#EFB51E',
+                    color: '#060A2D',
+                    border: 'none',
+                    borderRadius: '999px',
+                    padding: '0.32rem 0.7rem',
+                    fontSize: '0.73rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                  title="Switch between the Homebuyer's view and the Real Estate Agent's privacy-filtered view"
+                >
+                  LO Preview: {role === 'buyer' ? 'Buyer' : 'Agent'} (Switch)
+                </button>
+                <Link
+                  href="/admin/homebuyer-portal/"
+                  style={{
+                    background: 'rgba(255,255,255,0.14)',
+                    color: '#fff',
+                    borderRadius: '8px',
+                    padding: '0.34rem 0.65rem',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
+                >
+                  ← LO Desk
+                </Link>
+              </>
             )}
 
             <span

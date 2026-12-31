@@ -17,6 +17,7 @@ import {
   DEFAULT_PREAPPROVAL_CONDITIONS,
   evaluatePropertyQualification,
   fmtPct3,
+  formatDownPaymentLabel,
 } from '../../../lib/homebuyer-engine';
 import { PreApprovalPDF } from '../../components/workspace/PreApprovalPDF';
 import { buildAcrobatSafePdf } from '../../lib/pdfUtils';
@@ -273,7 +274,8 @@ export default function PreApprovalLetterModal({
             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0468E9' }}>PROGRAM A</div>
             <div style={{ fontWeight: 600, color: '#0f172a' }}>{workspace.programA.label}</div>
             <div style={{ fontSize: '0.8rem', color: '#475569' }}>
-              {fmtPct3(workspace.programA.downPaymentPercent)} down · {fmtPct3(workspace.programA.noteRate)}
+              {formatDownPaymentLabel(workspace.programA)} down · {fmtPct3(workspace.programA.noteRate)}
+              {workspace.programA.noteRateUpdatedAt ? ` (${workspace.programA.noteRateUpdatedAt})` : ''}
             </div>
           </button>
 
@@ -292,7 +294,8 @@ export default function PreApprovalLetterModal({
             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0468E9' }}>PROGRAM B</div>
             <div style={{ fontWeight: 600, color: '#0f172a' }}>{workspace.programB.label}</div>
             <div style={{ fontSize: '0.8rem', color: '#475569' }}>
-              {fmtPct3(workspace.programB.downPaymentPercent)} down · {fmtPct3(workspace.programB.noteRate)}
+              {formatDownPaymentLabel(workspace.programB)} down · {fmtPct3(workspace.programB.noteRate)}
+              {workspace.programB.noteRateUpdatedAt ? ` (${workspace.programB.noteRateUpdatedAt})` : ''}
             </div>
           </button>
         </div>

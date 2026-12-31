@@ -29,6 +29,7 @@ import {
   calculatePropertyPitia,
   evaluatePropertyQualification,
   fmtPct3,
+  formatDownPaymentLabel,
   getEffectiveFinancialTotals,
 } from '../../../lib/homebuyer-engine';
 
@@ -420,7 +421,8 @@ export default function PropertyComparisonTable({
               {/* SECTION: MONTHLY PITIA (Selected Program Only) */}
               <tr className="hs-section-row">
                 <td colSpan={computed.length + 1}>
-                  Monthly Housing Cost (PITIA) — {activeProgram.label} ({fmtPct3(activeProgram.downPaymentPercent)} dn · {fmtPct3(activeProgram.noteRate)})
+                  Monthly Housing Cost (PITIA) — {activeProgram.label} ({formatDownPaymentLabel(activeProgram)} dn · {fmtPct3(activeProgram.noteRate)}
+                  {activeProgram.noteRateUpdatedAt ? ` as of ${activeProgram.noteRateUpdatedAt}` : ''})
                 </td>
               </tr>
 
@@ -488,7 +490,11 @@ export default function PropertyComparisonTable({
                   <td key={prop.id} style={{ fontSize: '0.78rem', color: '#475569' }}>
                     <div style={{ display: 'grid', gap: '4px' }}>
                       <div>
-                        Down Payment ({fmtPct3(activeProgram.downPaymentPercent)}): <strong>{fmt(ctc.downPayment)}</strong>
+                        Down Payment (
+                        {activeProgram.downPaymentMode === 'fixed_amount' && prop.purchasePrice > 0
+                          ? fmtPct3((ctc.downPayment / prop.purchasePrice) * 100)
+                          : fmtPct3(activeProgram.downPaymentPercent)}
+                        ): <strong>{fmt(ctc.downPayment)}</strong>
                       </div>
                       <div>
                         Est. Closing Costs:{' '}

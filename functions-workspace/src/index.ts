@@ -32,8 +32,15 @@ function calcSafeFitForProgram(property: any, program: any, guardrails: any, fin
   const price = Math.max(0, Number(property.purchasePrice) || 0);
   if (price <= 0) return 'pending';
 
-  const dpPct = Math.min(100, Math.max(0, Number(program.downPaymentPercent) || 0));
-  const downPayment = price * (dpPct / 100);
+  let downPayment = 0;
+  let dpPct = 0;
+  if (program.downPaymentMode === 'fixed_amount') {
+    downPayment = Math.min(price, Math.max(0, Number(program.downPaymentAmount) || 0));
+    dpPct = price > 0 ? (downPayment / price) * 100 : 0;
+  } else {
+    dpPct = Math.min(100, Math.max(0, Number(program.downPaymentPercent) || 0));
+    downPayment = price * (dpPct / 100);
+  }
   const baseLoan = Math.max(0, price - downPayment);
 
   let upfrontFee = 0;

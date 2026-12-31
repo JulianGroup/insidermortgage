@@ -31,7 +31,10 @@ export interface LoanProgramTerms {
   loanType: LoanType;
   loanTermMonths: LoanTermMonths;
   noteRate: number; // Annual % (e.g., 6.375)
-  downPaymentPercent: number; // e.g., 20 or 3.5
+  noteRateUpdatedAt?: string; // YYYY-MM-DD auto-stamped whenever LO edits noteRate (visible to LO & Buyer/Agent)
+  downPaymentMode?: 'percent' | 'fixed_amount'; // Default 'percent'
+  downPaymentPercent: number; // Used when downPaymentMode !== 'fixed_amount' (e.g., 20 or 3.5)
+  downPaymentAmount?: number; // Used when downPaymentMode === 'fixed_amount' (e.g., 200000)
   closingCostPercent: number; // Legacy fallback if closingCostSchedule is omitted
   fixedClosingCosts: number; // Legacy fallback if closingCostSchedule is omitted
   closingCostSchedule?: ClosingCostSchedule; // Itemized lender, title, escrow, appraisal, HOA cert
@@ -167,6 +170,19 @@ export interface PreApprovalDefaults {
  * STRICTLY PRIVATE document: buyerFinancials/{workspaceId}
  * Readable ONLY by Loan Officers and the invited Buyer(s). DENIED to Agents.
  */
+/**
+ * STRICTLY LO-ONLY private quote/pricing notes: loPrivateNotes/{workspaceId}
+ * Readable and writable ONLY by Loan Officers (hidden from BOTH Buyers and Agents).
+ */
+export interface LoPrivateNotesDoc {
+  workspaceId: string;
+  programANote: string; // Lender, promotion, lock notes for Program A
+  programBNote: string; // Lender, promotion, lock notes for Program B
+  generalNote: string; // General LO underwriting / quote notes
+  updatedAt: string;
+  updatedBy?: string;
+}
+
 export interface BuyerFinancials {
   workspaceId: string;
   borrowers: WorkspaceBorrower[];

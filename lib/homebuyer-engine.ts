@@ -249,6 +249,14 @@ export function calculateFinancedUpfrontFee(
   return 0;
 }
 
+/** Format a program's down payment configuration cleanly for UI display */
+export function formatDownPaymentLabel(program: LoanProgramTerms): string {
+  if (program.downPaymentMode === 'fixed_amount') {
+    return `$${roundWhole(Number(program.downPaymentAmount) || 0).toLocaleString('en-US')} fixed`;
+  }
+  return fmtPct3(program.downPaymentPercent);
+}
+
 /**
  * Compute monthly PITIA breakdown for a property + loan program.
  * Safe for both Buyer, LO, and Agent (uses zero private borrower financial data).
@@ -261,8 +269,13 @@ export function calculatePropertyPitia(
   program: LoanProgramTerms
 ): PitiaBreakdown {
   const price = Math.max(0, Number(property.purchasePrice) || 0);
-  const dpPct = Math.min(100, Math.max(0, Number(program.downPaymentPercent) || 0));
-  const downPaymentDollars = round2(price * (dpPct / 100));
+  let downPaymentDollars = 0;
+  if (program.downPaymentMode === 'fixed_amount') {
+    downPaymentDollars = Math.min(price, Math.max(0, round2(Number(program.downPaymentAmount) || 0)));
+  } else {
+    const dpPct = Math.min(100, Math.max(0, Number(program.downPaymentPercent) || 0));
+    downPaymentDollars = round2(price * (dpPct / 100));
+  }
   const baseLoanAmount = Math.max(0, round2(price - downPaymentDollars));
 
   const financedUpfrontFee = calculateFinancedUpfrontFee(price, baseLoanAmount, program);
@@ -756,12 +769,16 @@ export function buildPropertyCommuteSummary(
 
 /** Sensible default templates for LO creating a new buyer workspace */
 export function createDefaultProgramA(): LoanProgramTerms {
+  const today = new Date().toISOString().slice(0, 10);
   return {
     label: 'Conventional 20% Down',
     loanType: 'Conventional',
     loanTermMonths: 360,
     noteRate: 6.375,
+    noteRateUpdatedAt: today,
+    downPaymentMode: 'percent',
     downPaymentPercent: 20,
+    downPaymentAmount: 200000,
     closingCostPercent: 0.75,
     fixedClosingCosts: 2500,
     closingCostSchedule: createDefaultClosingCostSchedule(),
@@ -775,12 +792,16 @@ export function createDefaultProgramA(): LoanProgramTerms {
 }
 
 export function createDefaultProgramB(): LoanProgramTerms {
+  const today = new Date().toISOString().slice(0, 10);
   return {
     label: 'Conventional 10% Down',
     loanType: 'Conventional',
     loanTermMonths: 360,
     noteRate: 6.375,
+    noteRateUpdatedAt: today,
+    downPaymentMode: 'percent',
     downPaymentPercent: 10,
+    downPaymentAmount: 100000,
     closingCostPercent: 0.75,
     fixedClosingCosts: 2500,
     closingCostSchedule: createDefaultClosingCostSchedule(),

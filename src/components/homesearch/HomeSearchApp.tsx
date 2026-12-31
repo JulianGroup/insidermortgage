@@ -50,6 +50,7 @@ import {
   calculatePropertyPitia,
   evaluatePropertyQualification,
   fmtPct3,
+  formatDownPaymentLabel,
   getDefaultEstimatedClosingDate,
   getEffectiveFinancialTotals,
   suggestPropertyTaxRate,
@@ -1795,8 +1796,15 @@ export default function HomeSearchApp() {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem', fontSize: '0.84rem' }}>
                     <div>Type: <strong>{prog.loanType}</strong></div>
                     <div>Term: <strong>{Math.round(prog.loanTermMonths / 12)} Yr Fixed</strong></div>
-                    <div>Down Payment: <strong>{fmtPct3(prog.downPaymentPercent)}</strong></div>
-                    <div>Est. Note Rate: <strong>{fmtPct3(prog.noteRate)}</strong></div>
+                    <div>Down Payment: <strong>{formatDownPaymentLabel(prog)}</strong></div>
+                    <div>
+                      Est. Note Rate: <strong>{fmtPct3(prog.noteRate)}</strong>
+                      {prog.noteRateUpdatedAt && (
+                        <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', fontWeight: 500 }}>
+                          Rate as of {prog.noteRateUpdatedAt}
+                        </span>
+                      )}
+                    </div>
                     <div>Lender Fees: <strong>{fmt(prog.closingCostSchedule?.lenderFees ?? 1295)}</strong></div>
                     <div>Discount Points: <strong>{fmtPct3(prog.closingCostSchedule?.originationPointsPct ?? 0)}</strong></div>
                     <div>

@@ -173,6 +173,12 @@ service cloud.firestore {
       allow write: if isHomeSearchLO();
     }
 
+    // STRICTLY LO-ONLY Private Quote / Lender / Promotion Notes.
+    // Hidden from BOTH Buyers and Real Estate Agents.
+    match /loPrivateNotes/{workspaceId} {
+      allow read, write: if isHomeSearchLO();
+    }
+
     // Option A (LO-Controlled) Pre-Approval Letter Requests
     match /preApprovalRequests/{requestId} {
       allow create: if isHomeSearchLO()

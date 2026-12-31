@@ -77,6 +77,29 @@ describe('Homebuyer Engine', () => {
     expect(pitia.totalMonthlyPITIA).toBeCloseTo(6615.96, 1);
   });
 
+  it('supports fixed-dollar down payment mode and computes resulting LTV and MI accurately', () => {
+    const fixedProgram: LoanProgramTerms = {
+      ...createDefaultProgramA(),
+      downPaymentMode: 'fixed_amount',
+      downPaymentAmount: 250000,
+    };
+    const pitia = calculatePropertyPitia(sampleProperty, fixedProgram);
+    expect(pitia.downPaymentDollars).toBe(250000);
+    expect(pitia.baseLoanAmount).toBe(750000);
+    expect(pitia.ltv).toBe(75);
+    expect(pitia.monthlyMI).toBe(0);
+
+    // $150,000 fixed down on $1M => 85% LTV => triggers PMI
+    const lowFixed = calculatePropertyPitia(sampleProperty, {
+      ...fixedProgram,
+      downPaymentAmount: 150000,
+      manualMIFactor: 0.35,
+    });
+    expect(lowFixed.downPaymentDollars).toBe(150000);
+    expect(lowFixed.ltv).toBe(85);
+    expect(lowFixed.monthlyMI).toBeCloseTo((850000 * 0.0035) / 12, 1);
+  });
+
   it('calculates FHA 3.5% down with 1.75% UFMIP financed and high-balance annual MIP', () => {
     const fhaProgram: LoanProgramTerms = {
       ...createDefaultProgramA(),

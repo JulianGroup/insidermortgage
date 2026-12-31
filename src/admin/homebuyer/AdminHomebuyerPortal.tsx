@@ -43,6 +43,7 @@ import type {
   LoanProgramTerms,
   LoanTermMonths,
   LoanType,
+  LoPrivateNotesDoc,
   PreApprovalRequest,
   ProgramGuardrails,
   WorkspaceProperty,
@@ -57,6 +58,7 @@ import {
   DEFAULT_PREAPPROVAL_CONDITIONS,
   evaluatePropertyQualification,
   fmtPct3,
+  formatDownPaymentLabel,
   formatHouseholdDisplayName,
   getDefaultEstimatedClosingDate,
   suggestPropertyTaxRate,
@@ -69,12 +71,15 @@ import AddressAutocompleteInput, {
   type ParsedAddressSelection,
 } from '../../components/homesearch/AddressAutocompleteInput';
 import {
+  appendRateNoteToCrmContact,
   computePropertyCommutesViaCloud,
   deleteProperty,
   extractHomeSearchFinancialsFromCrm,
+  getLoPrivateNotes,
   getWorkspaceFinancials,
   listAllWorkspaces,
   normalizeEmail,
+  saveLoPrivateNotes,
   saveProperty,
   saveWorkspaceAndFinancials,
   subscribeAllPreApprovalRequests,
@@ -160,6 +165,15 @@ export default function AdminHomebuyerPortal() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draftWs, setDraftWs] = useState<BuyerWorkspace | null>(null);
   const [draftFin, setDraftFin] = useState<BuyerFinancials | null>(null);
+  const [loNotes, setLoNotes] = useState<LoPrivateNotesDoc>({
+    workspaceId: '',
+    programANote: '',
+    programBNote: '',
+    generalNote: '',
+    updatedAt: '',
+  });
+  const [logRateNotesToCrm, setLogRateNotesToCrm] = useState(true);
+  const [loggingNoteKey, setLoggingNoteKey] = useState<'A' | 'B' | null>(null);
   const [buyerEmailsText, setBuyerEmailsText] = useState('');
   const [properties, setProperties] = useState<WorkspaceProperty[]>([]);
   const [requests, setRequests] = useState<PreApprovalRequest[]>([]);
@@ -325,8 +339,20 @@ export default function AdminHomebuyerPortal() {
     setDraftWs(ws);
     setBuyerEmailsText((ws.buyerEmails || []).join(', '));
     setSaveMsg('');
-    const fin = await getWorkspaceFinancials(ws.id);
+    const [fin, privNotes] = await Promise.all([
+      getWorkspaceFinancials(ws.id),
+      getLoPrivateNotes(ws.id).catch(() => null),
+    ]);
     setSuggestedFamily([]);
+    setLoNotes(
+      privNotes || {
+        workspaceId: ws.id,
+        programANote: '',
+        programBNote: '',
+        generalNote: '',
+        updatedAt: '',
+      }
+    );
     if (fin) {
       // Ensure at least one borrower row exists for the itemized editor
       const normalizedFin: BuyerFinancials = {
@@ -349,6 +375,13 @@ export default function AdminHomebuyerPortal() {
     setSelectedId(bundle.workspace.id);
     setDraftWs(bundle.workspace);
     setDraftFin(bundle.financials);
+    setLoNotes({
+      workspaceId: bundle.workspace.id,
+      programANote: '',
+      programBNote: '',
+      generalNote: '',
+      updatedAt: '',
+    });
     setBuyerEmailsText('');
     setProperties([]);
     setActiveTab('setup');
@@ -402,11 +435,44 @@ export default function AdminHomebuyerPortal() {
         },
       };
       await saveWorkspaceAndFinancials(updatedWs, updatedFin);
+      await saveLoPrivateNotes({
+        ...loNotes,
+        workspaceId: updatedWs.id,
+        updatedBy: profile?.email || 'rjain@insidermtg.com',
+        updatedAt: new Date().toISOString(),
+      });
+
+      // Optionally log private LO rate/lender notes into Insider CRM Notes & Activity
+      let crmLogged = false;
+      if (logRateNotesToCrm && updatedWs.crmContactId && (loNotes.programANote.trim() || loNotes.programBNote.trim())) {
+        const lines: string[] = ['[HomeSearch Rate Quote]'];
+        if (loNotes.programANote.trim()) {
+          lines.push(
+            `Program A (${updatedWs.programA.label} — ${fmtPct3(updatedWs.programA.noteRate)} as of ${updatedWs.programA.noteRateUpdatedAt || 'today'}, Down Pmt: ${formatDownPaymentLabel(updatedWs.programA)}): ${loNotes.programANote.trim()}`
+          );
+        }
+        if (loNotes.programBNote.trim()) {
+          lines.push(
+            `Program B (${updatedWs.programB.label} — ${fmtPct3(updatedWs.programB.noteRate)} as of ${updatedWs.programB.noteRateUpdatedAt || 'today'}, Down Pmt: ${formatDownPaymentLabel(updatedWs.programB)}): ${loNotes.programBNote.trim()}`
+          );
+        }
+        crmLogged = await appendRateNoteToCrmContact(
+          updatedWs.crmContactId,
+          lines.join('\n'),
+          profile?.email || 'rjain@insidermtg.com',
+          profile?.name || 'Rakesh Jain'
+        ).catch(() => false);
+      }
+
       setDraftWs(updatedWs);
       setDraftFin(updatedFin);
       const refreshed = await listAllWorkspaces();
       setWorkspaces(refreshed);
-      setSaveMsg('Saved! Buyer & Agent access is live.');
+      setSaveMsg(
+        crmLogged
+          ? 'Saved! Buyer/Agent access is live & rate notes logged to Insider CRM.'
+          : 'Saved! Buyer & Agent access is live.'
+      );
     } catch (err: any) {
       alert(`Failed to save workspace: ${err?.message || err}`);
     } finally {
@@ -865,6 +931,14 @@ export default function AdminHomebuyerPortal() {
     const prog = draftWs[programKey];
     const guard = draftFin[guardrailsKey];
     const sched = prog.closingCostSchedule || createDefaultClosingCostSchedule();
+    const isProgA = programKey === 'programA';
+    const noteField = isProgA ? 'programANote' : 'programBNote';
+    const dpMode = prog.downPaymentMode || 'percent';
+
+    const todayLocal = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
 
     const setProg = (patch: Partial<LoanProgramTerms>) =>
       setDraftWs({ ...draftWs, [programKey]: { ...prog, ...patch } });
@@ -872,6 +946,33 @@ export default function AdminHomebuyerPortal() {
       setProg({ closingCostSchedule: { ...sched, ...patch } });
     const setGuard = (patch: Partial<ProgramGuardrails>) =>
       setDraftFin({ ...draftFin, [guardrailsKey]: { ...guard, ...patch } });
+
+    const handleLogSingleNoteToCrm = async () => {
+      if (!draftWs.crmContactId) {
+        alert('Link this buyer to Insider CRM first to log quote notes to CRM.');
+        return;
+      }
+      const noteBody = (loNotes[noteField] || '').trim();
+      if (!noteBody) {
+        alert('Enter a private quote note first.');
+        return;
+      }
+      setLoggingNoteKey(isProgA ? 'A' : 'B');
+      try {
+        const text = `[HomeSearch Rate Quote — Program ${isProgA ? 'A' : 'B'}: ${prog.label} @ ${fmtPct3(prog.noteRate)} (as of ${prog.noteRateUpdatedAt || todayLocal()}), Down Pmt: ${formatDownPaymentLabel(prog)}]\n${noteBody}`;
+        const ok = await appendRateNoteToCrmContact(
+          draftWs.crmContactId,
+          text,
+          profile?.email || 'rjain@insidermtg.com',
+          profile?.name || 'Rakesh Jain'
+        );
+        if (ok) {
+          setSaveMsg(`Logged Program ${isProgA ? 'A' : 'B'} rate quote note to Insider CRM!`);
+        }
+      } finally {
+        setLoggingNoteKey(null);
+      }
+    };
 
     return (
       <div style={{ ...cardStyle, borderTop: `4px solid ${programKey === 'programA' ? '#0468E9' : '#060A2D'}` }}>
@@ -917,25 +1018,98 @@ export default function AdminHomebuyerPortal() {
               <option value={180}>15-Year Fixed (180)</option>
             </select>
           </div>
-          <div>
-            <label style={labelStyle}>Down Payment (%)</label>
-            <input
-              type="number"
-              step="0.001"
-              style={inputStyle}
-              value={prog.downPaymentPercent}
-              onChange={(e) => setProg({ downPaymentPercent: Number(e.target.value) || 0 })}
-            />
-          </div>
-          <div>
-            <label style={labelStyle}>Note Rate (%)</label>
-            <input
-              type="number"
-              step="0.001"
-              style={inputStyle}
-              value={prog.noteRate}
-              onChange={(e) => setProg({ noteRate: Number(e.target.value) || 0 })}
-            />
+          <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <label style={{ ...labelStyle, marginBottom: 0 }}>Down Payment</label>
+                <div style={{ display: 'inline-flex', background: '#f1f5f9', borderRadius: '6px', padding: '2px', fontSize: '0.7rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => setProg({ downPaymentMode: 'percent' })}
+                    style={{
+                      padding: '2px 7px',
+                      borderRadius: '4px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontWeight: 700,
+                      background: dpMode === 'percent' ? '#0468E9' : 'transparent',
+                      color: dpMode === 'percent' ? '#fff' : '#475569',
+                    }}
+                  >
+                    %
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProg({ downPaymentMode: 'fixed_amount' })}
+                    style={{
+                      padding: '2px 7px',
+                      borderRadius: '4px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontWeight: 700,
+                      background: dpMode === 'fixed_amount' ? '#0468E9' : 'transparent',
+                      color: dpMode === 'fixed_amount' ? '#fff' : '#475569',
+                    }}
+                  >
+                    Fixed $
+                  </button>
+                </div>
+              </div>
+              {dpMode === 'fixed_amount' ? (
+                <NumericFormat
+                  thousandSeparator=","
+                  decimalScale={0}
+                  allowNegative={false}
+                  isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
+                  style={inputStyle}
+                  placeholder="200,000"
+                  value={prog.downPaymentAmount || ''}
+                  onValueChange={(vals) => setProg({ downPaymentAmount: vals.floatValue || 0 })}
+                />
+              ) : (
+                <input
+                  type="number"
+                  step="0.001"
+                  style={inputStyle}
+                  value={prog.downPaymentPercent}
+                  onChange={(e) => setProg({ downPaymentPercent: Number(e.target.value) || 0 })}
+                />
+              )}
+            </div>
+
+            <div>
+              <label style={labelStyle}>Note Rate (%) &amp; Rate Date</label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 105px', gap: '4px' }}>
+                <input
+                  type="number"
+                  step="0.001"
+                  style={inputStyle}
+                  value={prog.noteRate}
+                  onChange={(e) =>
+                    setProg({
+                      noteRate: Number(e.target.value) || 0,
+                      noteRateUpdatedAt: todayLocal(),
+                    })
+                  }
+                />
+                <input
+                  type="text"
+                  readOnly
+                  disabled
+                  value={prog.noteRateUpdatedAt || '—'}
+                  title="Auto-updates whenever Note Rate changes (visible to LO, Buyer & Agent)"
+                  style={{
+                    ...inputStyle,
+                    background: '#f1f5f9',
+                    color: '#64748b',
+                    fontSize: '0.74rem',
+                    textAlign: 'center',
+                    cursor: 'not-allowed',
+                    padding: '0.45rem 0.35rem',
+                  }}
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label style={labelStyle}>Lender Fees ($)</label>
@@ -1175,6 +1349,49 @@ export default function AdminHomebuyerPortal() {
               )}
             </div>
           </div>
+        </div>
+
+        {/* Strictly LO-Only Private Quote / Lender / Promotion Notes (linked to Insider CRM Notes) */}
+        <div
+          style={{
+            marginTop: '1rem',
+            paddingTop: '0.85rem',
+            borderTop: '1px dashed #cbd5e1',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#92400e', textTransform: 'uppercase' }}>
+              Private LO Quote Notes (Hidden from Buyer &amp; Agent)
+            </span>
+            {draftWs.crmContactId && (
+              <button
+                type="button"
+                disabled={loggingNoteKey === (isProgA ? 'A' : 'B')}
+                onClick={handleLogSingleNoteToCrm}
+                style={{
+                  background: '#fffbeb',
+                  border: '1px solid #fcd34d',
+                  color: '#92400e',
+                  borderRadius: '6px',
+                  padding: '2px 8px',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {loggingNoteKey === (isProgA ? 'A' : 'B') ? 'Logging...' : '+ Log to CRM Notes'}
+              </button>
+            )}
+          </div>
+          <textarea
+            rows={2}
+            style={{ ...inputStyle, fontSize: '0.8rem', background: '#fffbeb', borderColor: '#fde68a' }}
+            placeholder="Lender name, rate sheet promo, credit tier, points/lock assumptions..."
+            value={loNotes[noteField] || ''}
+            onChange={(e) =>
+              setLoNotes({ ...loNotes, workspaceId: draftWs.id, [noteField]: e.target.value })
+            }
+          />
         </div>
       </div>
     );
@@ -1860,6 +2077,16 @@ export default function AdminHomebuyerPortal() {
                 >
                   <Save size={18} /> {saving ? 'Saving...' : 'Save Workspace & Private Financials'}
                 </button>
+                {draftWs.crmContactId && (
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={logRateNotesToCrm}
+                      onChange={(e) => setLogRateNotesToCrm(e.target.checked)}
+                    />
+                    Also log LO quote notes to Insider CRM Notes on save
+                  </label>
+                )}
                 {saveMsg && <span style={{ color: '#15803d', fontWeight: 600, fontSize: '0.9rem' }}>{saveMsg}</span>}
               </div>
             </div>

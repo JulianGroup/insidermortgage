@@ -20,6 +20,7 @@ import type {
   BuyerFinancials,
   BuyerWorkspace,
   CommuteDestination,
+  LoPrivateNotesDoc,
   PreApprovalRequest,
   PropertyCommuteSummary,
   PropertyNote,
@@ -27,7 +28,8 @@ import type {
   WorkspaceProperty,
 } from '../../lib/homebuyer-types';
 import { formatHouseholdDisplayName } from '../../lib/homebuyer-engine';
-import { RETIREMENT_ASSET_TYPES, type CrmContact } from './crmTypes';
+import { RETIREMENT_ASSET_TYPES, makeId, type CrmContact, type CrmNote } from './crmTypes';
+import { loadContact, saveContact } from './crmService';
 
 function stripUndefined<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
@@ -111,6 +113,57 @@ export async function updateWorkspaceCommuteDestinations(
 export async function getWorkspaceFinancials(workspaceId: string): Promise<BuyerFinancials | null> {
   const snap = await getDoc(doc(db, 'buyerFinancials', workspaceId));
   return snap.exists() ? (snap.data() as BuyerFinancials) : null;
+}
+
+// ---------- Strictly LO-Only Private Quote / Rate Notes ----------
+
+export async function getLoPrivateNotes(workspaceId: string): Promise<LoPrivateNotesDoc | null> {
+  const snap = await getDoc(doc(db, 'loPrivateNotes', workspaceId));
+  return snap.exists() ? (snap.data() as LoPrivateNotesDoc) : null;
+}
+
+export async function saveLoPrivateNotes(notesDoc: LoPrivateNotesDoc): Promise<void> {
+  await setDoc(
+    doc(db, 'loPrivateNotes', notesDoc.workspaceId),
+    stripUndefined({ ...notesDoc, updatedAt: new Date().toISOString() }),
+    { merge: true }
+  );
+}
+
+/**
+ * Appends a HomeSearch rate quote / lender promo note directly into the linked
+ * Insider CRM contact's `Notes & Activity` log.
+ */
+export async function appendRateNoteToCrmContact(
+  crmContactId: string,
+  text: string,
+  authorEmail: string,
+  authorName: string
+): Promise<boolean> {
+  const cleanText = (text || '').trim();
+  if (!crmContactId || !cleanText) return false;
+  const contact = await loadContact(crmContactId);
+  if (!contact) return false;
+
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const newNote: CrmNote = {
+    id: makeId('note'),
+    text: cleanText,
+    noteDate: today,
+    authorEmail,
+    authorName,
+    createdAt: now.toISOString(),
+  };
+
+  await saveContact(
+    {
+      ...contact,
+      notes: [newNote, ...(contact.notes || [])],
+    },
+    authorEmail
+  );
+  return true;
 }
 
 export function subscribeWorkspace(

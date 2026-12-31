@@ -76,6 +76,36 @@
   padding: 0.38rem 0.25rem;
 }
 
+.purpose-sub-headline-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0 0 0.85rem;
+}
+
+.purpose-sub-headline-bar {
+  width: 4px;
+  height: 1.35rem;
+  border-radius: 999px;
+  background-color: #EFB51E;
+  flex-shrink: 0;
+}
+
+.purpose-sub-headline {
+  margin: 0;
+  font-family: var(--font-heading, 'Outfit', system-ui, sans-serif);
+  font-size: clamp(1.08rem, 1.8vw, 1.26rem);
+  font-weight: 700;
+  color: #060a2d;
+  letter-spacing: -0.01em;
+}
+
+.purpose-sub-headline-rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #cbd5e1 0%, rgba(203, 213, 225, 0) 100%);
+}
+
 .tools-strip-left {
   display: flex;
   flex-direction: column;
@@ -368,6 +398,10 @@
   .tools-strip-card--slim .tools-strip-all-link {
     width: 100%;
     justify-content: center;
+  }
+
+  .purpose-sub-headline-rule {
+    display: none;
   }
 
   .tools-strip-grid {

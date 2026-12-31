@@ -477,10 +477,13 @@ export const seoPages = [
     ],
     firstSection: {
       heading: 'START WITH YOUR PURPOSE',
+      openLayoutWithBannerFirst: true,
+      bannerSubheading: 'Already an investor?',
+      bodySubheading: 'Becoming an Owner of Investment Property',
       body: "Our consultative approach begins with helping investors clearly define their objectives for owning investment real estate. We collaborate with CPAs, attorneys, and financial advisors to ensure the financing strategy aligns with the investor's broader financial and wealth-building goals. Equally important is recognizing that owning investment real estate is more like operating a business than holding a passive investment, requiring ongoing management, financial oversight, and an understanding of the responsibilities and risks involved."
     },
     toolPromoBanner: {
-      kicker: 'INSIDER TOOLBOX • FOR EXISTING INVESTORS',
+      kicker: 'INSIDER TOOLBOX',
       heading: 'Enter Investment Property Analyzer',
       description:
         'Already own rental property or sizing up your next deal? Run the numbers privately in your browser.',

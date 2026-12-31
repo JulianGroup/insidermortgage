@@ -198,61 +198,28 @@ const SpecialtyPage = ({ data }) => {
           </div>
         </section>
 
-        {data.firstSection && (
+        {data.firstSection?.openLayoutWithBannerFirst && data.toolPromoBanner ? (
           <section className="section" style={{ paddingBottom: '2rem', paddingTop: 'var(--space-12)' }}>
-            <div className="container" style={{ maxWidth: '850px' }}>
-              <div
-                style={{
-                  padding: 'clamp(1.75rem, 4vw, 2.75rem)',
-                  backgroundColor: 'white',
-                  borderRadius: 'var(--radius-lg)',
-                  boxShadow: 'var(--shadow-sm)',
-                }}
-              >
-                <h2 style={{ color: 'var(--primary)', marginBottom: '1.25rem', textAlign: 'center' }}>
-                  {data.firstSection.heading}
-                </h2>
-                {Array.isArray(data.firstSection.paragraphs) ? (
-                  data.firstSection.paragraphs.map((p, pIdx) => (
-                    <p
-                      key={pIdx}
-                      style={{
-                        color: 'var(--text-secondary)',
-                        fontSize: '1.15rem',
-                        lineHeight: 1.7,
-                        marginBottom: pIdx < data.firstSection.paragraphs.length - 1 ? '1.15rem' : 0,
-                      }}
-                    >
-                      {p}
-                    </p>
-                  ))
-                ) : (
-                  <p
-                    style={{
-                      color: 'var(--text-secondary)',
-                      fontSize: '1.15rem',
-                      lineHeight: 1.7,
-                      margin: 0,
-                    }}
-                  >
-                    {data.firstSection.body}
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {data.toolPromoBanner && (
-          <section className="section" style={{ paddingTop: '0.25rem', paddingBottom: '1.75rem' }}>
             <div className="container" style={{ maxWidth: '960px' }}>
+              <h2 style={{ color: 'var(--primary)', marginBottom: '1.5rem', textAlign: 'center' }}>
+                {data.firstSection.heading}
+              </h2>
+
+              {data.firstSection.bannerSubheading && (
+                <div className="purpose-sub-headline-row">
+                  <span className="purpose-sub-headline-bar" aria-hidden="true" />
+                  <h3 className="purpose-sub-headline">{data.firstSection.bannerSubheading}</h3>
+                  <span className="purpose-sub-headline-rule" aria-hidden="true" />
+                </div>
+              )}
+
               <div className="tools-strip-card tools-strip-card--single tools-strip-card--slim">
                 <div className="tools-strip-left">
                   <div className="tools-strip-kicker">
                     <span className="tools-strip-kicker-dot" aria-hidden="true" />
                     {data.toolPromoBanner.kicker}
                   </div>
-                  <h2 className="tools-strip-h2">{data.toolPromoBanner.heading}</h2>
+                  <h3 className="tools-strip-h2">{data.toolPromoBanner.heading}</h3>
                   <p className="tools-strip-sub">{data.toolPromoBanner.description}</p>
                   <Link href={data.toolPromoBanner.href} className="tools-strip-all-link">
                     {data.toolPromoBanner.ctaText}{' '}
@@ -286,8 +253,149 @@ const SpecialtyPage = ({ data }) => {
                   </div>
                 </Link>
               </div>
+
+              <div style={{ marginTop: '1.85rem' }}>
+                {data.firstSection.bodySubheading && (
+                  <div className="purpose-sub-headline-row">
+                    <span className="purpose-sub-headline-bar" aria-hidden="true" />
+                    <h3 className="purpose-sub-headline">{data.firstSection.bodySubheading}</h3>
+                    <span className="purpose-sub-headline-rule" aria-hidden="true" />
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    padding: 'clamp(1.35rem, 3.5vw, 1.85rem) clamp(1.35rem, 3.5vw, 2rem)',
+                    backgroundColor: 'white',
+                    borderRadius: '14px',
+                    border: '1px solid #E2E8F0',
+                    boxShadow: 'var(--shadow-sm)',
+                  }}
+                >
+                  {Array.isArray(data.firstSection.paragraphs) ? (
+                    data.firstSection.paragraphs.map((p, pIdx) => (
+                      <p
+                        key={pIdx}
+                        style={{
+                          color: 'var(--text-secondary)',
+                          fontSize: '1.1rem',
+                          lineHeight: 1.72,
+                          marginBottom: pIdx < data.firstSection.paragraphs.length - 1 ? '1.1rem' : 0,
+                        }}
+                      >
+                        {p}
+                      </p>
+                    ))
+                  ) : (
+                    <p
+                      style={{
+                        color: 'var(--text-secondary)',
+                        fontSize: '1.1rem',
+                        lineHeight: 1.72,
+                        margin: 0,
+                      }}
+                    >
+                      {data.firstSection.body}
+                    </p>
+                  )}
+                </div>
+              </div>
             </div>
           </section>
+        ) : (
+          <>
+            {data.firstSection && (
+              <section className="section" style={{ paddingBottom: '2rem', paddingTop: 'var(--space-12)' }}>
+                <div className="container" style={{ maxWidth: '850px' }}>
+                  <div
+                    style={{
+                      padding: 'clamp(1.75rem, 4vw, 2.75rem)',
+                      backgroundColor: 'white',
+                      borderRadius: 'var(--radius-lg)',
+                      boxShadow: 'var(--shadow-sm)',
+                    }}
+                  >
+                    <h2 style={{ color: 'var(--primary)', marginBottom: '1.25rem', textAlign: 'center' }}>
+                      {data.firstSection.heading}
+                    </h2>
+                    {Array.isArray(data.firstSection.paragraphs) ? (
+                      data.firstSection.paragraphs.map((p, pIdx) => (
+                        <p
+                          key={pIdx}
+                          style={{
+                            color: 'var(--text-secondary)',
+                            fontSize: '1.15rem',
+                            lineHeight: 1.7,
+                            marginBottom: pIdx < data.firstSection.paragraphs.length - 1 ? '1.15rem' : 0,
+                          }}
+                        >
+                          {p}
+                        </p>
+                      ))
+                    ) : (
+                      <p
+                        style={{
+                          color: 'var(--text-secondary)',
+                          fontSize: '1.15rem',
+                          lineHeight: 1.7,
+                          margin: 0,
+                        }}
+                      >
+                        {data.firstSection.body}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {data.toolPromoBanner && (
+              <section className="section" style={{ paddingTop: '0.25rem', paddingBottom: '1.75rem' }}>
+                <div className="container" style={{ maxWidth: '960px' }}>
+                  <div className="tools-strip-card tools-strip-card--single tools-strip-card--slim">
+                    <div className="tools-strip-left">
+                      <div className="tools-strip-kicker">
+                        <span className="tools-strip-kicker-dot" aria-hidden="true" />
+                        {data.toolPromoBanner.kicker}
+                      </div>
+                      <h2 className="tools-strip-h2">{data.toolPromoBanner.heading}</h2>
+                      <p className="tools-strip-sub">{data.toolPromoBanner.description}</p>
+                      <Link href={data.toolPromoBanner.href} className="tools-strip-all-link">
+                        {data.toolPromoBanner.ctaText}{' '}
+                        <span className="tools-strip-arrow" aria-hidden="true">&rarr;</span>
+                      </Link>
+                    </div>
+
+                    <Link
+                      href={data.toolPromoBanner.href}
+                      className="tools-strip-tile"
+                      aria-label={`${data.toolPromoBanner.heading} — 10-Year Forecast preview`}
+                    >
+                      <div className="tools-strip-preview" aria-hidden="true">
+                        <div className="tools-strip-preview-top">
+                          <span className="tools-strip-preview-label">10-Year Forecast</span>
+                        </div>
+                        <div className="tools-strip-metrics-grid">
+                          <div className="tools-strip-metric-box">
+                            <span className="tools-strip-metric-lbl">Cash Flow</span>
+                            <strong className="tools-strip-metric-val tools-strip-val-teal">+$615/mo</strong>
+                          </div>
+                          <div className="tools-strip-metric-box">
+                            <span className="tools-strip-metric-lbl">DSCR</span>
+                            <strong className="tools-strip-metric-val">1.28x</strong>
+                          </div>
+                          <div className="tools-strip-metric-box">
+                            <span className="tools-strip-metric-lbl">10-Yr IRR</span>
+                            <strong className="tools-strip-metric-val tools-strip-val-blue">13.4%</strong>
+                          </div>
+                        </div>
+                      </div>
+                    </Link>
+                  </div>
+                </div>
+              </section>
+            )}
+          </>
         )}
 
         {data.showBlogsAfterFirstSection && (

@@ -340,11 +340,47 @@ export default function PropertyComparisonTable({
                   </div>
                 </th>
                 {computed.map(({ prop }) => (
-                  <th key={prop.id} style={{ textAlign: 'left' }}>
-                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff' }}>{prop.address}</div>
+                  <th key={prop.id} style={{ textAlign: 'left', verticalAlign: 'top' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                      <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff' }}>{prop.address}</div>
+                      {prop.listingUrl && (
+                        <a
+                          href={prop.listingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            color: '#93c5fd',
+                            fontWeight: 600,
+                            fontSize: '0.72rem',
+                            whiteSpace: 'nowrap',
+                            textDecoration: 'none',
+                            flexShrink: 0,
+                            paddingTop: '2px',
+                          }}
+                          title="Open property listing in a new tab"
+                        >
+                          <ExternalLink size={11} /> Open Listing
+                        </a>
+                      )}
+                    </div>
                     <div style={{ fontSize: '0.76rem', color: '#cbd5e1', fontWeight: 400, marginTop: '2px' }}>
                       {[prop.city, prop.state, prop.zip].filter(Boolean).join(', ')}
                     </div>
+                    {(prop.beds || prop.baths || prop.sqft || prop.isAttachedCondo) && (
+                      <div style={{ fontSize: '0.74rem', color: '#e2e8f0', fontWeight: 500, marginTop: '3px' }}>
+                        {[
+                          prop.beds ? `${prop.beds} bd` : null,
+                          prop.baths ? `${prop.baths} ba` : null,
+                          prop.sqft ? `${prop.sqft.toLocaleString()} sqft` : null,
+                          prop.isAttachedCondo ? 'Attached Condo' : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
                       <span style={{ color: '#EFB51E', fontWeight: 800, fontSize: '0.95rem' }}>
                         {fmt(prop.purchasePrice)}
@@ -391,30 +427,6 @@ export default function PropertyComparisonTable({
               </tr>
             </thead>
             <tbody>
-              {/* PROPERTY BASICS */}
-              <tr>
-                <td>Details &amp; Link</td>
-                {computed.map(({ prop }) => (
-                  <td key={prop.id} style={{ fontSize: '0.79rem', color: '#475569' }}>
-                    <div>
-                      {prop.beds ? `${prop.beds} bd` : '—'} · {prop.baths ? `${prop.baths} ba` : '—'} ·{' '}
-                      {prop.sqft ? `${prop.sqft.toLocaleString()} sqft` : '—'}
-                      {prop.isAttachedCondo ? ' · Attached Condo' : ''}
-                    </div>
-                    {prop.listingUrl && (
-                      <a
-                        href={prop.listingUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginTop: '4px', fontWeight: 600, fontSize: '0.76rem' }}
-                      >
-                        <ExternalLink size={12} /> Open Listing
-                      </a>
-                    )}
-                  </td>
-                ))}
-              </tr>
-
               {/* SECTION: MONTHLY PITIA (Selected Program Only) */}
               <tr className="hs-section-row">
                 <td colSpan={computed.length + 1}>

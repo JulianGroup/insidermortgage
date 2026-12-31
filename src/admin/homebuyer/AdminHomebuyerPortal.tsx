@@ -175,18 +175,18 @@ export default function AdminHomebuyerPortal() {
   const [propForm, setPropForm] = useState({
     address: '',
     city: '',
-    state: 'CA',
+    state: '',
     zip: '',
     listingUrl: '',
-    purchasePrice: 950000,
-    hoaDues: 0,
+    purchasePrice: '' as string | number,
+    hoaDues: '' as string | number,
     isAttachedCondo: false,
-    propertyTaxRate: 1.17,
-    melloRoosMonthly: 0,
-    annualInsurance: 0,
-    beds: 3,
-    baths: 2,
-    sqft: 1850,
+    propertyTaxRate: '' as string | number,
+    melloRoosMonthly: '' as string | number,
+    annualInsurance: '' as string | number,
+    beds: '' as string | number,
+    baths: '' as string | number,
+    sqft: '' as string | number,
     verifiedByLo: true,
   });
 
@@ -419,19 +419,19 @@ export default function AdminHomebuyerPortal() {
     setPropAutoSaveMsg('');
     setPropForm({
       address: '',
-      city: 'San Diego',
-      state: 'CA',
+      city: '',
+      state: '',
       zip: '',
       listingUrl: '',
-      purchasePrice: 950000,
-      hoaDues: 0,
+      purchasePrice: '',
+      hoaDues: '',
       isAttachedCondo: false,
-      propertyTaxRate: 1.17,
-      melloRoosMonthly: 0,
-      annualInsurance: 0,
-      beds: 3,
-      baths: 2,
-      sqft: 1850,
+      propertyTaxRate: '',
+      melloRoosMonthly: '',
+      annualInsurance: '',
+      beds: '',
+      baths: '',
+      sqft: '',
       verifiedByLo: true,
     });
     setShowAddProp(true);
@@ -443,18 +443,18 @@ export default function AdminHomebuyerPortal() {
     setPropForm({
       address: p.address,
       city: p.city || '',
-      state: p.state || 'CA',
+      state: p.state || '',
       zip: p.zip || '',
       listingUrl: p.listingUrl || '',
-      purchasePrice: p.purchasePrice,
-      hoaDues: p.hoaDues || 0,
+      purchasePrice: p.purchasePrice || '',
+      hoaDues: p.hoaDues ? p.hoaDues : '',
       isAttachedCondo: Boolean(p.isAttachedCondo),
-      propertyTaxRate: p.propertyTaxRate || 1.17,
-      melloRoosMonthly: p.melloRoosMonthly || 0,
-      annualInsurance: p.annualInsurance || 0,
-      beds: p.beds || 0,
-      baths: p.baths || 0,
-      sqft: p.sqft || 0,
+      propertyTaxRate: p.propertyTaxRate || '',
+      melloRoosMonthly: p.melloRoosMonthly ? p.melloRoosMonthly : '',
+      annualInsurance: p.annualInsurance || '',
+      beds: p.beds || '',
+      baths: p.baths || '',
+      sqft: p.sqft || '',
       verifiedByLo: true,
     });
     setShowAddProp(true);
@@ -474,19 +474,33 @@ export default function AdminHomebuyerPortal() {
     setPropForm(nextForm);
 
     const now = new Date().toISOString();
+    const numericFields = {
+      address: nextForm.address,
+      city: nextForm.city,
+      state: nextForm.state,
+      zip: nextForm.zip,
+      listingUrl: nextForm.listingUrl.trim() || undefined,
+      purchasePrice: Number(nextForm.purchasePrice) || 0,
+      hoaDues: Number(nextForm.hoaDues) || 0,
+      isAttachedCondo: Boolean(nextForm.isAttachedCondo),
+      propertyTaxRate: Number(nextForm.propertyTaxRate) || tax.rate,
+      melloRoosMonthly: Number(nextForm.melloRoosMonthly) || 0,
+      annualInsurance: Number(nextForm.annualInsurance) > 0 ? Number(nextForm.annualInsurance) : undefined,
+      beds: Number(nextForm.beds) || undefined,
+      baths: Number(nextForm.baths) || undefined,
+      sqft: Number(nextForm.sqft) || undefined,
+    };
     const record: WorkspaceProperty = editingProp
       ? {
           ...editingProp,
-          ...nextForm,
-          annualInsurance: nextForm.annualInsurance > 0 ? nextForm.annualInsurance : undefined,
+          ...numericFields,
           verifiedByLo: nextForm.verifiedByLo,
           verifiedAt: nextForm.verifiedByLo ? now : editingProp.verifiedAt,
           updatedAt: now,
         }
       : {
           id: `prop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-          ...nextForm,
-          annualInsurance: nextForm.annualInsurance > 0 ? nextForm.annualInsurance : undefined,
+          ...numericFields,
           addedByRole: 'lo',
           addedByName: profile?.name || 'Rakesh Jain',
           addedByEmail: profile?.email || 'rjain@insidermtg.com',
@@ -510,24 +524,38 @@ export default function AdminHomebuyerPortal() {
   const handleSaveProperty = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draftWs) return;
-    if (!propForm.address.trim() || !propForm.purchasePrice) {
+    if (!propForm.address.trim() || !Number(propForm.purchasePrice)) {
       alert('Address and Purchase Price are required.');
       return;
     }
     const now = new Date().toISOString();
+    const numericFields = {
+      address: propForm.address.trim(),
+      city: propForm.city.trim(),
+      state: propForm.state.trim().toUpperCase(),
+      zip: propForm.zip.trim(),
+      listingUrl: propForm.listingUrl.trim() || undefined,
+      purchasePrice: Number(propForm.purchasePrice) || 0,
+      hoaDues: Number(propForm.hoaDues) || 0,
+      isAttachedCondo: Boolean(propForm.isAttachedCondo),
+      propertyTaxRate: Number(propForm.propertyTaxRate) || 1.17,
+      melloRoosMonthly: Number(propForm.melloRoosMonthly) || 0,
+      annualInsurance: Number(propForm.annualInsurance) > 0 ? Number(propForm.annualInsurance) : undefined,
+      beds: Number(propForm.beds) || undefined,
+      baths: Number(propForm.baths) || undefined,
+      sqft: Number(propForm.sqft) || undefined,
+    };
     const record: WorkspaceProperty = editingProp
       ? {
           ...editingProp,
-          ...propForm,
-          annualInsurance: propForm.annualInsurance > 0 ? propForm.annualInsurance : undefined,
+          ...numericFields,
           verifiedByLo: propForm.verifiedByLo,
           verifiedAt: propForm.verifiedByLo ? now : editingProp.verifiedAt,
           updatedAt: now,
         }
       : {
           id: `prop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-          ...propForm,
-          annualInsurance: propForm.annualInsurance > 0 ? propForm.annualInsurance : undefined,
+          ...numericFields,
           addedByRole: 'lo',
           addedByName: profile?.name || 'Rakesh Jain',
           addedByEmail: profile?.email || 'rjain@insidermtg.com',
@@ -1931,10 +1959,10 @@ export default function AdminHomebuyerPortal() {
                         allowNegative={false}
                         isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
                         style={inputStyle}
-                        placeholder="950,000"
-                        value={propForm.purchasePrice || ''}
+                        placeholder="Enter price"
+                        value={propForm.purchasePrice}
                         onValueChange={(vals) =>
-                          setPropForm({ ...propForm, purchasePrice: vals.floatValue || 0 })
+                          setPropForm({ ...propForm, purchasePrice: vals.floatValue ?? '' })
                         }
                       />
                     </div>
@@ -1945,7 +1973,12 @@ export default function AdminHomebuyerPortal() {
                         step="0.001"
                         style={inputStyle}
                         value={propForm.propertyTaxRate}
-                        onChange={(e) => setPropForm({ ...propForm, propertyTaxRate: Number(e.target.value) || 0 })}
+                        onChange={(e) =>
+                          setPropForm({
+                            ...propForm,
+                            propertyTaxRate: e.target.value === '' ? '' : Number(e.target.value) || 0,
+                          })
+                        }
                       />
                     </div>
                     <div>
@@ -1954,7 +1987,12 @@ export default function AdminHomebuyerPortal() {
                         type="number"
                         style={inputStyle}
                         value={propForm.melloRoosMonthly}
-                        onChange={(e) => setPropForm({ ...propForm, melloRoosMonthly: Number(e.target.value) || 0 })}
+                        onChange={(e) =>
+                          setPropForm({
+                            ...propForm,
+                            melloRoosMonthly: e.target.value === '' ? '' : Number(e.target.value) || 0,
+                          })
+                        }
                       />
                     </div>
                     <div>
@@ -1963,7 +2001,12 @@ export default function AdminHomebuyerPortal() {
                         type="number"
                         style={inputStyle}
                         value={propForm.hoaDues}
-                        onChange={(e) => setPropForm({ ...propForm, hoaDues: Number(e.target.value) || 0 })}
+                        onChange={(e) =>
+                          setPropForm({
+                            ...propForm,
+                            hoaDues: e.target.value === '' ? '' : Number(e.target.value) || 0,
+                          })
+                        }
                       />
                     </div>
                     <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: '6px' }}>

@@ -115,20 +115,20 @@ export default function HomeSearchApp() {
   const [commuteAutoSaveMsg, setCommuteAutoSaveMsg] = useState('');
   const [propDraft, setPropDraft] = useState({
     address: '',
-    city: 'San Diego',
-    state: 'CA',
+    city: '',
+    state: '',
     zip: '',
     listingUrl: '',
-    purchasePrice: 950000,
-    hoaDues: 0,
+    purchasePrice: '' as string | number,
+    hoaDues: '' as string | number,
     isAttachedCondo: false,
-    propertyTaxRate: 1.17,
-    melloRoosMonthly: 0,
-    annualInsurance: 0,
+    propertyTaxRate: '' as string | number,
+    melloRoosMonthly: '' as string | number,
+    annualInsurance: '' as string | number,
     sellerCreditOverride: '' as string | number,
-    beds: 3,
-    baths: 2,
-    sqft: 1850,
+    beds: '' as string | number,
+    baths: '' as string | number,
+    sqft: '' as string | number,
     initialNote: '',
     initialTag: 'note' as NoteTag,
   });
@@ -306,20 +306,20 @@ export default function HomeSearchApp() {
     setAutoSaveMsg('');
     setPropDraft({
       address: '',
-      city: 'San Diego',
-      state: 'CA',
+      city: '',
+      state: '',
       zip: '',
       listingUrl: '',
-      purchasePrice: 950000,
-      hoaDues: 0,
+      purchasePrice: '',
+      hoaDues: '',
       isAttachedCondo: false,
-      propertyTaxRate: 1.17,
-      melloRoosMonthly: 0,
-      annualInsurance: 0,
+      propertyTaxRate: '',
+      melloRoosMonthly: '',
+      annualInsurance: '',
       sellerCreditOverride: '',
-      beds: 3,
-      baths: 2,
-      sqft: 1850,
+      beds: '',
+      baths: '',
+      sqft: '',
       initialNote: '',
       initialTag: 'note',
     });
@@ -332,20 +332,20 @@ export default function HomeSearchApp() {
     setPropDraft({
       address: prop.address || '',
       city: prop.city || '',
-      state: prop.state || 'CA',
+      state: prop.state || '',
       zip: prop.zip || '',
       listingUrl: prop.listingUrl || '',
-      purchasePrice: prop.purchasePrice || 0,
-      hoaDues: prop.hoaDues || 0,
+      purchasePrice: prop.purchasePrice || '',
+      hoaDues: prop.hoaDues ? prop.hoaDues : '',
       isAttachedCondo: Boolean(prop.isAttachedCondo),
-      propertyTaxRate: prop.propertyTaxRate || 1.17,
-      melloRoosMonthly: prop.melloRoosMonthly || 0,
-      annualInsurance: prop.annualInsurance || 0,
+      propertyTaxRate: prop.propertyTaxRate || '',
+      melloRoosMonthly: prop.melloRoosMonthly ? prop.melloRoosMonthly : '',
+      annualInsurance: prop.annualInsurance || '',
       sellerCreditOverride:
         prop.sellerCreditOverride !== undefined ? prop.sellerCreditOverride : '',
-      beds: prop.beds || 0,
-      baths: prop.baths || 0,
-      sqft: prop.sqft || 0,
+      beds: prop.beds || '',
+      baths: prop.baths || '',
+      sqft: prop.sqft || '',
       initialNote: '',
       initialTag: 'note',
     });
@@ -395,10 +395,10 @@ export default function HomeSearchApp() {
           state: nextDraft.state,
           zip: nextDraft.zip,
           listingUrl: nextDraft.listingUrl.trim() || undefined,
-          purchasePrice: Number(nextDraft.purchasePrice) || 950000,
+          purchasePrice: Number(nextDraft.purchasePrice) || 0,
           hoaDues: Number(nextDraft.hoaDues) || 0,
           isAttachedCondo: Boolean(nextDraft.isAttachedCondo),
-          propertyTaxRate: nextDraft.propertyTaxRate,
+          propertyTaxRate: Number(nextDraft.propertyTaxRate) || tax.rate,
           melloRoosMonthly: Number(nextDraft.melloRoosMonthly) || 0,
           annualInsurance: Number(nextDraft.annualInsurance) > 0 ? Number(nextDraft.annualInsurance) : undefined,
           sellerCreditOverride: parsedCreditOverride,
@@ -1952,10 +1952,10 @@ export default function HomeSearchApp() {
                   isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
                   className="hs-input"
                   style={{ fontWeight: 700, fontSize: '1rem', borderColor: '#0468E9' }}
-                  placeholder="950,000"
-                  value={propDraft.purchasePrice || ''}
+                  placeholder="Enter price"
+                  value={propDraft.purchasePrice}
                   onValueChange={(vals) =>
-                    setPropDraft({ ...propDraft, purchasePrice: vals.floatValue || 0 })
+                    setPropDraft({ ...propDraft, purchasePrice: vals.floatValue ?? '' })
                   }
                 />
               </div>
@@ -1998,12 +1998,16 @@ export default function HomeSearchApp() {
                   <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>ZIP</label>
                   <input
                     className="hs-input"
-                    placeholder="92130"
+                    placeholder=""
                     value={propDraft.zip}
                     onChange={(e) => {
                       const z = e.target.value;
                       const tax = suggestPropertyTaxRate(z, propDraft.state);
-                      setPropDraft({ ...propDraft, zip: z, propertyTaxRate: tax.rate });
+                      setPropDraft({
+                        ...propDraft,
+                        zip: z,
+                        propertyTaxRate: z.replace(/\D/g, '').length === 5 ? tax.rate : propDraft.propertyTaxRate,
+                      });
                     }}
                   />
                 </div>
@@ -2014,7 +2018,9 @@ export default function HomeSearchApp() {
                   type="number"
                   className="hs-input"
                   value={propDraft.hoaDues}
-                  onChange={(e) => setPropDraft({ ...propDraft, hoaDues: Number(e.target.value) || 0 })}
+                  onChange={(e) =>
+                    setPropDraft({ ...propDraft, hoaDues: e.target.value === '' ? '' : Number(e.target.value) || 0 })
+                  }
                 />
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: '6px' }}>
@@ -2034,7 +2040,12 @@ export default function HomeSearchApp() {
                   step="0.001"
                   className="hs-input"
                   value={propDraft.propertyTaxRate}
-                  onChange={(e) => setPropDraft({ ...propDraft, propertyTaxRate: Number(e.target.value) || 0 })}
+                  onChange={(e) =>
+                    setPropDraft({
+                      ...propDraft,
+                      propertyTaxRate: e.target.value === '' ? '' : Number(e.target.value) || 0,
+                    })
+                  }
                 />
               </div>
               <div>
@@ -2043,7 +2054,12 @@ export default function HomeSearchApp() {
                   type="number"
                   className="hs-input"
                   value={propDraft.melloRoosMonthly}
-                  onChange={(e) => setPropDraft({ ...propDraft, melloRoosMonthly: Number(e.target.value) || 0 })}
+                  onChange={(e) =>
+                    setPropDraft({
+                      ...propDraft,
+                      melloRoosMonthly: e.target.value === '' ? '' : Number(e.target.value) || 0,
+                    })
+                  }
                 />
               </div>
               <div>
@@ -2077,8 +2093,10 @@ export default function HomeSearchApp() {
                   <input
                     type="number"
                     className="hs-input"
-                    value={propDraft.beds || ''}
-                    onChange={(e) => setPropDraft({ ...propDraft, beds: Number(e.target.value) || 0 })}
+                    value={propDraft.beds}
+                    onChange={(e) =>
+                      setPropDraft({ ...propDraft, beds: e.target.value === '' ? '' : Number(e.target.value) || 0 })
+                    }
                   />
                 </div>
                 <div>
@@ -2087,8 +2105,10 @@ export default function HomeSearchApp() {
                     type="number"
                     step="0.5"
                     className="hs-input"
-                    value={propDraft.baths || ''}
-                    onChange={(e) => setPropDraft({ ...propDraft, baths: Number(e.target.value) || 0 })}
+                    value={propDraft.baths}
+                    onChange={(e) =>
+                      setPropDraft({ ...propDraft, baths: e.target.value === '' ? '' : Number(e.target.value) || 0 })
+                    }
                   />
                 </div>
                 <div>
@@ -2096,8 +2116,10 @@ export default function HomeSearchApp() {
                   <input
                     type="number"
                     className="hs-input"
-                    value={propDraft.sqft || ''}
-                    onChange={(e) => setPropDraft({ ...propDraft, sqft: Number(e.target.value) || 0 })}
+                    value={propDraft.sqft}
+                    onChange={(e) =>
+                      setPropDraft({ ...propDraft, sqft: e.target.value === '' ? '' : Number(e.target.value) || 0 })
+                    }
                   />
                 </div>
               </div>

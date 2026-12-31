@@ -25,6 +25,8 @@ import {
   UserPlus,
   Users,
   Eye,
+  Lock,
+  Pencil,
 } from 'lucide-react';
 import { useAdminAuth } from '../AuthContext';
 import { getCountyTaxLookupUrl, lookupParcelNumber } from '../../lib/parcelLookup';
@@ -179,7 +181,10 @@ export default function AdminHomebuyerPortal() {
   const [buyerEmailsText, setBuyerEmailsText] = useState('');
   const [properties, setProperties] = useState<WorkspaceProperty[]>([]);
   const [requests, setRequests] = useState<PreApprovalRequest[]>([]);
-  const [activeTab, setActiveTab] = useState<'setup' | 'properties' | 'requests'>('setup');
+  const [activeTab, setActiveTab] = useState<'access' | 'financials' | 'programs' | 'properties' | 'requests'>('programs');
+  const [manualFinancialsMode, setManualFinancialsMode] = useState(false);
+  const [showCrmBuyerPicker, setShowCrmBuyerPicker] = useState(false);
+  const [showCrmAgentPicker, setShowCrmAgentPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
@@ -305,7 +310,10 @@ export default function AdminHomebuyerPortal() {
             setDraftFin(bundle.financials);
             setBuyerEmailsText(emails.join(', '));
             setProperties([]);
-            setActiveTab('setup');
+            setManualFinancialsMode(false);
+            setShowCrmBuyerPicker(false);
+            setShowCrmAgentPicker(false);
+            setActiveTab('access');
             return;
           }
         }
@@ -343,6 +351,9 @@ export default function AdminHomebuyerPortal() {
     setDraftWs(ws);
     setBuyerEmailsText((ws.buyerEmails || []).join(', '));
     setSaveMsg('');
+    setManualFinancialsMode(!ws.crmContactId);
+    setShowCrmBuyerPicker(!ws.crmContactId);
+    setShowCrmAgentPicker(false);
     const [fin, privNotes] = await Promise.all([
       getWorkspaceFinancials(ws.id),
       getLoPrivateNotes(ws.id).catch(() => null),
@@ -388,7 +399,10 @@ export default function AdminHomebuyerPortal() {
     });
     setBuyerEmailsText('');
     setProperties([]);
-    setActiveTab('setup');
+    setManualFinancialsMode(true);
+    setShowCrmBuyerPicker(true);
+    setShowCrmAgentPicker(false);
+    setActiveTab('access');
     setSaveMsg('');
   };
 
@@ -882,6 +896,8 @@ export default function AdminHomebuyerPortal() {
     });
     setBuyerEmailsText(emails.join(', '));
     setCrmBuyerSearch('');
+    setShowCrmBuyerPicker(false);
+    setManualFinancialsMode(false);
   };
 
   const handleLinkCrmAgent = (entry: CrmIndexEntry) => {
@@ -893,6 +909,16 @@ export default function AdminHomebuyerPortal() {
       crmAgentContactId: entry.id,
     });
     setCrmAgentSearch('');
+    setShowCrmAgentPicker(false);
+  };
+
+  const handleSyncFinancialsFromCrm = async () => {
+    if (!draftWs?.crmContactId) return;
+    const entry = crmEntries.find((e) => e.id === draftWs.crmContactId);
+    if (entry) {
+      await handleLinkCrmBuyer(entry);
+      setSaveMsg('Pulled latest Income, Assets & Liabilities from Insider CRM — click Save Changes to publish.');
+    }
   };
 
   const handleCreateCrmRecord = async (kind: 'buyer' | 'agent') => {
@@ -1489,49 +1515,6 @@ export default function AdminHomebuyerPortal() {
         </div>
 
         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-          {draftWs?.id && (
-            <a
-              href={`/homesearch/?id=${encodeURIComponent(draftWs.id)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '0.6rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid #0468E9',
-                background: '#eff6ff',
-                color: '#0468E9',
-                fontWeight: 700,
-                textDecoration: 'none',
-                fontSize: '0.85rem',
-              }}
-              title="Open this buyer's live HomeSearch pages to walk through with them"
-            >
-              <Eye size={15} /> Open Buyer View <ExternalLink size={13} />
-            </a>
-          )}
-          <button
-            type="button"
-            onClick={handleCopyPortalLink}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '0.6rem 1rem',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              background: '#fff',
-              color: '#0f172a',
-              fontWeight: 600,
-              cursor: 'pointer',
-              fontSize: '0.85rem',
-            }}
-          >
-            {copiedLink ? <Check size={15} color="#16a34a" /> : <Copy size={15} />}
-            {copiedLink ? 'Copied /homesearch/ Link!' : 'Copy Buyer/Agent Portal Link'}
-          </button>
           <button
             type="button"
             onClick={handleCreateNew}
@@ -1542,7 +1525,7 @@ export default function AdminHomebuyerPortal() {
               padding: '0.6rem 1.1rem',
               borderRadius: '8px',
               border: 'none',
-              background: '#0468E9',
+              background: '#060A2D',
               color: '#fff',
               fontWeight: 600,
               cursor: 'pointer',
@@ -1647,25 +1630,141 @@ export default function AdminHomebuyerPortal() {
 
         {/* Right Main Panel */}
         <div>
-          {/* Sub-Navigation Tabs */}
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+          {/* Sticky Workspace Action & Save Bar (Always 1 click away — no scrolling to bottom) */}
+          {draftWs && draftFin && (
+            <div
+              style={{
+                position: 'sticky',
+                top: '0.5rem',
+                zIndex: 20,
+                background: 'rgba(255,255,255,0.96)',
+                backdropFilter: 'blur(8px)',
+                border: '1px solid #cbd5e1',
+                borderRadius: '12px',
+                padding: '0.65rem 1rem',
+                marginBottom: '0.9rem',
+                boxShadow: '0 4px 14px rgba(6,10,45,0.07)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.65rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: '0.98rem', color: '#060A2D' }}>
+                  {draftWs.displayName || 'New Buyer Workspace'}
+                </strong>
+                {draftWs.crmContactId && (
+                  <Link
+                    href={`/admin/contacts/?contactId=${encodeURIComponent(draftWs.crmContactId)}`}
+                    style={{
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      color: '#0468E9',
+                      background: '#eff6ff',
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    CRM ↗
+                  </Link>
+                )}
+                {saveMsg && (
+                  <span style={{ color: '#15803d', fontWeight: 600, fontSize: '0.8rem' }}>
+                    ✓ {saveMsg}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <a
+                  href={`/homesearch/?id=${encodeURIComponent(draftWs.id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '0.48rem 0.85rem',
+                    borderRadius: '8px',
+                    border: '1px solid #0468E9',
+                    background: '#eff6ff',
+                    color: '#0468E9',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    fontSize: '0.8rem',
+                  }}
+                  title="Open this buyer's live HomeSearch pages to walk through with them"
+                >
+                  <Eye size={14} /> Open Buyer View <ExternalLink size={12} />
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyPortalLink}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '0.48rem 0.8rem',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    background: '#fff',
+                    color: '#0f172a',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    fontSize: '0.8rem',
+                  }}
+                >
+                  {copiedLink ? <Check size={14} color="#16a34a" /> : <Copy size={14} />}
+                  {copiedLink ? 'Copied Link!' : 'Copy Link'}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSaveWorkspace}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '0.5rem 1.05rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: '#0468E9',
+                    color: '#fff',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Save size={15} /> {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 5 Focused Sub-Navigation Tabs (Option 3) */}
+          <div style={{ display: 'flex', gap: '0.45rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
             {[
-              { id: 'setup', label: '1. Buyer Financials & Programs (A/B)' },
-              { id: 'properties', label: `2. Shortlisted Properties (${properties.length})` },
-              { id: 'requests', label: `3. Pre-Approval Requests (${pendingRequests.length})` },
+              { id: 'access', label: '1. Buyer & Access' },
+              { id: 'financials', label: '2. Financials' },
+              { id: 'programs', label: '3. Programs (A & B)' },
+              { id: 'properties', label: `4. Properties (${properties.length})` },
+              { id: 'requests', label: `5. Pre-Approval Requests (${pendingRequests.length})` },
             ].map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id as any)}
                 style={{
-                  padding: '0.6rem 1rem',
+                  padding: '0.56rem 0.92rem',
                   borderRadius: '10px',
                   border: activeTab === t.id ? 'none' : '1px solid #cbd5e1',
                   background: activeTab === t.id ? '#060A2D' : '#fff',
                   color: activeTab === t.id ? '#fff' : '#334155',
                   fontWeight: 600,
-                  fontSize: '0.85rem',
+                  fontSize: '0.83rem',
                   cursor: 'pointer',
                 }}
               >
@@ -1674,142 +1773,116 @@ export default function AdminHomebuyerPortal() {
             ))}
           </div>
 
-          {/* TAB 1: SETUP */}
-          {activeTab === 'setup' && draftWs && draftFin && (
+          {/* TAB 1: BUYER & ACCESS (CRM Link, Emails, Agent, Closing Date, Commutes) */}
+          {activeTab === 'access' && draftWs && draftFin && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
               {/* Household & Access Card */}
               <div style={cardStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
                   <h3 style={{ fontSize: '1.05rem', margin: 0 }}>
-                    Household &amp; Portal Access (Linked to Insider CRM)
+                    Household &amp; Portal Access
                   </h3>
-                  <span style={{ fontSize: '0.74rem', color: '#475569', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <Users size={13} color="#0468E9" /> {crmEntries.length.toLocaleString()} CRM contacts searchable
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    {draftWs.crmContactId ? (
+                      <>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            color: '#15803d',
+                            background: '#dcfce7',
+                            padding: '3px 10px',
+                            borderRadius: '999px',
+                          }}
+                        >
+                          <CheckCircle2 size={13} /> Linked to Insider CRM
+                        </span>
+                        <Link
+                          href={`/admin/contacts/?contactId=${encodeURIComponent(draftWs.crmContactId)}`}
+                          style={{ fontSize: '0.76rem', fontWeight: 600, color: '#0468E9' }}
+                        >
+                          Open Contact ↗
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setShowCrmBuyerPicker((v) => !v)}
+                          style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.75rem', fontWeight: 600, color: '#64748b', cursor: 'pointer', textDecoration: 'underline' }}
+                        >
+                          {showCrmBuyerPicker ? 'Hide Search' : 'Change Buyer'}
+                        </button>
+                      </>
+                    ) : (
+                      <span style={{ fontSize: '0.74rem', color: '#475569', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Users size={13} color="#0468E9" /> {crmEntries.length.toLocaleString()} CRM contacts searchable
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                {/* CRM Quick Pickers for Buyer & Agent */}
-                {crmEntries.length > 0 && (
+                {/* CRM Buyer Picker — Hidden once linked unless "Change Buyer" is clicked */}
+                {crmEntries.length > 0 && (!draftWs.crmContactId || showCrmBuyerPicker) && (
                   <div
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-                      gap: '0.75rem',
                       marginBottom: '0.95rem',
                       padding: '0.75rem',
                       background: '#f8fafc',
                       border: '1px solid #e2e8f0',
                       borderRadius: '10px',
+                      position: 'relative',
                     }}
                   >
-                    <div style={{ position: 'relative' }}>
-                      <label style={labelStyle}>
-                        <Search size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                        Pull Buyer from Insider CRM
-                      </label>
-                      <input
-                        style={inputStyle}
-                        value={crmBuyerSearch}
-                        onChange={(e) => setCrmBuyerSearch(e.target.value)}
-                        placeholder="Search client name or email..."
-                      />
-                      {filteredCrmBuyers.length > 0 && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: '100%',
-                            left: 0,
-                            right: 0,
-                            zIndex: 25,
-                            background: '#fff',
-                            border: '1px solid #cbd5e1',
-                            borderRadius: '8px',
-                            boxShadow: '0 10px 25px rgba(6,10,45,0.12)',
-                            marginTop: '3px',
-                            overflow: 'hidden',
-                          }}
-                        >
-                          {filteredCrmBuyers.map((entry) => (
-                            <button
-                              key={entry.id}
-                              type="button"
-                              onClick={() => handleLinkCrmBuyer(entry)}
-                              style={{
-                                width: '100%',
-                                textAlign: 'left',
-                                padding: '0.55rem 0.7rem',
-                                background: '#fff',
-                                border: 'none',
-                                borderBottom: '1px solid #f1f5f9',
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <div style={{ fontWeight: 600, fontSize: '0.84rem', color: '#0f172a' }}>{entry.displayName}</div>
-                              <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
-                                {(entry.emails || []).join(', ') || 'No email on file'}
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div style={{ position: 'relative' }}>
-                      <label style={labelStyle}>
-                        <Search size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                        Pull Buyer&apos;s Agent from Insider CRM
-                      </label>
-                      <input
-                        style={inputStyle}
-                        value={crmAgentSearch}
-                        onChange={(e) => setCrmAgentSearch(e.target.value)}
-                        placeholder="Search agent name, brokerage, or email..."
-                      />
-                      {filteredCrmAgents.length > 0 && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: '100%',
-                            left: 0,
-                            right: 0,
-                            zIndex: 25,
-                            background: '#fff',
-                            border: '1px solid #cbd5e1',
-                            borderRadius: '8px',
-                            boxShadow: '0 10px 25px rgba(6,10,45,0.12)',
-                            marginTop: '3px',
-                            overflow: 'hidden',
-                          }}
-                        >
-                          {filteredCrmAgents.map((entry) => (
-                            <button
-                              key={entry.id}
-                              type="button"
-                              onClick={() => handleLinkCrmAgent(entry)}
-                              style={{
-                                width: '100%',
-                                textAlign: 'left',
-                                padding: '0.55rem 0.7rem',
-                                background: '#fff',
-                                border: 'none',
-                                borderBottom: '1px solid #f1f5f9',
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <div style={{ fontWeight: 600, fontSize: '0.84rem', color: '#0f172a' }}>
-                                {entry.displayName}{' '}
-                                {(entry.roles || []).includes('real_estate_agent') && (
-                                  <span style={{ fontSize: '0.68rem', color: '#0369a1', fontWeight: 700 }}>• Agent</span>
-                                )}
-                              </div>
-                              <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
-                                {[entry.company, entry.emails?.[0]].filter(Boolean).join(' · ') || 'No email on file'}
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    <label style={labelStyle}>
+                      <Search size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                      Pull Buyer from Insider CRM ({crmEntries.length.toLocaleString()} contacts)
+                    </label>
+                    <input
+                      style={inputStyle}
+                      value={crmBuyerSearch}
+                      onChange={(e) => setCrmBuyerSearch(e.target.value)}
+                      placeholder="Search client name or email..."
+                    />
+                    {filteredCrmBuyers.length > 0 && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: '100%',
+                          left: 0,
+                          right: 0,
+                          zIndex: 25,
+                          background: '#fff',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '8px',
+                          boxShadow: '0 10px 25px rgba(6,10,45,0.12)',
+                          marginTop: '3px',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {filteredCrmBuyers.map((entry) => (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            onClick={() => handleLinkCrmBuyer(entry)}
+                            style={{
+                              width: '100%',
+                              textAlign: 'left',
+                              padding: '0.55rem 0.7rem',
+                              background: '#fff',
+                              border: 'none',
+                              borderBottom: '1px solid #f1f5f9',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ fontWeight: 600, fontSize: '0.84rem', color: '#0f172a' }}>{entry.displayName}</div>
+                            <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                              {(entry.emails || []).join(', ') || 'No email on file'}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1822,30 +1895,8 @@ export default function AdminHomebuyerPortal() {
                       onChange={(e) => setDraftWs({ ...draftWs, displayName: e.target.value })}
                       placeholder="e.g., John & Jane Smith"
                     />
-                    <div style={{ marginTop: '4px', fontSize: '0.74rem', display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                      {draftWs.crmContactId ? (
-                        <>
-                          <Link
-                            href={`/admin/contacts/?contactId=${encodeURIComponent(draftWs.crmContactId)}`}
-                            style={{ color: '#0468E9', fontWeight: 600 }}
-                          >
-                            Linked to Insider CRM ↗
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const entry = crmEntries.find((e) => e.id === draftWs.crmContactId);
-                              if (entry) {
-                                await handleLinkCrmBuyer(entry);
-                                setSaveMsg('Pulled latest Income, Assets & Liabilities from Insider CRM (click Save to publish).');
-                              }
-                            }}
-                            style={{ background: 'none', border: 'none', padding: 0, color: '#15803d', fontWeight: 600, cursor: 'pointer', fontSize: '0.74rem' }}
-                          >
-                            ↻ Sync Financials from CRM
-                          </button>
-                        </>
-                      ) : (
+                    {!draftWs.crmContactId && (
+                      <div style={{ marginTop: '4px', fontSize: '0.74rem' }}>
                         <button
                           type="button"
                           disabled={savingToCrm === 'buyer'}
@@ -1854,8 +1905,8 @@ export default function AdminHomebuyerPortal() {
                         >
                           <UserPlus size={12} /> {savingToCrm === 'buyer' ? 'Saving...' : 'Save new buyer to Insider CRM'}
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label style={labelStyle}>Buyer Email(s) (comma separated) *</label>
@@ -1867,7 +1918,18 @@ export default function AdminHomebuyerPortal() {
                     />
                   </div>
                   <div>
-                    <label style={labelStyle}>Buyer&apos;s Agent Name (Optional)</label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                      <label style={{ ...labelStyle, marginBottom: 0 }}>Buyer&apos;s Agent Name (Optional)</label>
+                      {crmEntries.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowCrmAgentPicker((v) => !v)}
+                          style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.72rem', fontWeight: 600, color: '#0468E9', cursor: 'pointer' }}
+                        >
+                          {showCrmAgentPicker ? 'Close CRM Search' : '🔍 Pull Agent from CRM'}
+                        </button>
+                      )}
+                    </div>
                     <input
                       style={inputStyle}
                       value={draftWs.agentName || ''}
@@ -1913,47 +1975,76 @@ export default function AdminHomebuyerPortal() {
                     />
                   </div>
                 </div>
-              </div>
 
-              {/* Private Qualifying Financials Card (Itemized Multi-Borrower) */}
-              <BorrowerFinancialsEditor
-                borrowers={draftFin.borrowers || []}
-                crmEntries={crmEntries}
-                suggestedFamily={suggestedFamily}
-                onChangeBorrowers={(nextBorrowers) => {
-                  const agg = aggregateBorrowerFinancials(nextBorrowers);
-                  setDraftFin({
-                    ...draftFin,
-                    borrowers: nextBorrowers,
-                    useDirectTotals: false,
-                    totals: agg,
-                  });
-                  // Auto-sync household display name & emails from borrowers
-                  const formatted = formatHouseholdDisplayName(nextBorrowers);
-                  const brwEmails = Array.from(
-                    new Set(nextBorrowers.map((b) => normalizeEmail(b.email || '')).filter(Boolean))
-                  );
-                  if (formatted) {
-                    setDraftWs((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            displayName: formatted,
-                            buyerEmails: brwEmails.length > 0 ? brwEmails : prev.buyerEmails,
-                          }
-                        : prev
-                    );
-                  }
-                  if (brwEmails.length > 0) {
-                    setBuyerEmailsText(brwEmails.join(', '));
-                  }
-                }}
-              />
-
-              {/* Side-by-Side Loan Programs A & B */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
-                {renderProgramEditor('Loan Program A (Primary Option)', 'programA', 'programAGuardrails')}
-                {renderProgramEditor('Loan Program B (Side-by-Side Comparison)', 'programB', 'programBGuardrails')}
+                {/* Expandable CRM Agent Picker (only shown when requested) */}
+                {showCrmAgentPicker && crmEntries.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: '0.85rem',
+                      padding: '0.75rem',
+                      background: '#f8fafc',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '10px',
+                      position: 'relative',
+                    }}
+                  >
+                    <label style={labelStyle}>
+                      <Search size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                      Search Real Estate Agent in Insider CRM
+                    </label>
+                    <input
+                      style={inputStyle}
+                      value={crmAgentSearch}
+                      onChange={(e) => setCrmAgentSearch(e.target.value)}
+                      placeholder="Search agent name, brokerage, or email..."
+                      autoFocus
+                    />
+                    {filteredCrmAgents.length > 0 && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: '100%',
+                          left: 0,
+                          right: 0,
+                          zIndex: 25,
+                          background: '#fff',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '8px',
+                          boxShadow: '0 10px 25px rgba(6,10,45,0.12)',
+                          marginTop: '3px',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {filteredCrmAgents.map((entry) => (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            onClick={() => handleLinkCrmAgent(entry)}
+                            style={{
+                              width: '100%',
+                              textAlign: 'left',
+                              padding: '0.55rem 0.7rem',
+                              background: '#fff',
+                              border: 'none',
+                              borderBottom: '1px solid #f1f5f9',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ fontWeight: 600, fontSize: '0.84rem', color: '#0f172a' }}>
+                              {entry.displayName}{' '}
+                              {(entry.roles || []).includes('real_estate_agent') && (
+                                <span style={{ fontSize: '0.68rem', color: '#0369a1', fontWeight: 700 }}>• Agent</span>
+                              )}
+                            </div>
+                            <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                              {[entry.company, entry.emails?.[0]].filter(Boolean).join(' · ') || 'No email on file'}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Commute Destinations Quick Editor */}
@@ -2133,45 +2224,361 @@ export default function AdminHomebuyerPortal() {
                   </div>
                 )}
               </div>
+            </div>
+          )}
 
-              {/* Save Footer */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleSaveWorkspace}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '0.75rem 1.5rem',
-                    borderRadius: '10px',
-                    border: 'none',
-                    background: '#0468E9',
-                    color: '#fff',
-                    fontWeight: 700,
-                    fontSize: '0.95rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Save size={18} /> {saving ? 'Saving...' : 'Save Workspace & Private Financials'}
-                </button>
-                {draftWs.crmContactId && (
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={logRateNotesToCrm}
-                      onChange={(e) => setLogRateNotesToCrm(e.target.checked)}
-                    />
-                    Also log LO quote notes to Insider CRM Notes on save
-                  </label>
-                )}
-                {saveMsg && <span style={{ color: '#15803d', fontWeight: 600, fontSize: '0.9rem' }}>{saveMsg}</span>}
+          {/* TAB 2: FINANCIALS (CRM Summary by default + 1-click Manual Override for non-CRM exceptions) */}
+          {activeTab === 'financials' && draftWs && draftFin && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {draftWs.crmContactId && !manualFinancialsMode ? (
+                <div style={{ ...cardStyle, borderLeft: '4px solid #16a34a' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <h3 style={{ fontSize: '1.08rem', margin: 0, color: '#060A2D' }}>
+                          Private Qualifying Financials (Synced from Insider CRM)
+                        </h3>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '2px 8px', borderRadius: '999px' }}>
+                          <Lock size={11} /> Strictly Hidden From Agents
+                        </span>
+                      </div>
+                      <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                        Insider CRM is the single source of truth for this household. Edit income, assets, or liabilities in CRM and changes sync automatically.
+                        {draftFin.lastSyncedFromCrmAt ? ` Last synced ${new Date(draftFin.lastSyncedFromCrmAt).toLocaleString()}.` : ''}
+                      </p>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <Link
+                        href={`/admin/contacts/?contactId=${encodeURIComponent(draftWs.crmContactId)}`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '0.45rem 0.85rem',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: '#060A2D',
+                          color: '#fff',
+                          fontWeight: 600,
+                          fontSize: '0.8rem',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        Edit in Insider CRM <ExternalLink size={12} />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleSyncFinancialsFromCrm}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '0.45rem 0.8rem',
+                          borderRadius: '8px',
+                          border: '1px solid #16a34a',
+                          background: '#f0fdf4',
+                          color: '#15803d',
+                          fontWeight: 600,
+                          fontSize: '0.8rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <RefreshCw size={13} /> Sync Now
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setManualFinancialsMode(true)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '0.45rem 0.8rem',
+                          borderRadius: '8px',
+                          border: '1px solid #cbd5e1',
+                          background: '#fff',
+                          color: '#334155',
+                          fontWeight: 600,
+                          fontSize: '0.8rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Pencil size={12} /> Manual Override
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Household Totals KPI Strip */}
+                  {(() => {
+                    const agg = aggregateBorrowerFinancials(draftFin.borrowers || []);
+                    const reserveRemaining = draftFin.totals?.reserveEligibleRemainingAssets || 0;
+                    const debtsPayoff = draftFin.totals?.debtsToBePaidOffAtClosing || 0;
+                    return (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+                          gap: '0.75rem',
+                          padding: '0.9rem',
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '10px',
+                          marginBottom: '1rem',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                            Qualifying Monthly Income
+                          </div>
+                          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#060A2D' }}>
+                            ${Math.round(agg.qualifyingMonthlyIncome).toLocaleString()}/mo
+                          </div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                            Active Monthly Debts
+                          </div>
+                          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#060A2D' }}>
+                            ${Math.round(agg.activeMonthlyDebt).toLocaleString()}/mo
+                          </div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                            Cash Avail for Down Pmt
+                          </div>
+                          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#15803d' }}>
+                            ${Math.round(agg.availableFunds).toLocaleString()}
+                          </div>
+                        </div>
+                        {reserveRemaining > 0 && (
+                          <div>
+                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                              Reserve-Eligible Assets
+                            </div>
+                            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0468E9' }}>
+                              ${Math.round(reserveRemaining).toLocaleString()}
+                            </div>
+                          </div>
+                        )}
+                        {debtsPayoff > 0 && (
+                          <div>
+                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#c2410c', textTransform: 'uppercase' }}>
+                              Debts Paid Off at Closing
+                            </div>
+                            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#c2410c' }}>
+                              ${Math.round(debtsPayoff).toLocaleString()}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Compact Read-Only Per-Borrower Summary */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.75rem' }}>
+                    {(draftFin.borrowers || []).map((b, idx) => {
+                      const bIncome = (b.incomeItems || []).reduce((s, i) => s + (Number(i.monthlyAmount) || 0), 0);
+                      const bDebt = (b.liabilities || [])
+                        .filter((l) => !l.paidOffToQualify)
+                        .reduce((s, l) => s + (Number(l.monthlyPayment) || 0), 0);
+                      const bFunds = (b.assetItems || []).reduce((s, a) => s + (Number(a.amount) || 0), 0);
+                      return (
+                        <div
+                          key={b.id}
+                          style={{
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '10px',
+                            padding: '0.85rem',
+                            background: '#fff',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
+                            <strong style={{ fontSize: '0.92rem', color: '#060A2D' }}>
+                              {[b.firstName, b.lastName].filter(Boolean).join(' ') || `Borrower ${idx + 1}`}
+                            </strong>
+                            <span style={{ fontSize: '0.68rem', fontWeight: 700, background: idx === 0 ? '#060A2D' : '#0468E9', color: '#fff', padding: '2px 7px', borderRadius: '999px' }}>
+                              {idx === 0 ? 'PRIMARY' : `CO-BORROWER ${idx + 1}`}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.76rem', color: '#64748b', marginBottom: '0.55rem' }}>
+                            {[b.email, b.phone].filter(Boolean).join(' · ') || 'No contact info'}
+                          </div>
+                          <div style={{ display: 'grid', gap: '4px', fontSize: '0.8rem', color: '#334155' }}>
+                            <div>
+                              <strong>Income:</strong> ${Math.round(bIncome).toLocaleString()}/mo{' '}
+                              {(b.incomeItems || []).length > 0 && (
+                                <span style={{ color: '#64748b', fontSize: '0.74rem' }}>
+                                  ({(b.incomeItems || []).map((i) => `${i.type}: $${Math.round(i.monthlyAmount).toLocaleString()}`).join(', ')})
+                                </span>
+                              )}
+                            </div>
+                            <div>
+                              <strong>Active Debts:</strong> ${Math.round(bDebt).toLocaleString()}/mo{' '}
+                              {(b.liabilities || []).length > 0 && (
+                                <span style={{ color: '#64748b', fontSize: '0.74rem' }}>
+                                  ({(b.liabilities || []).map((l) => `${l.description || l.type}: $${Math.round(l.monthlyPayment).toLocaleString()}${l.paidOffToQualify ? ' [Payoff]' : ''}`).join(', ')})
+                                </span>
+                              )}
+                            </div>
+                            <div>
+                              <strong>Available Funds:</strong> ${Math.round(bFunds).toLocaleString()}{' '}
+                              {(b.assetItems || []).length > 0 && (
+                                <span style={{ color: '#64748b', fontSize: '0.74rem' }}>
+                                  ({(b.assetItems || []).map((a) => `${a.description || a.type}: $${Math.round(a.amount).toLocaleString()}`).join(', ')})
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {draftWs.crmContactId && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '0.65rem 0.9rem',
+                        background: '#fffbeb',
+                        border: '1px solid #fcd34d',
+                        borderRadius: '10px',
+                        fontSize: '0.82rem',
+                        color: '#92400e',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                      }}
+                    >
+                      <span>
+                        <strong>Manual Override Mode:</strong> Editing financials locally in HomeSearch (click <strong>Save Changes</strong> above to apply).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setManualFinancialsMode(false)}
+                        style={{
+                          padding: '0.35rem 0.75rem',
+                          borderRadius: '7px',
+                          border: '1px solid #d97706',
+                          background: '#fff',
+                          color: '#92400e',
+                          fontWeight: 700,
+                          fontSize: '0.76rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Return to CRM Summary View
+                      </button>
+                    </div>
+                  )}
+                  <BorrowerFinancialsEditor
+                    borrowers={draftFin.borrowers || []}
+                    crmEntries={crmEntries}
+                    suggestedFamily={suggestedFamily}
+                    onChangeBorrowers={(nextBorrowers) => {
+                      const agg = aggregateBorrowerFinancials(nextBorrowers);
+                      setDraftFin({
+                        ...draftFin,
+                        borrowers: nextBorrowers,
+                        useDirectTotals: false,
+                        totals: agg,
+                      });
+                      const formatted = formatHouseholdDisplayName(nextBorrowers);
+                      const brwEmails = Array.from(
+                        new Set(nextBorrowers.map((b) => normalizeEmail(b.email || '')).filter(Boolean))
+                      );
+                      if (formatted) {
+                        setDraftWs((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                displayName: formatted,
+                                buyerEmails: brwEmails.length > 0 ? brwEmails : prev.buyerEmails,
+                              }
+                            : prev
+                        );
+                      }
+                      if (brwEmails.length > 0) {
+                        setBuyerEmailsText(brwEmails.join(', '));
+                      }
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: LOAN PROGRAMS (A & B) */}
+          {activeTab === 'programs' && draftWs && draftFin && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {/* Compact 1-Line Buyer Financial Context Strip */}
+              {(() => {
+                const agg = aggregateBorrowerFinancials(draftFin.borrowers || []);
+                return (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.75rem',
+                      padding: '0.7rem 1rem',
+                      background: '#f8fafc',
+                      border: '1px solid #cbd5e1',
+                      borderLeft: '4px solid #16a34a',
+                      borderRadius: '10px',
+                      fontSize: '0.82rem',
+                      color: '#334155',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                      <span>
+                        Income: <strong style={{ color: '#060A2D' }}>${Math.round(agg.qualifyingMonthlyIncome).toLocaleString()}/mo</strong>
+                      </span>
+                      <span>
+                        Debts: <strong style={{ color: '#060A2D' }}>${Math.round(agg.activeMonthlyDebt).toLocaleString()}/mo</strong>
+                      </span>
+                      <span>
+                        Avail Funds: <strong style={{ color: '#15803d' }}>${Math.round(agg.availableFunds).toLocaleString()}</strong>
+                      </span>
+                      <span>
+                        Est. Close: <strong style={{ color: '#060A2D' }}>{draftWs.estimatedClosingDate || 'TBD'}</strong>
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                      {draftWs.crmContactId && (
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={logRateNotesToCrm}
+                            onChange={(e) => setLogRateNotesToCrm(e.target.checked)}
+                          />
+                          Log LO quote notes to CRM on save
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('financials')}
+                        style={{ background: 'none', border: 'none', padding: 0, color: '#0468E9', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
+                      >
+                        View Financials →
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Side-by-Side Loan Programs A & B */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+                {renderProgramEditor('Loan Program A (Primary Option)', 'programA', 'programAGuardrails')}
+                {renderProgramEditor('Loan Program B (Side-by-Side Comparison)', 'programB', 'programBGuardrails')}
               </div>
             </div>
           )}
 
-          {/* TAB 2: SHORTLISTED PROPERTIES */}
+          {/* TAB 4: SHORTLISTED PROPERTIES */}
           {activeTab === 'properties' && draftWs && draftFin && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>

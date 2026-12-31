@@ -176,12 +176,12 @@ export default function AdminHomebuyerPortal() {
     generalNote: '',
     updatedAt: '',
   });
-  const [logRateNotesToCrm, setLogRateNotesToCrm] = useState(true);
+  const [lastLoggedNotesKey, setLastLoggedNotesKey] = useState('');
   const [loggingNoteKey, setLoggingNoteKey] = useState<'A' | 'B' | null>(null);
   const [buyerEmailsText, setBuyerEmailsText] = useState('');
   const [properties, setProperties] = useState<WorkspaceProperty[]>([]);
   const [requests, setRequests] = useState<PreApprovalRequest[]>([]);
-  const [activeTab, setActiveTab] = useState<'access' | 'financials' | 'programs' | 'properties' | 'requests'>('programs');
+  const [activeTab, setActiveTab] = useState<'access' | 'financials' | 'programs' | 'properties' | 'requests'>('access');
   const [manualFinancialsMode, setManualFinancialsMode] = useState(false);
   const [showCrmBuyerPicker, setShowCrmBuyerPicker] = useState(false);
   const [showCrmAgentPicker, setShowCrmAgentPicker] = useState(false);
@@ -359,15 +359,15 @@ export default function AdminHomebuyerPortal() {
       getLoPrivateNotes(ws.id).catch(() => null),
     ]);
     setSuggestedFamily([]);
-    setLoNotes(
-      privNotes || {
-        workspaceId: ws.id,
-        programANote: '',
-        programBNote: '',
-        generalNote: '',
-        updatedAt: '',
-      }
-    );
+    const resolvedNotes = privNotes || {
+      workspaceId: ws.id,
+      programANote: '',
+      programBNote: '',
+      generalNote: '',
+      updatedAt: '',
+    };
+    setLoNotes(resolvedNotes);
+    setLastLoggedNotesKey(`${resolvedNotes.programANote.trim()}||${resolvedNotes.programBNote.trim()}`);
     if (fin) {
       // Ensure at least one borrower row exists for the itemized editor
       const normalizedFin: BuyerFinancials = {
@@ -460,9 +460,14 @@ export default function AdminHomebuyerPortal() {
         updatedAt: new Date().toISOString(),
       });
 
-      // Optionally log private LO rate/lender notes into Insider CRM Notes & Activity
+      // Always log updated private LO rate/lender notes into Insider CRM Notes & Activity
       let crmLogged = false;
-      if (logRateNotesToCrm && updatedWs.crmContactId && (loNotes.programANote.trim() || loNotes.programBNote.trim())) {
+      const notesSignature = `${loNotes.programANote.trim()}||${loNotes.programBNote.trim()}`;
+      if (
+        updatedWs.crmContactId &&
+        (loNotes.programANote.trim() || loNotes.programBNote.trim()) &&
+        notesSignature !== lastLoggedNotesKey
+      ) {
         const lines: string[] = ['[HomeSearch Rate Quote]'];
         if (loNotes.programANote.trim()) {
           lines.push(
@@ -480,6 +485,9 @@ export default function AdminHomebuyerPortal() {
           profile?.email || 'rjain@insidermtg.com',
           profile?.name || 'Rakesh Jain'
         ).catch(() => false);
+        if (crmLogged) {
+          setLastLoggedNotesKey(notesSignature);
+        }
       }
 
       setDraftWs(updatedWs);
@@ -1579,56 +1587,40 @@ export default function AdminHomebuyerPortal() {
         </div>
       )}
 
-      {/* Main 2-Column Layout */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 280px) 1fr', gap: '1.25rem', alignItems: 'start' }}>
-        {/* Left Sidebar: Buyer List */}
-        <div style={{ ...cardStyle, padding: '1rem' }}>
-          <h3 style={{ fontSize: '0.95rem', marginBottom: '0.75rem', color: '#060A2D' }}>
-            Buyer Workspaces ({workspaces.length})
-          </h3>
-          {loading ? (
-            <p style={{ fontSize: '0.85rem', color: '#64748b' }}>Loading workspaces...</p>
-          ) : workspaces.length === 0 ? (
-            <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
-              No buyer workspaces yet. Click <strong>+ New Buyer Workspace</strong> to create one.
+      {/* Full-Width Single-Column Workspace Layout */}
+      <div>
+        {loading && !draftWs ? (
+          <div style={{ ...cardStyle, textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+            Loading buyer workspace...
+          </div>
+        ) : !draftWs ? (
+          <div style={{ ...cardStyle, textAlign: 'center', padding: '2.5rem' }}>
+            <p style={{ margin: '0 0 1rem', color: '#475569' }}>
+              No buyer workspaces yet. Click <strong>+ New Buyer Workspace</strong> to start, or launch HomeSearch directly from any contact in Insider CRM.
             </p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {workspaces.map((ws) => {
-                const isSelected = ws.id === selectedId;
-                return (
-                  <button
-                    key={ws.id}
-                    type="button"
-                    onClick={() => selectWorkspace(ws)}
-                    style={{
-                      textAlign: 'left',
-                      padding: '0.7rem 0.8rem',
-                      borderRadius: '10px',
-                      border: isSelected ? '2px solid #0468E9' : '1px solid #e2e8f0',
-                      background: isSelected ? '#eff6ff' : '#fff',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>
-                      {ws.displayName || 'Unnamed Buyer'}
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '2px' }}>
-                      {(ws.buyerEmails || []).join(', ') || 'No buyer email'}
-                    </div>
-                    {ws.agentName || ws.agentEmail ? (
-                      <div style={{ fontSize: '0.74rem', color: '#0468E9', marginTop: '2px' }}>
-                        Agent: {ws.agentName || ws.agentEmail}
-                      </div>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={handleCreateNew}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '0.6rem 1.1rem',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#0468E9',
+                color: '#fff',
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontSize: '0.85rem',
+              }}
+            >
+              <Plus size={16} /> New Buyer Workspace
+            </button>
+          </div>
+        ) : null}
 
-        {/* Right Main Panel */}
+        {/* Main Workspace Content */}
         <div>
           {/* Sticky Workspace Action & Save Bar (Always 1 click away — no scrolling to bottom) */}
           {draftWs && draftFin && (
@@ -1652,9 +1644,39 @@ export default function AdminHomebuyerPortal() {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: '0.98rem', color: '#060A2D' }}>
-                  {draftWs.displayName || 'New Buyer Workspace'}
-                </strong>
+                {workspaces.length > 1 ? (
+                  <select
+                    aria-label="Switch active buyer"
+                    value={selectedId || ''}
+                    onChange={(e) => {
+                      const next = workspaces.find((w) => w.id === e.target.value);
+                      if (next) selectWorkspace(next);
+                    }}
+                    style={{
+                      fontSize: '0.95rem',
+                      fontWeight: 700,
+                      color: '#060A2D',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '8px',
+                      padding: '0.35rem 0.65rem',
+                      background: '#f8fafc',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {workspaces.map((ws) => (
+                      <option key={ws.id} value={ws.id}>
+                        {ws.displayName || 'Unnamed Buyer'}
+                      </option>
+                    ))}
+                    {!workspaces.some((w) => w.id === draftWs.id) && (
+                      <option value={draftWs.id}>{draftWs.displayName || 'New Buyer Workspace'} (Unsaved)</option>
+                    )}
+                  </select>
+                ) : (
+                  <strong style={{ fontSize: '0.98rem', color: '#060A2D' }}>
+                    {draftWs.displayName || 'New Buyer Workspace'}
+                  </strong>
+                )}
                 {draftWs.crmContactId && (
                   <Link
                     href={`/admin/contacts/?contactId=${encodeURIComponent(draftWs.crmContactId)}`}
@@ -2533,7 +2555,7 @@ export default function AdminHomebuyerPortal() {
                       color: '#334155',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
                       <span>
                         Income: <strong style={{ color: '#060A2D' }}>${Math.round(agg.qualifyingMonthlyIncome).toLocaleString()}/mo</strong>
                       </span>
@@ -2546,25 +2568,6 @@ export default function AdminHomebuyerPortal() {
                       <span>
                         Est. Close: <strong style={{ color: '#060A2D' }}>{draftWs.estimatedClosingDate || 'TBD'}</strong>
                       </span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                      {draftWs.crmContactId && (
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
-                          <input
-                            type="checkbox"
-                            checked={logRateNotesToCrm}
-                            onChange={(e) => setLogRateNotesToCrm(e.target.checked)}
-                          />
-                          Log LO quote notes to CRM on save
-                        </label>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('financials')}
-                        style={{ background: 'none', border: 'none', padding: 0, color: '#0468E9', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
-                      >
-                        View Financials →
-                      </button>
                     </div>
                   </div>
                 );

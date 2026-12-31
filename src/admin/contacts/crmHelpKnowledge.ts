@@ -147,8 +147,7 @@ export const CRM_HELP_GUIDES: CrmHelpGuide[] = [
       'Open the client record and click the "Loan & Refi History" tab.',
       'Check "Show Unfunded / Cancelled" at the top of the loan table so unfunded rows appear.',
       'Click the green "Mark Funded" button on the row (or "Edit" on any funded row).',
-      'Enter the Fund Date, confirm Loan Amount, Rate (x.xxx%), Lender, and Active Current Loan, then click "Apply Loan Changes".',
-      'Click "Save Changes *" at the top of the contact record to persist to Firestore.',
+      'Enter the Fund Date, confirm Loan Amount, Rate (x.xxx%), Lender, and Active Current Loan, then click "Save Changes" to save immediately.',
     ],
     actions: ['goto_tab_loans'],
   },
@@ -176,7 +175,7 @@ export const CRM_HELP_GUIDES: CrmHelpGuide[] = [
     summary: 'Reassign loans from a typo/incomplete address to the primary property card, then remove the duplicate.',
     steps: [
       'In "Loan & Refi History", click "Edit" on the loan with the incomplete address.',
-      'Change the "Property" dropdown to the complete property address (e.g., with unit #) and click "Apply Loan Changes".',
+      'Change the "Property" dropdown to the complete property address (e.g., with unit #) and click "Save Changes".',
       'If an older refinance on that property still says "Active", click its green "Active" pill to flip it to "Paid Off".',
       'Switch to "Properties & Holdings", click "Remove Property" on the duplicate card, then click "Save Changes *".',
     ],

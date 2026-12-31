@@ -24,6 +24,7 @@ import {
   saveCustomHobbies,
   saveCustomTags,
   splitMemberToNewHousehold,
+  subscribeContact,
   uploadNoteAttachment,
 } from '../../lib/crmService';
 import {
@@ -383,6 +384,7 @@ export default function ContactDetailView({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const [remoteConflict, setRemoteConflict] = useState<CrmContact | null>(null);
 
   // SSN reveal state per member id (stored strictly in component memory, cleared when closing)
   const [revealedSsns, setRevealedSsns] = useState<Record<string, { digits: string; showFull: boolean }>>({});
@@ -643,28 +645,186 @@ export default function ContactDetailView({
     };
   }, [draft.connections, entryMap]);
 
-  const handleSave = async (): Promise<boolean> => {
+  const applyPendingLoanEdit = (base: CrmContact): CrmContact => {
+    if (!editingLoanId) return base;
+    const chosenProp = (base.properties || []).find((p) => p.id === editLoanForm.propertyId);
+    const resolvedStatus: CrmTransaction['status'] = editLoanForm.status || 'funded';
+    const isActiveCapable = resolvedStatus === 'funded' || resolvedStatus === 'outside_lender';
+    const resolvedAmount = editLoanForm.loanAmount ?? null;
+    const resolvedAv = editLoanForm.appraisedValue ?? null;
+    const computedLtv =
+      editLoanForm.ltv !== undefined && editLoanForm.ltv !== null
+        ? editLoanForm.ltv
+        : resolvedAmount && resolvedAv
+        ? Math.round((resolvedAmount / resolvedAv) * 10000) / 100
+        : null;
+
+    const nextTxs = (base.transactions || []).map((tx) => {
+      if (tx.id !== editingLoanId) return tx;
+      return {
+        ...tx,
+        status: resolvedStatus,
+        fundDate: isActiveCapable ? editLoanForm.fundDate || '' : '',
+        applicationDate: editLoanForm.applicationDate || '',
+        loanAmount: resolvedAmount,
+        rate: editLoanForm.rate ?? null,
+        piPayment: editLoanForm.piPayment ?? null,
+        program: editLoanForm.program || '',
+        loanCategory: (editLoanForm.loanCategory as LoanCategory) || tx.loanCategory || 'Fixed',
+        lender: editLoanForm.lender || '',
+        agent:
+          (editLoanForm.agent || '').trim() ||
+          (resolvedStatus === 'outside_lender'
+            ? 'Outside Lender'
+            : tx.agent || base.primaryAgent || 'Rakesh Jain'),
+        propertyId: editLoanForm.propertyId ?? tx.propertyId,
+        propertyAddress:
+          chosenProp
+            ? [chosenProp.street, chosenProp.city, chosenProp.state, chosenProp.zip]
+                .filter(Boolean)
+                .join(', ')
+            : editLoanForm.propertyAddress ?? tx.propertyAddress,
+        appraisedValue: resolvedAv,
+        ltv: computedLtv,
+        impounds: Boolean(editLoanForm.impounds),
+        isActiveLoan: isActiveCapable ? Boolean(editLoanForm.isActiveLoan) : false,
+        notes: editLoanForm.notes || '',
+      };
+    });
+
+    nextTxs.sort((a, b) => {
+      const da = a.fundDate || a.applicationDate || '0000-00-00';
+      const db = b.fundDate || b.applicationDate || '0000-00-00';
+      return db.localeCompare(da);
+    });
+
+    const hasFunded = nextTxs.some((t) => t.status === 'funded');
+    let nextTags = [...(base.tags || [])];
+    if (hasFunded) {
+      nextTags = nextTags.filter((t) => t !== 'Unfunded Only');
+      if (!nextTags.includes('Past Client')) nextTags.push('Past Client');
+    }
+    const nextAgents =
+      resolvedStatus === 'outside_lender'
+        ? base.agents || []
+        : [...new Set([...(base.agents || []), editLoanForm.agent || ''].filter(Boolean))];
+
+    return {
+      ...base,
+      transactions: nextTxs,
+      tags: nextTags,
+      agents: nextAgents,
+    };
+  };
+
+  // Real-time live sync for the open contact record (Firestore onSnapshot).
+  // Auto-applies remote edits when viewing cleanly; shows a safe conflict banner
+  // if you have unsaved edits so nothing you're typing is ever overwritten.
+  const dirtyRef = useRef(dirty);
+  const savingRef = useRef(saving);
+  const editingLoanIdRef = useRef(editingLoanId);
+  const draftUpdatedAtRef = useRef(draft.updatedAt || '');
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  useEffect(() => {
+    savingRef.current = saving;
+  }, [saving]);
+  useEffect(() => {
+    editingLoanIdRef.current = editingLoanId;
+  }, [editingLoanId]);
+  useEffect(() => {
+    draftUpdatedAtRef.current = draft.updatedAt || '';
+  }, [draft.updatedAt]);
+
+  useEffect(() => {
+    if (!draft.id) return;
+    setRemoteConflict(null);
+    let sawFirst = false;
+
+    const unsub = subscribeContact(draft.id, (remote) => {
+      if (!remote) return;
+      if (!sawFirst) {
+        sawFirst = true;
+        // On initial attach, only sync if the server already has a newer version than initialContact
+        if (
+          remote.updatedAt &&
+          draftUpdatedAtRef.current &&
+          remote.updatedAt <= draftUpdatedAtRef.current
+        ) {
+          return;
+        }
+      }
+      if (savingRef.current) return;
+      if (remote.updatedAt && remote.updatedAt === draftUpdatedAtRef.current) return;
+
+      const isSelfEcho =
+        Boolean(remote.updatedBy) &&
+        remote.updatedBy.toLowerCase() === (userEmail || '').toLowerCase() &&
+        !dirtyRef.current;
+
+      if (!dirtyRef.current && !editingLoanIdRef.current) {
+        draftUpdatedAtRef.current = remote.updatedAt || '';
+        setDraft(remote);
+        setRemoteConflict(null);
+        if (!isSelfEcho && remote.updatedBy) {
+          setFeedback(`Live update from ${remote.updatedBy} synced just now.`);
+        }
+      } else {
+        setRemoteConflict(remote);
+      }
+    });
+
+    return () => unsub();
+  }, [draft.id, userEmail]);
+
+  const persistContact = async (
+    toSave: CrmContact,
+    customFeedback?: string,
+    closeLoanEdit = false
+  ): Promise<boolean> => {
     setSaving(true);
+    savingRef.current = true;
     setError('');
     setFeedback('');
     try {
-      const idx = await saveContact(draft, userEmail);
+      const idx = await saveContact(toSave, userEmail);
+      const savedCopy: CrmContact = {
+        ...toSave,
+        updatedAt: idx.updatedAt,
+        updatedBy: userEmail,
+      };
       // Option A Auto-Sync: push updated Income, Assets & Liabilities to any linked HomeSearch workspace
-      const syncedCount = await syncCrmContactFinancialsToHomeSearch(draft).catch(() => 0);
+      const syncedCount = await syncCrmContactFinancialsToHomeSearch(savedCopy).catch(() => 0);
+      draftUpdatedAtRef.current = idx.updatedAt;
+      setDraft(savedCopy);
       setDirty(false);
+      setRemoteConflict(null);
+      if (closeLoanEdit) {
+        setEditingLoanId(null);
+        setEditLoanForm({});
+      }
       setFeedback(
-        syncedCount > 0
-          ? 'Saved changes & synced financials to HomeSearch.'
-          : 'Saved changes.'
+        customFeedback ||
+          (syncedCount > 0
+            ? 'Saved changes & synced financials to HomeSearch.'
+            : 'Saved changes.')
       );
-      onSaved(draft, idx);
+      onSaved(savedCopy, idx);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save contact.');
       return false;
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
+  };
+
+  const handleSave = async (): Promise<boolean> => {
+    const hadOpenLoanEdit = Boolean(editingLoanId);
+    const toSave = applyPendingLoanEdit(draft);
+    return persistContact(toSave, undefined, hadOpenLoanEdit);
   };
 
   const requestLeave = useCallback(
@@ -1092,94 +1252,20 @@ export default function ContactDetailView({
     }
   };
 
-  const handleSaveLoanEdit = (e: React.FormEvent) => {
+  const handleSaveLoanEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingLoanId) return;
-    const chosenProp = draft.properties.find((p) => p.id === editLoanForm.propertyId);
-    const resolvedStatus: CrmTransaction['status'] = editLoanForm.status || 'funded';
-    const isActiveCapable = resolvedStatus === 'funded' || resolvedStatus === 'outside_lender';
-    const resolvedAmount = editLoanForm.loanAmount ?? null;
-    const resolvedAv = editLoanForm.appraisedValue ?? null;
-    const computedLtv =
-      editLoanForm.ltv !== undefined && editLoanForm.ltv !== null
-        ? editLoanForm.ltv
-        : resolvedAmount && resolvedAv
-        ? Math.round((resolvedAmount / resolvedAv) * 10000) / 100
-        : null;
-
-    updateDraft((prev) => {
-      const nextTxs = (prev.transactions || []).map((tx) => {
-        if (tx.id !== editingLoanId) return tx;
-        return {
-          ...tx,
-          status: resolvedStatus,
-          fundDate: isActiveCapable ? editLoanForm.fundDate || '' : '',
-          applicationDate: editLoanForm.applicationDate || '',
-          loanAmount: resolvedAmount,
-          rate: editLoanForm.rate ?? null,
-          piPayment: editLoanForm.piPayment ?? null,
-          program: editLoanForm.program || '',
-          loanCategory: (editLoanForm.loanCategory as LoanCategory) || tx.loanCategory || 'Fixed',
-          lender: editLoanForm.lender || '',
-          agent:
-            (editLoanForm.agent || '').trim() ||
-            (resolvedStatus === 'outside_lender'
-              ? 'Outside Lender'
-              : tx.agent || prev.primaryAgent || 'Rakesh Jain'),
-          propertyId: editLoanForm.propertyId ?? tx.propertyId,
-          propertyAddress:
-            chosenProp
-              ? [chosenProp.street, chosenProp.city, chosenProp.state, chosenProp.zip]
-                  .filter(Boolean)
-                  .join(', ')
-              : editLoanForm.propertyAddress ?? tx.propertyAddress,
-          appraisedValue: resolvedAv,
-          ltv: computedLtv,
-          impounds: Boolean(editLoanForm.impounds),
-          isActiveLoan: isActiveCapable ? Boolean(editLoanForm.isActiveLoan) : false,
-          notes: editLoanForm.notes || '',
-        };
-      });
-
-      nextTxs.sort((a, b) => {
-        const da = a.fundDate || a.applicationDate || '0000-00-00';
-        const db = b.fundDate || b.applicationDate || '0000-00-00';
-        return db.localeCompare(da);
-      });
-
-      const hasFunded = nextTxs.some((t) => t.status === 'funded');
-      let nextTags = [...(prev.tags || [])];
-      if (hasFunded) {
-        nextTags = nextTags.filter((t) => t !== 'Unfunded Only');
-        if (!nextTags.includes('Past Client')) nextTags.push('Past Client');
-      }
-      const nextAgents =
-        resolvedStatus === 'outside_lender'
-          ? prev.agents || []
-          : [...new Set([...(prev.agents || []), editLoanForm.agent || ''].filter(Boolean))];
-      return {
-        ...prev,
-        transactions: nextTxs,
-        tags: nextTags,
-        agents: nextAgents,
-      };
-    });
-
-    setEditingLoanId(null);
-    setEditLoanForm({});
-    setFeedback('Loan updated — click "Save Changes *" at the top to save to database.');
+    const nextContact = applyPendingLoanEdit(draft);
+    await persistContact(nextContact, 'Loan changes saved.', true);
   };
 
-  const handleDeleteLoan = (txId: string) => {
-    if (!window.confirm('Delete this loan entry from history?')) return;
-    updateDraft((prev) => ({
-      ...prev,
-      transactions: (prev.transactions || []).filter((x) => x.id !== txId),
-    }));
-    if (editingLoanId === txId) {
-      setEditingLoanId(null);
-      setEditLoanForm({});
-    }
+  const handleDeleteLoan = async (txId: string) => {
+    if (!window.confirm('Delete this loan from history?')) return;
+    const nextContact: CrmContact = {
+      ...draft,
+      transactions: (draft.transactions || []).filter((x) => x.id !== txId),
+    };
+    await persistContact(nextContact, 'Loan deleted.', editingLoanId === txId);
   };
 
   // Insurance Agent Contact Picker candidates (prioritize contacts with insurance_agent role)
@@ -2115,6 +2201,56 @@ export default function ContactDetailView({
             Add
           </button>
         </div>
+
+        {remoteConflict && (
+          <div
+            style={{
+              marginTop: '0.75rem',
+              padding: '0.6rem 0.85rem',
+              background: '#FFFBEB',
+              border: '1px solid #F59E0B',
+              borderRadius: '8px',
+              color: '#92400E',
+              fontSize: '0.84rem',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+            }}
+          >
+            <span>
+              <strong>{remoteConflict.updatedBy || 'Another user'}</strong> just saved an update to
+              this contact while you have unsaved edits.
+            </span>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                style={{ ...crmStyles.btnPrimary, padding: '0.26rem 0.65rem', fontSize: '0.78rem' }}
+                onClick={() => {
+                  draftUpdatedAtRef.current = remoteConflict.updatedAt || '';
+                  setDraft(remoteConflict);
+                  setDirty(false);
+                  setEditingLoanId(null);
+                  setEditLoanForm({});
+                  setRemoteConflict(null);
+                  setFeedback(
+                    `Loaded latest changes from ${remoteConflict.updatedBy || 'team member'}.`
+                  );
+                }}
+              >
+                Load Latest
+              </button>
+              <button
+                type="button"
+                style={{ ...crmStyles.btnSecondary, padding: '0.26rem 0.6rem', fontSize: '0.78rem' }}
+                onClick={() => setRemoteConflict(null)}
+              >
+                Keep My Edits
+              </button>
+            </div>
+          </div>
+        )}
 
         {feedback && (
           <div style={{ marginTop: '0.75rem', padding: '0.55rem 0.85rem', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', color: '#166534', fontSize: '0.85rem', fontWeight: 600 }}>
@@ -5626,7 +5762,7 @@ export default function ContactDetailView({
                                   })()}
                                 </div>
                                 <span style={{ fontSize: '0.76rem', color: '#78350F' }}>
-                                  Set Status to &ldquo;Funded&rdquo; or &ldquo;Outside Lender&rdquo;, then click Apply &amp; Save Changes.
+                                  Edit loan details below and click &ldquo;Save Changes&rdquo; to save immediately.
                                 </span>
                               </div>
                               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.55rem' }}>
@@ -5845,12 +5981,13 @@ export default function ContactDetailView({
                                   </label>
                                 </div>
                                 <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                  <button type="submit" style={crmStyles.btnPrimary}>
-                                    Apply Loan Changes
+                                  <button type="submit" style={crmStyles.btnPrimary} disabled={saving}>
+                                    {saving ? 'Saving…' : 'Save Changes'}
                                   </button>
                                   <button
                                     type="button"
                                     style={crmStyles.btnSecondary}
+                                    disabled={saving}
                                     onClick={() => setEditingLoanId(null)}
                                   >
                                     Cancel
@@ -5858,9 +5995,10 @@ export default function ContactDetailView({
                                   <button
                                     type="button"
                                     style={crmStyles.btnDanger}
+                                    disabled={saving}
                                     onClick={() => handleDeleteLoan(tx.id)}
                                   >
-                                    Delete Row
+                                    Delete Loan
                                   </button>
                                 </div>
                               </div>

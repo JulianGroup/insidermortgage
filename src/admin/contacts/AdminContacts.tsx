@@ -17,6 +17,7 @@ import {
   loadWebsiteLeads,
   mergeHouseholds,
   saveContact,
+  subscribeDirectoryIndex,
 } from '../../lib/crmService';
 import {
   CONTACT_ROLE_OPTIONS,
@@ -216,9 +217,39 @@ function ContactsWorkspace() {
   }, [isGoogleProvider]);
 
   useEffect(() => {
-    fetchAll();
+    if (isGoogleProvider !== true) {
+      if (isGoogleProvider === false) setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    // Real-time Firestore listener on all 10 directory shards so updates from
+    // David or staff appear immediately without refreshing the browser.
+    const unsubDirectory = subscribeDirectoryIndex(
+      (idx) => {
+        setEntries(idx);
+        setLoading(false);
+      },
+      (err) => {
+        setError(
+          err.message ||
+            'Could not load Insider CRM. Ensure Firestore rules are deployed and you signed in with Google.'
+        );
+        setLoading(false);
+      }
+    );
+
+    loadCrmMeta()
+      .then((metaDoc) => setMeta(metaDoc))
+      .catch(() => {});
     fetchLeads();
-  }, [fetchAll, fetchLeads]);
+
+    return () => {
+      unsubDirectory();
+    };
+  }, [isGoogleProvider, fetchLeads]);
 
   // Support deep-linking from /admin/homebuyer-portal/ via ?contactId=<id>
   const deepLinkHandledRef = useRef(false);
@@ -690,8 +721,25 @@ function ContactsWorkspace() {
             >
               ← Insider CRM
             </button>
-            <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
-              Signed in with Google ({profile.email})
+            <div style={{ fontSize: '0.78rem', color: '#64748B', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+              <span
+                title="Real-time Firestore sync active — updates from team members appear automatically without refreshing"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  padding: '0.1rem 0.45rem',
+                  borderRadius: '999px',
+                  background: '#DCFCE7',
+                  color: '#166534',
+                  fontWeight: 700,
+                  fontSize: '0.7rem',
+                }}
+              >
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#16A34A' }} />
+                Live Sync
+              </span>
+              <span>Signed in with Google ({profile.email})</span>
             </div>
           </div>
         ) : (
@@ -702,11 +750,30 @@ function ContactsWorkspace() {
             <h1 style={{ margin: '0.2rem 0 0', fontSize: '1.65rem', color: '#060A2D' }}>
               Insider CRM
             </h1>
-            <div style={{ fontSize: '0.82rem', color: '#64748B', marginTop: '0.15rem' }}>
-              Signed in with Google ({profile.email})
-              {meta.lastPointImportAt && (
-                <> · Last Point import: {new Date(meta.lastPointImportAt).toLocaleDateString()}</>
-              )}
+            <div style={{ fontSize: '0.82rem', color: '#64748B', marginTop: '0.15rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <span
+                title="Real-time Firestore sync active — updates from team members appear automatically without refreshing"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  padding: '0.1rem 0.45rem',
+                  borderRadius: '999px',
+                  background: '#DCFCE7',
+                  color: '#166534',
+                  fontWeight: 700,
+                  fontSize: '0.7rem',
+                }}
+              >
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#16A34A' }} />
+                Live Sync
+              </span>
+              <span>
+                Signed in with Google ({profile.email})
+                {meta.lastPointImportAt && (
+                  <> · Last Point import: {new Date(meta.lastPointImportAt).toLocaleDateString()}</>
+                )}
+              </span>
             </div>
           </div>
         )}

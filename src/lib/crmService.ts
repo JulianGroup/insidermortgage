@@ -6,6 +6,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -63,6 +64,80 @@ export async function loadContact(id: string): Promise<CrmContact | null> {
   const snap = await getDoc(doc(db, CONTACTS_COL, id));
   if (!snap.exists()) return null;
   return { ...(snap.data() as CrmContact), id: snap.id };
+}
+
+/**
+ * Subscribe in real time to all 10 directory index shards (`crmIndex/shard_0..9`).
+ * Emits a merged, sorted directory whenever any shard updates (e.g. when David or
+ * another team member saves a contact, adds a WIP tag, or edits a rate).
+ */
+export function subscribeDirectoryIndex(
+  onUpdate: (entries: CrmIndexEntry[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const shardMaps: Array<Record<string, CrmIndexEntry> | null> = Array.from(
+    { length: INDEX_SHARD_COUNT },
+    () => null
+  );
+  let loadedCount = 0;
+
+  const emitMerged = () => {
+    const merged: CrmIndexEntry[] = [];
+    for (const m of shardMaps) {
+      if (!m) continue;
+      for (const entry of Object.values(m)) {
+        if (entry && entry.id) merged.push(entry);
+      }
+    }
+    merged.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+    onUpdate(merged);
+  };
+
+  const unsubs = Array.from({ length: INDEX_SHARD_COUNT }, (_, i) =>
+    onSnapshot(
+      doc(db, INDEX_COL, `shard_${i}`),
+      (snap) => {
+        const wasNull = shardMaps[i] === null;
+        shardMaps[i] = snap.exists()
+          ? ((snap.data()?.entries || {}) as Record<string, CrmIndexEntry>)
+          : {};
+        if (wasNull) loadedCount++;
+        if (loadedCount >= INDEX_SHARD_COUNT) {
+          emitMerged();
+        }
+      },
+      (err) => {
+        onError?.(err instanceof Error ? err : new Error(String(err)));
+      }
+    )
+  );
+
+  return () => {
+    for (const u of unsubs) u();
+  };
+}
+
+/**
+ * Subscribe in real time to a single contact record (`crmContacts/{id}`).
+ */
+export function subscribeContact(
+  id: string,
+  onUpdate: (contact: CrmContact | null) => void,
+  onError?: (err: Error) => void
+): () => void {
+  return onSnapshot(
+    doc(db, CONTACTS_COL, id),
+    (snap) => {
+      if (!snap.exists()) {
+        onUpdate(null);
+        return;
+      }
+      onUpdate({ ...(snap.data() as CrmContact), id: snap.id });
+    },
+    (err) => {
+      onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
+  );
 }
 
 /**

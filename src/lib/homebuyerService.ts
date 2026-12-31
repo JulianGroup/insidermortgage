@@ -262,6 +262,27 @@ export async function computePropertyCommutesViaCloud(
   return res.data.commuteSummary;
 }
 
+export interface WorkspaceVisualsResult {
+  ok: boolean;
+  streetViewUpdated: number;
+  mapUpdated: boolean;
+  streetViewDenied?: boolean;
+  staticMapDenied?: boolean;
+  warnings?: string[];
+}
+
+export async function fetchWorkspaceVisualsViaCloud(
+  workspaceId: string,
+  forceRefresh = false
+): Promise<WorkspaceVisualsResult> {
+  const fn = httpsCallable<
+    { workspaceId: string; forceRefresh?: boolean },
+    WorkspaceVisualsResult
+  >(functions, 'fetchWorkspaceVisuals');
+  const res = await fn({ workspaceId, forceRefresh });
+  return res.data;
+}
+
 // ---------- Pre-Approval Requests (Option A: LO Controlled) ----------
 
 export async function createPreApprovalRequest(req: PreApprovalRequest): Promise<void> {

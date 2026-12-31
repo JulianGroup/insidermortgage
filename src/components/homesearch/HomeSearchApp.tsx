@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { NumericFormat } from 'react-number-format';
 import {
@@ -55,6 +55,7 @@ import {
   computePropertyCommutesViaCloud,
   createPreApprovalRequest,
   deleteProperty,
+  fetchWorkspaceVisualsViaCloud,
   listAllWorkspaces,
   listWorkspacesForUser,
   saveManualPropertyCommutes,
@@ -68,6 +69,7 @@ import {
 import { DEMO_FINANCIALS, DEMO_PROPERTIES, DEMO_REQUESTS, DEMO_WORKSPACE } from './demoData';
 import PropertyComparisonTable from './PropertyComparisonTable';
 import AddressAutocompleteInput, { type ParsedAddressSelection } from './AddressAutocompleteInput';
+import WorkspaceMapCard from './WorkspaceMapCard';
 import './HomeSearch.css';
 
 const fmt = (n: number) => `$${Math.round(n || 0).toLocaleString('en-US')}`;
@@ -159,6 +161,9 @@ export default function HomeSearchApp() {
     Record<string, { am: number; pm: number; miles: number }>
   >({});
   const [routingPropId, setRoutingPropId] = useState<string | null>(null);
+  const [loadingVisuals, setLoadingVisuals] = useState(false);
+  const [visualsWarning, setVisualsWarning] = useState('');
+  const lastVisualsFingerprintRef = useRef<string>('');
 
   // Subscribe to Firebase Auth
   useEffect(() => {
@@ -244,6 +249,49 @@ export default function HomeSearchApp() {
       unsubFin();
     };
   }, [activeWsId, role, demoRole]);
+
+  // Auto-fetch cached Street View thumbnails & overview Google Map when homes or commutes change
+  const triggerVisualsRefresh = async (forceRefresh = false) => {
+    if (demoRole || !workspace?.id) return;
+    setLoadingVisuals(true);
+    try {
+      const res = await fetchWorkspaceVisualsViaCloud(workspace.id, forceRefresh);
+      if (res?.warnings && res.warnings.length > 0) {
+        setVisualsWarning(res.warnings.join(' '));
+      } else {
+        setVisualsWarning('');
+      }
+    } catch (err: any) {
+      setVisualsWarning(err?.message || 'Could not refresh Google Map & Street View photos.');
+    } finally {
+      setLoadingVisuals(false);
+    }
+  };
+
+  useEffect(() => {
+    if (demoRole || !workspace?.id) return;
+    if (properties.length === 0 && (workspace.commuteDestinations?.length || 0) === 0) return;
+
+    const needsStreetView = properties.some((p) => {
+      const full = [p.address, p.city, p.state, p.zip].filter(Boolean).join(', ').trim();
+      if (!full) return false;
+      return p.streetViewAddressKey !== full || (!p.streetViewImage && p.streetViewStatus !== 'unavailable');
+    });
+
+    const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const expectedMapParts = [
+      ...properties.slice(0, 9).map((p, i) => `property:${i + 1}:${[p.address, p.city, p.state, p.zip].filter(Boolean).join(', ').trim()}`),
+      ...(workspace.commuteDestinations || []).slice(0, 6).map((d, i) => `commute:${alpha[i] || 'W'}:${(d.address || '').trim()}`),
+    ].join('|');
+    const needsMap = expectedMapParts.length > 0 && (workspace.mapPreview?.hash !== expectedMapParts || !workspace.mapPreview?.imageDataUrl);
+
+    if (!needsStreetView && !needsMap) return;
+    const fp = `${workspace.id}::${expectedMapParts}::${needsStreetView ? 'sv' : 'ok'}`;
+    if (lastVisualsFingerprintRef.current === fp) return;
+    lastVisualsFingerprintRef.current = fp;
+    triggerVisualsRefresh(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoRole, workspace?.id, workspace?.mapPreview?.hash, workspace?.commuteDestinations, properties]);
 
   // Enter demo mode
   const startDemo = (chosenRole: 'buyer' | 'agent') => {
@@ -1201,15 +1249,17 @@ export default function HomeSearchApp() {
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                {properties.map((prop) => {
+                {properties.map((prop, idx) => {
                   const notesOpen = expandedNotesId === prop.id;
                   const canDelete = role === 'buyer' || prop.addedByRole === 'agent';
+                  const fullAddr = [prop.address, prop.city, prop.state, prop.zip].filter(Boolean).join(', ');
+                  const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddr)}`;
 
                   return (
                     <div
                       key={prop.id}
                       className="hs-card"
-                      style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', padding: '0.9rem 1.05rem' }}
+                      style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', padding: '0.85rem 1rem' }}
                     >
                       <div
                         style={{
@@ -1220,8 +1270,8 @@ export default function HomeSearchApp() {
                           flexWrap: 'wrap',
                         }}
                       >
-                        {/* Left: Compare Checkbox + Address + Purchase Price */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap', minWidth: '240px', flex: '1 1 280px' }}>
+                        {/* Left: Compare Checkbox + Street View Thumbnail + Address + Purchase Price */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', minWidth: '250px', flex: '1 1 300px' }}>
                           <label
                             style={{
                               display: 'inline-flex',
@@ -1245,6 +1295,59 @@ export default function HomeSearchApp() {
                             />
                             Compare
                           </label>
+
+                          {/* Street View Curb-Appeal Thumbnail (with matching Map Pin #) */}
+                          <a
+                            href={mapsLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`Open ${fullAddr} in Google Maps / Street View`}
+                            style={{
+                              position: 'relative',
+                              width: '88px',
+                              height: '58px',
+                              borderRadius: '8px',
+                              overflow: 'hidden',
+                              border: '1px solid #cbd5e1',
+                              background: '#f1f5f9',
+                              display: 'grid',
+                              placeItems: 'center',
+                              flexShrink: 0,
+                              textDecoration: 'none',
+                            }}
+                          >
+                            {prop.streetViewImage ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={prop.streetViewImage}
+                                alt={`Street View of ${prop.address}`}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                              />
+                            ) : (
+                              <Home size={20} color="#94a3b8" />
+                            )}
+                            {idx < 9 && (
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  top: '4px',
+                                  left: '4px',
+                                  width: '18px',
+                                  height: '18px',
+                                  borderRadius: '999px',
+                                  background: '#0468E9',
+                                  color: '#fff',
+                                  fontSize: '0.66rem',
+                                  fontWeight: 800,
+                                  display: 'grid',
+                                  placeItems: 'center',
+                                  boxShadow: '0 1px 4px rgba(0,0,0,0.35)',
+                                }}
+                              >
+                                {idx + 1}
+                              </span>
+                            )}
+                          </a>
 
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
@@ -1395,6 +1498,18 @@ export default function HomeSearchApp() {
                   );
                 })}
               </div>
+            )}
+
+            {/* Shortlisted Homes & Commutes Google Map */}
+            {!demoRole && (
+              <WorkspaceMapCard
+                workspace={workspace}
+                properties={properties}
+                loading={loadingVisuals}
+                warningText={visualsWarning}
+                isLoanOfficer={isOwnerEmail}
+                onRefresh={() => triggerVisualsRefresh(true)}
+              />
             )}
           </div>
         )}
@@ -1593,6 +1708,18 @@ export default function HomeSearchApp() {
                 </form>
               )}
             </div>
+
+            {/* Shortlisted Homes & Commutes Google Map */}
+            {!demoRole && (
+              <WorkspaceMapCard
+                workspace={workspace}
+                properties={properties}
+                loading={loadingVisuals}
+                warningText={visualsWarning}
+                isLoanOfficer={isOwnerEmail}
+                onRefresh={() => triggerVisualsRefresh(true)}
+              />
+            )}
 
             {/* Per-Property Commute Summary & Refresh */}
             <div className="hs-card">

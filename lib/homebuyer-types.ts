@@ -292,7 +292,28 @@ export interface WorkspaceProperty {
   notes: PropertyNote[];
   commuteSummary?: PropertyCommuteSummary;
   safeFitStatus?: SafeFitStatus;
+  lat?: number;
+  lng?: number;
+  streetViewImage?: string; // Cached Google Street View Static JPEG data URL
+  streetViewAddressKey?: string; // Address string used to generate cached Street View
+  streetViewStatus?: 'ok' | 'unavailable';
   createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceMapPin {
+  label: string; // "1", "2", "3" for homes; "A", "B" for commute destinations
+  kind: 'property' | 'commute';
+  refId: string;
+  title: string;
+  subtitle?: string;
+  address: string;
+}
+
+export interface WorkspaceMapPreview {
+  imageDataUrl: string; // Cached retina Google Maps Static JPEG data URL
+  hash: string; // Address fingerprint so map only regenerates when homes or commutes change
+  pins: WorkspaceMapPin[];
   updatedAt: string;
 }
 
@@ -314,6 +335,7 @@ export interface BuyerWorkspace {
   programA: LoanProgramTerms;
   programB: LoanProgramTerms;
   commuteDestinations: CommuteDestination[];
+  mapPreview?: WorkspaceMapPreview;
   createdAt: string;
   updatedAt: string;
 }

@@ -478,3 +478,228 @@ export const computePropertyCommutes = onCall(
     return { ok: true, commuteSummary };
   }
 );
+
+/** Helper to check if a caller email has access to a HomeSearch workspace */
+async function verifyWorkspaceAccess(callerEmail: string, ws: any): Promise<boolean> {
+  const isOwner = OWNER_EMAILS.has(callerEmail);
+  if (isOwner) return true;
+  const staffSnap = await db.collection('staff').doc(callerEmail).get();
+  const isStaff =
+    staffSnap.exists &&
+    staffSnap.data()?.active !== false &&
+    Array.isArray(staffSnap.data()?.permissions) &&
+    staffSnap.data()?.permissions.includes('homebuyer-portal');
+  if (isStaff) return true;
+  const buyerEmails: string[] = Array.isArray(ws.buyerEmails) ? ws.buyerEmails : [];
+  if (buyerEmails.includes(callerEmail)) return true;
+  if (ws.agentEmail && String(ws.agentEmail).toLowerCase() === callerEmail) return true;
+  return false;
+}
+
+/**
+ * Callable Function: Fetches and caches:
+ *  1. Google Street View Static thumbnails (480x270 JPEG) for each shortlisted property (fetched once per address).
+ *  2. Google Maps Static overview map (640x320 @2x JPEG) plotting all shortlisted homes (blue 1,2,3)
+ *     and commute destinations (gold A,B,C), cached by address fingerprint.
+ */
+export const fetchWorkspaceVisuals = onCall(
+  {
+    region: 'us-central1',
+    cors: true,
+    secrets: [googleMapsApiKey],
+  },
+  async (request) => {
+    if (!request.auth?.token?.email) {
+      throw new HttpsError('unauthenticated', 'Sign-in is required.');
+    }
+    const callerEmail = String(request.auth.token.email).toLowerCase();
+    const workspaceId = String(request.data?.workspaceId || '').trim();
+    const forceRefresh = Boolean(request.data?.forceRefresh);
+    if (!workspaceId) {
+      throw new HttpsError('invalid-argument', 'workspaceId is required.');
+    }
+
+    const wsRef = db.collection('buyerWorkspaces').doc(workspaceId);
+    const [wsSnap, propsSnap] = await Promise.all([
+      wsRef.get(),
+      wsRef.collection('properties').orderBy('createdAt', 'desc').get(),
+    ]);
+    if (!wsSnap.exists) {
+      throw new HttpsError('not-found', 'Workspace not found.');
+    }
+    const ws = wsSnap.data()!;
+    const allowed = await verifyWorkspaceAccess(callerEmail, ws);
+    if (!allowed) {
+      throw new HttpsError('permission-denied', 'You do not have access to this HomeSearch workspace.');
+    }
+
+    const apiKey = (googleMapsApiKey.value() || '').trim();
+    if (!apiKey) {
+      throw new HttpsError('failed-precondition', 'GOOGLE_MAPS_API_KEY secret is not configured.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const warnings: string[] = [];
+    let streetViewUpdated = 0;
+    let streetViewDenied = false;
+    let staticMapDenied = false;
+    let mapUpdated = false;
+
+    const props = propsSnap.docs.map((d) => ({ id: d.id, ref: d.ref, data: d.data() }));
+
+    // 1. Fetch Street View thumbnails (cached per full address so each home is fetched once)
+    for (const item of props) {
+      const p = item.data;
+      const fullAddress = [p.address, p.city, p.state, p.zip].filter(Boolean).join(', ').trim();
+      if (!fullAddress) continue;
+
+      const alreadyCached =
+        !forceRefresh &&
+        p.streetViewAddressKey === fullAddress &&
+        (Boolean(p.streetViewImage) || p.streetViewStatus === 'unavailable');
+      if (alreadyCached) continue;
+
+      try {
+        const metaRes = await fetch(
+          `https://maps.googleapis.com/maps/api/streetview/metadata?location=${encodeURIComponent(fullAddress)}&source=outdoor&key=${encodeURIComponent(apiKey)}`
+        );
+        const meta: any = await metaRes.json().catch(() => ({}));
+
+        if (meta.status === 'REQUEST_DENIED') {
+          streetViewDenied = true;
+          warnings.push('Street View Static API is not enabled on GOOGLE_MAPS_API_KEY yet.');
+          break;
+        }
+
+        if (meta.status === 'OK') {
+          const imgRes = await fetch(
+            `https://maps.googleapis.com/maps/api/streetview?size=480x270&location=${encodeURIComponent(fullAddress)}&fov=80&pitch=5&source=outdoor&key=${encodeURIComponent(apiKey)}`
+          );
+          if (imgRes.ok) {
+            const buf = Buffer.from(await imgRes.arrayBuffer());
+            const dataUrl = `data:image/jpeg;base64,${buf.toString('base64')}`;
+            const updatePayload: Record<string, any> = {
+              streetViewImage: dataUrl,
+              streetViewAddressKey: fullAddress,
+              streetViewStatus: 'ok',
+            };
+            if (typeof meta.location?.lat === 'number' && typeof meta.location?.lng === 'number') {
+              updatePayload.lat = meta.location.lat;
+              updatePayload.lng = meta.location.lng;
+            }
+            await item.ref.set(updatePayload, { merge: true });
+            item.data = { ...p, ...updatePayload };
+            streetViewUpdated += 1;
+          } else if (imgRes.status === 403) {
+            streetViewDenied = true;
+            warnings.push('Street View Static API returned 403 — check API restrictions on your Google Maps key.');
+            break;
+          }
+        } else if (meta.status === 'ZERO_RESULTS' || meta.status === 'NOT_FOUND') {
+          await item.ref.set(
+            {
+              streetViewAddressKey: fullAddress,
+              streetViewStatus: 'unavailable',
+            },
+            { merge: true }
+          );
+        }
+      } catch (err: any) {
+        logger.warn('Street View lookup failed', { address: fullAddress, error: err?.message });
+      }
+    }
+
+    // 2. Build & cache Google Static Map with numbered home pins (1,2,3) and commute pins (A,B,C)
+    const pins: Array<{
+      label: string;
+      kind: 'property' | 'commute';
+      refId: string;
+      title: string;
+      subtitle?: string;
+      address: string;
+    }> = [];
+
+    const markerParams: string[] = [];
+    props.slice(0, 9).forEach((item, idx) => {
+      const p = item.data;
+      const fullAddress = [p.address, p.city, p.state, p.zip].filter(Boolean).join(', ').trim();
+      if (!fullAddress) return;
+      const label = String(idx + 1);
+      pins.push({
+        label,
+        kind: 'property',
+        refId: item.id,
+        title: p.address || fullAddress,
+        subtitle: p.purchasePrice ? `$${Math.round(Number(p.purchasePrice)).toLocaleString('en-US')}` : undefined,
+        address: fullAddress,
+      });
+      const loc =
+        typeof p.lat === 'number' && typeof p.lng === 'number'
+          ? `${p.lat},${p.lng}`
+          : fullAddress;
+      markerParams.push(`markers=${encodeURIComponent(`color:0x0468E9|label:${label}|${loc}`)}`);
+    });
+
+    const destinations: any[] = Array.isArray(ws.commuteDestinations) ? ws.commuteDestinations : [];
+    const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    destinations.slice(0, 6).forEach((d, idx) => {
+      const addr = String(d?.address || '').trim();
+      if (!addr) return;
+      const label = alpha[idx] || 'W';
+      pins.push({
+        label,
+        kind: 'commute',
+        refId: d.id || `dest_${idx}`,
+        title: d.label || 'Commute Stop',
+        subtitle: d.workdaysPerWeek ? `${d.workdaysPerWeek}d/wk` : undefined,
+        address: addr,
+      });
+      markerParams.push(`markers=${encodeURIComponent(`color:0xD97706|label:${label}|${addr}`)}`);
+    });
+
+    const mapHash = pins.map((pin) => `${pin.kind}:${pin.label}:${pin.address}`).join('|');
+
+    if (pins.length > 0 && (forceRefresh || ws.mapPreview?.hash !== mapHash || !ws.mapPreview?.imageDataUrl)) {
+      try {
+        const singleZoom = pins.length === 1 ? '&zoom=14' : '';
+        const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?size=640x320&scale=2&format=jpg&maptype=roadmap${singleZoom}&${markerParams.join('&')}&key=${encodeURIComponent(apiKey)}`;
+        const mapRes = await fetch(mapUrl);
+        if (mapRes.ok) {
+          const buf = Buffer.from(await mapRes.arrayBuffer());
+          const imageDataUrl = `data:image/jpeg;base64,${buf.toString('base64')}`;
+          await wsRef.set(
+            {
+              mapPreview: {
+                imageDataUrl,
+                hash: mapHash,
+                pins,
+                updatedAt: nowIso,
+              },
+            },
+            { merge: true }
+          );
+          mapUpdated = true;
+        } else {
+          const errText = await mapRes.text().catch(() => '');
+          if (mapRes.status === 403) {
+            staticMapDenied = true;
+            warnings.push('Maps Static API is not enabled on GOOGLE_MAPS_API_KEY yet.');
+          } else {
+            warnings.push(`Maps Static API returned ${mapRes.status}: ${errText.slice(0, 140)}`);
+          }
+        }
+      } catch (err: any) {
+        logger.warn('Static Map generation failed', { error: err?.message });
+      }
+    }
+
+    return {
+      ok: true,
+      streetViewUpdated,
+      mapUpdated,
+      streetViewDenied,
+      staticMapDenied,
+      warnings,
+    };
+  }
+);

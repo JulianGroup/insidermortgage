@@ -341,6 +341,30 @@ export default function PropertyComparisonTable({
                 </th>
                 {computed.map(({ prop }) => (
                   <th key={prop.id} style={{ textAlign: 'left', verticalAlign: 'top' }}>
+                    {prop.streetViewImage && (
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([prop.address, prop.city, prop.state, prop.zip].filter(Boolean).join(', '))}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Open ${prop.address} in Google Maps / Street View`}
+                        style={{
+                          display: 'block',
+                          width: '100%',
+                          height: '92px',
+                          borderRadius: '8px',
+                          overflow: 'hidden',
+                          marginBottom: '8px',
+                          border: '1px solid rgba(255,255,255,0.18)',
+                        }}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={prop.streetViewImage}
+                          alt={`Street View of ${prop.address}`}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </a>
+                    )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
                       <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff' }}>{prop.address}</div>
                       {prop.listingUrl && (

@@ -5990,7 +5990,7 @@ export default function ContactDetailView({
                                     disabled={saving}
                                     onClick={() => setEditingLoanId(null)}
                                   >
-                                    Cancel
+                                    Close
                                   </button>
                                   <button
                                     type="button"

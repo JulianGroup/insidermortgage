@@ -228,9 +228,15 @@ export default function AdminHomebuyerPortal() {
   const [crmAgentSearch, setCrmAgentSearch] = useState('');
   const [savingToCrm, setSavingToCrm] = useState<'buyer' | 'agent' | null>(null);
   const [suggestedFamily, setSuggestedFamily] = useState<SuggestedFamilyMember[]>([]);
+  const [launchedFromCrm, setLaunchedFromCrm] = useState(false);
 
   useEffect(() => {
     let mounted = true;
+    const initialParams =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    if (initialParams?.get('fromCrmContact')) {
+      setLaunchedFromCrm(true);
+    }
     Promise.all([
       listAllWorkspaces(),
       loadDirectoryIndex().catch(() => [] as CrmIndexEntry[]),
@@ -1522,27 +1528,29 @@ export default function AdminHomebuyerPortal() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={handleCreateNew}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '0.6rem 1.1rem',
-              borderRadius: '8px',
-              border: 'none',
-              background: '#060A2D',
-              color: '#fff',
-              fontWeight: 600,
-              cursor: 'pointer',
-              fontSize: '0.85rem',
-            }}
-          >
-            <Plus size={16} /> New Buyer Workspace
-          </button>
-        </div>
+        {!launchedFromCrm && (
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={handleCreateNew}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '0.6rem 1.1rem',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#060A2D',
+                color: '#fff',
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontSize: '0.85rem',
+              }}
+            >
+              <Plus size={16} /> New Buyer Workspace
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Pending Pre-Approval Requests Banner */}

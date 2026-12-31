@@ -363,7 +363,7 @@ export function calculatePropertyPitia(
 export function calculateCashToClose(
   property: Pick<
     WorkspaceProperty,
-    'purchasePrice' | 'hoaDues' | 'propertyTaxRate' | 'melloRoosMonthly' | 'annualInsurance' | 'sellerCreditOverride'
+    'purchasePrice' | 'hoaDues' | 'isAttachedCondo' | 'propertyTaxRate' | 'melloRoosMonthly' | 'annualInsurance' | 'sellerCreditOverride'
   > & { state?: string },
   program: LoanProgramTerms,
   precomputedPitia?: PitiaBreakdown,
@@ -432,10 +432,13 @@ export function calculateCashToClose(
   });
 
   const hasHoa = (Number(property.hoaDues) || 0) > 0;
-  const hoaCertFee = hasHoa ? Math.max(0, Number(sched.hoaCertFee) || 0) : 0;
+  const isAttachedCondo = Boolean(property.isAttachedCondo);
+  const hoaCertFee = isAttachedCondo ? Math.max(0, Number(sched.hoaCertFee) || 450) : 0;
   closingCostLineItems.push({
-    label: 'HOA Certification / Demand & Transfer',
-    detail: hasHoa ? 'HOA questionnaire, demand & transfer packet' : 'N/A (No HOA)',
+    label: 'HOA Certification / Condo Questionnaire',
+    detail: isAttachedCondo
+      ? 'Attached condo lender HOA certification & questionnaire'
+      : 'N/A (Not an attached condo)',
     amount: round2(hoaCertFee),
   });
 
@@ -451,17 +454,25 @@ export function calculateCashToClose(
     pitia.finalLoanAmount > 0 ? (pitia.finalLoanAmount * ((Number(program.noteRate) || 0) / 100)) / 365 : 0;
   const prepaidInterest = round2(dailyInterest * remainingDaysInMonth);
 
-  // Homeowners Insurance: 12 months first year upfront + reserve cushion (e.g. 2 months)
+  // Impounds are required for FHA & VA; optional for Conventional / Non-QM (defaults to true)
+  const impoundsIncluded =
+    program.loanType === 'FHA' || program.loanType === 'VA'
+      ? true
+      : program.includeImpounds !== false;
+
+  // Homeowners Insurance: 12 months first year upfront + reserve cushion (when impounded)
   const totalInsMonths = Math.max(12, Number(program.prepaidMonthsInsurance ?? 14));
-  const insReserveMonths = Math.max(0, totalInsMonths - 12);
+  const insReserveMonths = impoundsIncluded ? Math.max(0, totalInsMonths - 12) : 0;
   const firstYearInsurance = round2(pitia.monthlyInsurance * 12);
   const insuranceImpoundReserve = round2(pitia.monthlyInsurance * insReserveMonths);
   const prepaidInsurance = round2(firstYearInsurance + insuranceImpoundReserve);
 
-  // Property Tax Impound Reserve (calendar-aware when closing date is provided)
-  const taxImpoundMonths = dateParts
-    ? CA_TAX_IMPOUND_MONTHS_BY_CLOSE_MONTH[dateParts.month] ?? Math.max(0, Number(program.prepaidMonthsTax ?? 4))
-    : Math.max(0, Number(program.prepaidMonthsTax ?? 4));
+  // Property Tax Impound Reserve (calendar-aware when impounded; $0 when waived)
+  const taxImpoundMonths = impoundsIncluded
+    ? dateParts
+      ? CA_TAX_IMPOUND_MONTHS_BY_CLOSE_MONTH[dateParts.month] ?? Math.max(0, Number(program.prepaidMonthsTax ?? 4))
+      : Math.max(0, Number(program.prepaidMonthsTax ?? 4))
+    : 0;
   const prepaidTaxes = round2(pitia.monthlyTotalTaxes * taxImpoundMonths);
 
   // Pro-rated Property Taxes (buyer's remaining days in closing month)
@@ -497,12 +508,16 @@ export function calculateCashToClose(
     },
     {
       label: 'Homeowners Insurance Impound Reserve',
-      detail: `${insReserveMonths} mo cushion × $${roundWhole(pitia.monthlyInsurance).toLocaleString()}/mo`,
+      detail: impoundsIncluded
+        ? `${insReserveMonths} mo cushion × $${roundWhole(pitia.monthlyInsurance).toLocaleString()}/mo`
+        : 'Impounds waived (paid directly by borrower)',
       amount: insuranceImpoundReserve,
     },
     {
       label: 'Property Tax Impound Reserve',
-      detail: `${taxImpoundMonths} mos × $${roundWhole(pitia.monthlyTotalTaxes).toLocaleString()}/mo${dateParts ? ` (based on closing month)` : ''}`,
+      detail: impoundsIncluded
+        ? `${taxImpoundMonths} mos × $${roundWhole(pitia.monthlyTotalTaxes).toLocaleString()}/mo${dateParts ? ` (based on closing month)` : ''}`
+        : 'Impounds waived (paid directly by borrower)',
       amount: prepaidTaxes,
     },
   ];
@@ -753,6 +768,7 @@ export function createDefaultProgramA(): LoanProgramTerms {
     prepaidMonthsTax: 4,
     prepaidMonthsInsurance: 14,
     prepaidInterestDays: 15,
+    includeImpounds: true,
     sellerCredit: 0,
     manualMIFactor: 0,
   };
@@ -771,6 +787,7 @@ export function createDefaultProgramB(): LoanProgramTerms {
     prepaidMonthsTax: 4,
     prepaidMonthsInsurance: 14,
     prepaidInterestDays: 15,
+    includeImpounds: true,
     sellerCredit: 0,
     manualMIFactor: 0.35,
   };

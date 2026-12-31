@@ -123,11 +123,18 @@ function calcSafeFitForProgram(property: any, program: any, guardrails: any, fin
     (finalLoan > 0 ? Math.max(950, finalLoan * ((Number(sched.titleRatePct) || 0) / 100)) : 0) +
     (price > 0 ? price * ((Number(sched.escrowRatePct) || 0) / 100) + (Number(sched.escrowBaseFee) || 0) : 0) +
     (Number(sched.recordingAndNotaryFee) || 0) +
-    (hoa > 0 ? Number(sched.hoaCertFee) || 0 : 0);
+    (property.isAttachedCondo ? Number(sched.hoaCertFee) || 450 : 0);
+
+  const impoundsIncluded =
+    program.loanType === 'FHA' || program.loanType === 'VA'
+      ? true
+      : program.includeImpounds !== false;
+  const taxImpoundMonths = impoundsIncluded ? Number(program.prepaidMonthsTax ?? 4) : 0;
+  const insMonths = impoundsIncluded ? Number(program.prepaidMonthsInsurance ?? 14) : 12;
 
   const prepaids =
-    monthlyTaxes * (Number(program.prepaidMonthsTax ?? 4)) +
-    monthlyIns * (Number(program.prepaidMonthsInsurance ?? 14)) +
+    monthlyTaxes * taxImpoundMonths +
+    monthlyIns * insMonths +
     ((finalLoan * ((Number(program.noteRate) || 0) / 100)) / 365) * (Number(program.prepaidInterestDays ?? 15)) +
     (hoa > 0 ? hoa * 0.5 : 0);
   const credit =

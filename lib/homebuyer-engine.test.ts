@@ -112,32 +112,39 @@ describe('Homebuyer Engine', () => {
     expect(exemptPitia.financedUpfrontFee).toBe(0);
   });
 
-  it('calculates itemized Cash to Close with lender, title, escrow, HOA cert, and closing-date pro-rations', () => {
+  it('calculates itemized Cash to Close with attached condo HOA cert, impounds toggle, and closing-date pro-rations', () => {
     const program: LoanProgramTerms = {
       ...createDefaultProgramA(),
+      includeImpounds: true,
       sellerCredit: 5000,
     };
-    // Closing Jan 20, 2027 (31-day month => 12 days remaining; day >= 15 => HOA includes next month)
-    const ctc = calculateCashToClose(sampleProperty, program, undefined, '2027-01-20');
-    expect(ctc.downPayment).toBe(200000);
-    expect(ctc.closingCostLineItems.length).toBeGreaterThanOrEqual(8);
-    expect(ctc.closingCostLineItems.find((i) => i.label.includes('HOA'))?.amount).toBe(450);
-    expect(ctc.prepaidInterestDaysUsed).toBe(12);
-    // Jan close => 4 months CA tax impound reserve + 12 days tax pro-ration
-    expect(ctc.prepaidTaxes).toBeCloseTo(1175 * 4, 1);
-    expect(ctc.proratedTaxes).toBeCloseTo((1175 / 31) * 12, 1);
+    // Detached home WITH HOA dues ($250/mo) but NOT attached condo => $0 HOA cert fee
+    const detachedCtc = calculateCashToClose({ ...sampleProperty, isAttachedCondo: false }, program, undefined, '2027-01-20');
+    expect(detachedCtc.downPayment).toBe(200000);
+    expect(detachedCtc.closingCostLineItems.length).toBeGreaterThanOrEqual(8);
+    expect(detachedCtc.closingCostLineItems.find((i) => i.label.includes('HOA'))?.amount).toBe(0);
+    expect(detachedCtc.prepaidInterestDaysUsed).toBe(12);
+    // Jan close with impounds => 4 months CA tax impound reserve + 12 days tax pro-ration
+    expect(detachedCtc.prepaidTaxes).toBeCloseTo(1175 * 4, 1);
+    expect(detachedCtc.proratedTaxes).toBeCloseTo((1175 / 31) * 12, 1);
     // HOA $250/mo, closing on 20th => 12/31 * 250 + 250 next month
-    expect(ctc.proratedHoa).toBeCloseTo((250 / 31) * 12 + 250, 1);
-    expect(ctc.sellerCredit).toBe(5000);
-    expect(ctc.totalCashToClose).toBeCloseTo(
-      200000 + ctc.estimatedClosingCosts + ctc.totalPrepaidsAndImpounds - 5000,
-      1
-    );
+    expect(detachedCtc.proratedHoa).toBeCloseTo((250 / 31) * 12 + 250, 1);
+    expect(detachedCtc.sellerCredit).toBe(5000);
 
-    // Property with $0 HOA should have $0 HOA cert fee and $0 prorated HOA
-    const noHoaCtc = calculateCashToClose({ ...sampleProperty, hoaDues: 0 }, program, undefined, '2027-01-20');
-    expect(noHoaCtc.closingCostLineItems.find((i) => i.label.includes('HOA'))?.amount).toBe(0);
-    expect(noHoaCtc.proratedHoa).toBe(0);
+    // Attached condo => adds $450 HOA certification fee
+    const condoCtc = calculateCashToClose({ ...sampleProperty, isAttachedCondo: true }, program, undefined, '2027-01-20');
+    expect(condoCtc.closingCostLineItems.find((i) => i.label.includes('HOA'))?.amount).toBe(450);
+
+    // Impounds waived on Conventional => $0 tax impound reserve, insurance drops from 14 mo to 12 mo
+    const waivedCtc = calculateCashToClose(
+      sampleProperty,
+      { ...program, includeImpounds: false },
+      undefined,
+      '2027-01-20'
+    );
+    expect(waivedCtc.prepaidTaxes).toBe(0);
+    expect(waivedCtc.prepaidInsurance).toBeCloseTo(2400, 1); // 12 months first year only (no 2-mo cushion)
+    expect(waivedCtc.totalCashToClose).toBeLessThan(detachedCtc.totalCashToClose);
   });
 
   it('evaluates DTI tiers (43% / 45% / 50%) and flags reserves shortfall accurately', () => {

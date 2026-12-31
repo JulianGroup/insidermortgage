@@ -38,6 +38,7 @@ export interface LoanProgramTerms {
   prepaidMonthsTax: number; // Default fallback impound months if no closing date
   prepaidMonthsInsurance: number; // Total months (12 first yr + reserve cushion, default 14)
   prepaidInterestDays: number; // Fallback interest days if no closing date
+  includeImpounds?: boolean; // Escrow impounds for property taxes & homeowners insurance (required on FHA/VA; default true)
   sellerCredit: number; // Default seller/lender credit ($)
   // Conventional / Non-QM MI
   manualMIFactor?: number; // Annual % of base loan amount (e.g., 0.45)
@@ -257,6 +258,7 @@ export interface WorkspaceProperty {
   listingUrl?: string;
   purchasePrice: number;
   hoaDues: number; // Monthly HOA + Master HOA
+  isAttachedCondo?: boolean; // If true, adds $450 HOA certification / condo questionnaire fee to closing costs
   propertyTaxRate: number; // Annual % (e.g., 1.17)
   melloRoosMonthly: number; // Monthly Mello-Roos / CFD / special assessments
   annualInsurance?: number; // Optional override; defaults to 0.35% of price

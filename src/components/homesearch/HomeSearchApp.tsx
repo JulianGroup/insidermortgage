@@ -118,6 +118,7 @@ export default function HomeSearchApp() {
     listingUrl: '',
     purchasePrice: 950000,
     hoaDues: 0,
+    isAttachedCondo: false,
     propertyTaxRate: 1.17,
     melloRoosMonthly: 0,
     annualInsurance: 0,
@@ -307,6 +308,7 @@ export default function HomeSearchApp() {
       listingUrl: '',
       purchasePrice: 950000,
       hoaDues: 0,
+      isAttachedCondo: false,
       propertyTaxRate: 1.17,
       melloRoosMonthly: 0,
       annualInsurance: 0,
@@ -330,6 +332,7 @@ export default function HomeSearchApp() {
       listingUrl: prop.listingUrl || '',
       purchasePrice: prop.purchasePrice || 0,
       hoaDues: prop.hoaDues || 0,
+      isAttachedCondo: Boolean(prop.isAttachedCondo),
       propertyTaxRate: prop.propertyTaxRate || 1.17,
       melloRoosMonthly: prop.melloRoosMonthly || 0,
       annualInsurance: prop.annualInsurance || 0,
@@ -366,6 +369,7 @@ export default function HomeSearchApp() {
         listingUrl: propDraft.listingUrl.trim() || undefined,
         purchasePrice: Number(propDraft.purchasePrice) || 0,
         hoaDues: Number(propDraft.hoaDues) || 0,
+        isAttachedCondo: Boolean(propDraft.isAttachedCondo),
         propertyTaxRate: Number(propDraft.propertyTaxRate) || 1.17,
         melloRoosMonthly: Number(propDraft.melloRoosMonthly) || 0,
         annualInsurance: Number(propDraft.annualInsurance) > 0 ? Number(propDraft.annualInsurance) : undefined,
@@ -413,6 +417,7 @@ export default function HomeSearchApp() {
       listingUrl: propDraft.listingUrl.trim() || undefined,
       purchasePrice: Number(propDraft.purchasePrice) || 0,
       hoaDues: Number(propDraft.hoaDues) || 0,
+      isAttachedCondo: Boolean(propDraft.isAttachedCondo),
       propertyTaxRate: Number(propDraft.propertyTaxRate) || 1.17,
       melloRoosMonthly: Number(propDraft.melloRoosMonthly) || 0,
       annualInsurance: Number(propDraft.annualInsurance) > 0 ? Number(propDraft.annualInsurance) : undefined,
@@ -1200,7 +1205,7 @@ export default function HomeSearchApp() {
                           )}
                         </span>
                         <span>
-                          HOA {fmt(prop.hoaDues)} · Tax {fmtPct3(prop.propertyTaxRate)}
+                          {prop.isAttachedCondo ? 'Attached Condo · ' : ''}HOA {fmt(prop.hoaDues)} · Tax {fmtPct3(prop.propertyTaxRate)}
                           {prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)} CFD` : ''}
                         </span>
                       </div>
@@ -1672,6 +1677,14 @@ export default function HomeSearchApp() {
                     <div>Est. Note Rate: <strong>{fmtPct3(prog.noteRate)}</strong></div>
                     <div>Lender Fees: <strong>{fmt(prog.closingCostSchedule?.lenderFees ?? 1295)}</strong></div>
                     <div>Discount Points: <strong>{fmtPct3(prog.closingCostSchedule?.originationPointsPct ?? 0)}</strong></div>
+                    <div>
+                      Impounds (Tax &amp; Ins):{' '}
+                      <strong>
+                        {prog.loanType === 'FHA' || prog.loanType === 'VA' || prog.includeImpounds !== false
+                          ? 'Included'
+                          : 'Waived'}
+                      </strong>
+                    </div>
                     <div>Seller Credit: <strong>{fmt(prog.sellerCredit)}</strong></div>
                   </div>
                   {guard && (
@@ -1744,8 +1757,14 @@ export default function HomeSearchApp() {
           <p style={{ margin: '0 0 0.4rem' }}>
             <strong>Important Estimate Disclosure:</strong> Monthly PITIA, Cash-to-Close figures, qualification indicators, and commute estimates shown in HomeSearch are planning estimates only—not a Loan Estimate, formal credit decision, or commitment to lend. Final terms require full underwriting, property appraisal, title/HOA/tax verification, and rate lock.
           </p>
+          <p style={{ margin: '0 0 0.35rem' }}>
+            <strong>Rakesh Jain</strong>, Licensed Loan Officer (NMLS #240594 | CA DRE #01336748 | AZ 1050797 | FL LO121680 | UT 13917645 | WA MLO-240594) · 858-848-5653 · RJain@InsiderMtg.com
+          </p>
+          <p style={{ margin: '0 0 0.35rem' }}>
+            <strong>David Sider</strong>, Managing Partner / Broker (NMLS #254108 | CA DRE #01193796) · 858-876-5363 · DSider@InsiderMtg.com
+          </p>
           <p style={{ margin: 0 }}>
-            <strong>Rakesh Jain</strong>, Licensed Loan Officer (NMLS #240594 | CA DRE #01336748 | AZ 1050797 | FL LO121680 | UT 13917645 | WA MLO-240594) · <strong>C2 Financial Corporation dba Insider Mortgage</strong> (NMLS #135622 | CA DRE #01821025 | AZ BK-2009362 | FL MLD2635 | UT 13748829 | WA MB135622) · 858-848-5653 · RJain@InsiderMtg.com
+            <strong>C2 Financial Corporation dba Insider Mortgage</strong> (NMLS #135622 | CA DRE Broker #01821025 | CA DFPI CFLL #603L442 | AZ BK-2009362 | FL MLD2635 | UT 13748829 | WA MB135622) · 12230 El Camino Real #100, San Diego, CA 92130 · Equal Housing Opportunity
           </p>
         </footer>
       </main>
@@ -1867,6 +1886,16 @@ export default function HomeSearchApp() {
                   value={propDraft.hoaDues}
                   onChange={(e) => setPropDraft({ ...propDraft, hoaDues: Number(e.target.value) || 0 })}
                 />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: '6px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.82rem', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={propDraft.isAttachedCondo}
+                    onChange={(e) => setPropDraft({ ...propDraft, isAttachedCondo: e.target.checked })}
+                  />
+                  Attached Condo (+$450 HOA cert fee)
+                </label>
               </div>
               <div>
                 <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Est. Tax Rate (%)</label>

@@ -176,6 +176,7 @@ export default function AdminHomebuyerPortal() {
     listingUrl: '',
     purchasePrice: 950000,
     hoaDues: 0,
+    isAttachedCondo: false,
     propertyTaxRate: 1.17,
     melloRoosMonthly: 0,
     annualInsurance: 0,
@@ -419,6 +420,7 @@ export default function AdminHomebuyerPortal() {
       listingUrl: '',
       purchasePrice: 950000,
       hoaDues: 0,
+      isAttachedCondo: false,
       propertyTaxRate: 1.17,
       melloRoosMonthly: 0,
       annualInsurance: 0,
@@ -440,6 +442,7 @@ export default function AdminHomebuyerPortal() {
       listingUrl: p.listingUrl || '',
       purchasePrice: p.purchasePrice,
       hoaDues: p.hoaDues || 0,
+      isAttachedCondo: Boolean(p.isAttachedCondo),
       propertyTaxRate: p.propertyTaxRate || 1.17,
       melloRoosMonthly: p.melloRoosMonthly || 0,
       annualInsurance: p.annualInsurance || 0,
@@ -807,7 +810,13 @@ export default function AdminHomebuyerPortal() {
             <select
               style={inputStyle}
               value={prog.loanType}
-              onChange={(e) => setProg({ loanType: e.target.value as LoanType })}
+              onChange={(e) => {
+                const lt = e.target.value as LoanType;
+                setProg({
+                  loanType: lt,
+                  includeImpounds: lt === 'FHA' || lt === 'VA' ? true : prog.includeImpounds !== false,
+                });
+              }}
             >
               <option value="Conventional">Conventional</option>
               <option value="FHA">FHA</option>
@@ -946,6 +955,26 @@ export default function AdminHomebuyerPortal() {
               />
             </div>
           )}
+          <div style={{ gridColumn: '1 / -1' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={
+                  prog.loanType === 'FHA' || prog.loanType === 'VA'
+                    ? true
+                    : prog.includeImpounds !== false
+                }
+                disabled={prog.loanType === 'FHA' || prog.loanType === 'VA'}
+                onChange={(e) => setProg({ includeImpounds: e.target.checked })}
+              />
+              Include Impounds (Property Taxes &amp; Homeowners Insurance)
+              {(prog.loanType === 'FHA' || prog.loanType === 'VA') && (
+                <span style={{ fontSize: '0.73rem', color: '#64748b', fontWeight: 500 }}>
+                  (Required for {prog.loanType})
+                </span>
+              )}
+            </label>
+          </div>
           {prog.loanType === 'FHA' && (
             <div style={{ gridColumn: '1 / -1' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 600 }}>
@@ -1865,6 +1894,16 @@ export default function AdminHomebuyerPortal() {
                         value={propForm.hoaDues}
                         onChange={(e) => setPropForm({ ...propForm, hoaDues: Number(e.target.value) || 0 })}
                       />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: '6px' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={propForm.isAttachedCondo}
+                          onChange={(e) => setPropForm({ ...propForm, isAttachedCondo: e.target.checked })}
+                        />
+                        Attached Condo (+$450 HOA cert)
+                      </label>
                     </div>
                     <div>
                       <label style={labelStyle}>Annual Insurance ($ opt.)</label>

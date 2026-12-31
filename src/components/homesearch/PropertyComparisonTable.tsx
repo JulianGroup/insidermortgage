@@ -400,7 +400,7 @@ export default function PropertyComparisonTable({
                       {prop.sqft ? `${prop.sqft.toLocaleString()} sqft` : '—'}
                     </div>
                     <div style={{ marginTop: '2px' }}>
-                      Tax {fmtPct3(prop.propertyTaxRate)}{prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)}/mo CFD` : ''} · HOA{' '}
+                      {prop.isAttachedCondo ? 'Attached Condo · ' : ''}Tax {fmtPct3(prop.propertyTaxRate)}{prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)}/mo CFD` : ''} · HOA{' '}
                       {fmt(prop.hoaDues)}/mo
                     </div>
                     {prop.listingUrl && (
@@ -467,7 +467,13 @@ export default function PropertyComparisonTable({
               {/* SECTION: CASH TO CLOSE (Selected Program Only + Clickable Itemized Modals) */}
               <tr className="hs-section-row">
                 <td colSpan={computed.length + 1}>
-                  Estimated Cash to Close (Est. Closing {estimatedClosingDate || 'TBD'})
+                  Estimated Cash to Close (Est. Closing {estimatedClosingDate || 'TBD'} ·{' '}
+                  {activeProgram.loanType === 'FHA' ||
+                  activeProgram.loanType === 'VA' ||
+                  activeProgram.includeImpounds !== false
+                    ? 'Impounds Included'
+                    : 'Impounds Waived'}
+                  )
                 </td>
               </tr>
 

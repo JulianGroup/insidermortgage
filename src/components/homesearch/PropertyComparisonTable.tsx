@@ -32,7 +32,6 @@ import {
   formatDownPaymentLabel,
   getEffectiveFinancialTotals,
 } from '../../../lib/homebuyer-engine';
-import { getCountyTaxLookupUrl } from '../../lib/parcelLookup';
 
 interface Props {
   workspace: BuyerWorkspace;
@@ -400,32 +399,8 @@ export default function PropertyComparisonTable({
                     <div>
                       {prop.beds ? `${prop.beds} bd` : '—'} · {prop.baths ? `${prop.baths} ba` : '—'} ·{' '}
                       {prop.sqft ? `${prop.sqft.toLocaleString()} sqft` : '—'}
+                      {prop.isAttachedCondo ? ' · Attached Condo' : ''}
                     </div>
-                    <div style={{ marginTop: '2px' }}>
-                      {prop.isAttachedCondo ? 'Attached Condo · ' : ''}Tax {fmtPct3(prop.propertyTaxRate)}{prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)}/mo CFD` : ''} · HOA{' '}
-                      {fmt(prop.hoaDues)}/mo
-                    </div>
-                    {prop.parcelNumber && (
-                      <div style={{ marginTop: '2px', fontSize: '0.75rem', color: '#334155' }}>
-                        APN: <strong>{prop.parcelNumber}</strong>
-                        {(() => {
-                          const taxLink = getCountyTaxLookupUrl(prop.parcelNumber, prop.state, prop.zip);
-                          return taxLink ? (
-                            <>
-                              {' '}
-                              <a
-                                href={taxLink.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{ color: '#0468E9', fontWeight: 600, textDecoration: 'underline' }}
-                              >
-                                ({taxLink.label} ↗)
-                              </a>
-                            </>
-                          ) : null;
-                        })()}
-                      </div>
-                    )}
                     {prop.listingUrl && (
                       <a
                         href={prop.listingUrl}
@@ -463,7 +438,11 @@ export default function PropertyComparisonTable({
                       </div>
                       <div>P&amp;I: <strong>{fmt(pitia.monthlyPI)}</strong></div>
                       <div>
-                        Taxes{pitia.monthlyMelloRoos > 0 ? ' + CFD' : ''}: <strong>{fmt(pitia.monthlyTotalTaxes)}</strong>
+                        Taxes{pitia.monthlyMelloRoos > 0 ? ' + CFD' : ''}: <strong>{fmt(pitia.monthlyTotalTaxes)}</strong>{' '}
+                        <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                          ({fmtPct3(prop.propertyTaxRate)}
+                          {prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)}/mo CFD` : ''})
+                        </span>
                       </div>
                       <div>Insurance: <strong>{fmt(pitia.monthlyInsurance)}</strong></div>
                       {pitia.monthlyMI > 0 && (

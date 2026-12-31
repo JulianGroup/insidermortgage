@@ -488,10 +488,21 @@ export function calculateCashToClose(
     : 0;
   const prepaidTaxes = round2(pitia.monthlyTotalTaxes * taxImpoundMonths);
 
-  // Pro-rated Property Taxes (buyer's remaining days in closing month)
-  const proratedTaxes = dateParts
-    ? round2((pitia.monthlyTotalTaxes / dateParts.daysInMonth) * remainingDaysInMonth)
-    : 0;
+  // Pro-rated Property Taxes: closing date through June 30th or Dec 31st, whichever comes first
+  let proratedTaxes = 0;
+  let proratedTaxDetail = '';
+  if (dateParts) {
+    const closeUtc = Date.UTC(dateParts.year, dateParts.month - 1, dateParts.day);
+    const isFirstHalf = dateParts.month <= 6;
+    const periodEndUtc = isFirstHalf
+      ? Date.UTC(dateParts.year, 5, 30) // June 30
+      : Date.UTC(dateParts.year, 11, 31); // December 31
+    const periodEndLabel = isFirstHalf ? `${dateParts.year}-06-30` : `${dateParts.year}-12-31`;
+    const taxProrationDays = Math.max(1, Math.round((periodEndUtc - closeUtc) / 86400000) + 1);
+    const dailyTax = (pitia.monthlyTotalTaxes * 12) / 365;
+    proratedTaxes = round2(dailyTax * taxProrationDays);
+    proratedTaxDetail = `${taxProrationDays} days × $${dailyTax.toFixed(2)}/day (${estimatedClosingDate} through ${periodEndLabel})`;
+  }
 
   // Pro-rated HOA Dues (remaining days of closing month; plus next month if closing on/after the 15th)
   let proratedHoa = 0;
@@ -538,7 +549,7 @@ export function calculateCashToClose(
   if (proratedTaxes > 0) {
     prepaidLineItems.push({
       label: 'Pro-Rated Property Taxes',
-      detail: `${remainingDaysInMonth} days remaining in closing month (est. buyer share)`,
+      detail: proratedTaxDetail || 'Closing date through next semi-annual tax cutoff (Jun 30 / Dec 31)',
       amount: proratedTaxes,
     });
   }

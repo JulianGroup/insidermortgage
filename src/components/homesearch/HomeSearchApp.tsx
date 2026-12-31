@@ -1231,29 +1231,8 @@ export default function HomeSearchApp() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
                         <div>
                           <div style={{ fontWeight: 700, fontSize: '1rem', color: '#060A2D' }}>{prop.address}</div>
-                          <div style={{ fontSize: '0.78rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                            <span>{[prop.city, prop.state, prop.zip].filter(Boolean).join(', ')}</span>
-                            {prop.parcelNumber && (
-                              <span style={{ color: '#475569', fontWeight: 600 }}>
-                                · APN {prop.parcelNumber}
-                                {(() => {
-                                  const taxLink = getCountyTaxLookupUrl(prop.parcelNumber, prop.state, prop.zip);
-                                  return taxLink ? (
-                                    <>
-                                      {' '}
-                                      <a
-                                        href={taxLink.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        style={{ color: '#0468E9', fontWeight: 600, textDecoration: 'underline' }}
-                                      >
-                                        ({taxLink.label} ↗)
-                                      </a>
-                                    </>
-                                  ) : null;
-                                })()}
-                              </span>
-                            )}
+                          <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                            {[prop.city, prop.state, prop.zip].filter(Boolean).join(', ')}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '5px', flexWrap: 'wrap' }}>
                             <span style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0468E9' }}>
@@ -2141,10 +2120,25 @@ export default function HomeSearchApp() {
                 </div>
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>
-                  Parcel Number (APN){' '}
-                  <span style={{ fontWeight: 400, color: '#64748b' }}>(Auto-populates in supported counties)</span>
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '2px' }}>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>
+                    Parcel Number (APN){' '}
+                    <span style={{ fontWeight: 400, color: '#64748b' }}>(Auto-populates in supported counties)</span>
+                  </label>
+                  {(() => {
+                    const taxLink = getCountyTaxLookupUrl(propDraft.parcelNumber, propDraft.state, propDraft.zip);
+                    return taxLink ? (
+                      <a
+                        href={taxLink.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.75rem', fontWeight: 700, color: '#0468E9', textDecoration: 'underline' }}
+                      >
+                        <ExternalLink size={11} /> {taxLink.label} ↗
+                      </a>
+                    ) : null;
+                  })()}
+                </div>
                 <div style={{ display: 'flex', gap: '0.45rem' }}>
                   <input
                     className="hs-input"

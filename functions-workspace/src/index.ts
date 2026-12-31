@@ -26,7 +26,13 @@ function round2(n: number): number {
   return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
 }
 
-function calcSafeFitForProgram(property: any, program: any, guardrails: any, financials: any): SafeFitLevel {
+function calcSafeFitForProgram(
+  property: any,
+  program: any,
+  guardrails: any,
+  financials: any,
+  estimatedClosingDate?: string
+): SafeFitLevel {
   if (!property || !program || !guardrails || !financials) return 'pending';
 
   const price = Math.max(0, Number(property.purchasePrice) || 0);
@@ -139,8 +145,18 @@ function calcSafeFitForProgram(property: any, program: any, guardrails: any, fin
   const taxImpoundMonths = impoundsIncluded ? Number(program.prepaidMonthsTax ?? 4) : 0;
   const insMonths = impoundsIncluded ? Number(program.prepaidMonthsInsurance ?? 14) : 12;
 
+  let proratedTaxes = 0;
+  if (estimatedClosingDate && /^\d{4}-\d{2}-\d{2}$/.test(estimatedClosingDate)) {
+    const [y, m, d] = estimatedClosingDate.split('-').map(Number);
+    const closeUtc = Date.UTC(y, m - 1, d);
+    const periodEndUtc = m <= 6 ? Date.UTC(y, 5, 30) : Date.UTC(y, 11, 31);
+    const daysToEnd = Math.max(1, Math.round((periodEndUtc - closeUtc) / 86400000) + 1);
+    proratedTaxes = ((monthlyTaxes * 12) / 365) * daysToEnd;
+  }
+
   const prepaids =
     monthlyTaxes * taxImpoundMonths +
+    proratedTaxes +
     monthlyIns * insMonths +
     ((finalLoan * ((Number(program.noteRate) || 0) / 100)) / 365) * (Number(program.prepaidInterestDays ?? 15)) +
     (hoa > 0 ? hoa * 0.5 : 0);
@@ -193,8 +209,8 @@ async function syncPropertyFitStatus(workspaceId: string, propertyId: string, pr
   const ws = wsSnap.data();
   const fin = finSnap.data();
 
-  const nextA = calcSafeFitForProgram(propertyData, ws?.programA, fin?.programAGuardrails, fin);
-  const nextB = calcSafeFitForProgram(propertyData, ws?.programB, fin?.programBGuardrails, fin);
+  const nextA = calcSafeFitForProgram(propertyData, ws?.programA, fin?.programAGuardrails, fin, ws?.estimatedClosingDate);
+  const nextB = calcSafeFitForProgram(propertyData, ws?.programB, fin?.programBGuardrails, fin, ws?.estimatedClosingDate);
 
   const prev = propertyData.safeFitStatus;
   if (prev && prev.programA === nextA && prev.programB === nextB) {

@@ -147,9 +147,9 @@ describe('Homebuyer Engine', () => {
     expect(detachedCtc.closingCostLineItems.length).toBeGreaterThanOrEqual(8);
     expect(detachedCtc.closingCostLineItems.find((i) => i.label.includes('HOA'))?.amount).toBe(0);
     expect(detachedCtc.prepaidInterestDaysUsed).toBe(12);
-    // Jan close with impounds => 4 months CA tax impound reserve + 12 days tax pro-ration
+    // Jan 20, 2027 close with impounds => 4 months CA tax impound reserve + 162 days pro-rated taxes (Jan 20 -> Jun 30)
     expect(detachedCtc.prepaidTaxes).toBeCloseTo(1175 * 4, 1);
-    expect(detachedCtc.proratedTaxes).toBeCloseTo((1175 / 31) * 12, 1);
+    expect(detachedCtc.proratedTaxes).toBeCloseTo(((1175 * 12) / 365) * 162, 1);
     // HOA $250/mo, closing on 20th => 12/31 * 250 + 250 next month
     expect(detachedCtc.proratedHoa).toBeCloseTo((250 / 31) * 12 + 250, 1);
     expect(detachedCtc.sellerCredit).toBe(5000);
@@ -318,5 +318,27 @@ describe('Homebuyer Engine', () => {
     expect(summary.totalDailyRoundTripMinutes).toBe(80);
     expect(summary.totalMonthlyHours).toBeCloseTo(28.89, 1);
     expect(summary.totalMonthlyMiles).toBeCloseTo((14 * 2 + 4 * 2) * 5 * (52 / 12), 1);
+  });
+
+  it('prorates prepaid property taxes from closing date to June 30 or Dec 31, whichever comes first', () => {
+    const program = createDefaultProgramA();
+    const pitia = calculatePropertyPitia(sampleProperty, program);
+    const dailyTax = (pitia.monthlyTotalTaxes * 12) / 365;
+
+    // Spring closing: 2027-03-15 -> 2027-06-30 = 108 days
+    const springCtc = calculateCashToClose(sampleProperty, program, pitia, '2027-03-15');
+    const springLine = springCtc.prepaidLineItems.find((i) => i.label === 'Pro-Rated Property Taxes');
+    expect(springLine).toBeDefined();
+    expect(springLine?.detail).toContain('108 days');
+    expect(springLine?.detail).toContain('2027-06-30');
+    expect(springLine?.amount).toBeCloseTo(dailyTax * 108, 1);
+
+    // Fall closing: 2027-09-15 -> 2027-12-31 = 108 days
+    const fallCtc = calculateCashToClose(sampleProperty, program, pitia, '2027-09-15');
+    const fallLine = fallCtc.prepaidLineItems.find((i) => i.label === 'Pro-Rated Property Taxes');
+    expect(fallLine).toBeDefined();
+    expect(fallLine?.detail).toContain('108 days');
+    expect(fallLine?.detail).toContain('2027-12-31');
+    expect(fallLine?.amount).toBeCloseTo(dailyTax * 108, 1);
   });
 });

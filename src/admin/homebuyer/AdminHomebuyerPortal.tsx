@@ -2257,7 +2257,22 @@ export default function AdminHomebuyerPortal() {
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Parcel Number (APN)</label>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', marginBottom: '4px' }}>
+                        <label style={{ ...labelStyle, marginBottom: 0 }}>Parcel Number (APN)</label>
+                        {(() => {
+                          const taxLink = getCountyTaxLookupUrl(propForm.parcelNumber, propForm.state, propForm.zip);
+                          return taxLink ? (
+                            <a
+                              href={taxLink.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0468E9', textDecoration: 'underline' }}
+                            >
+                              {taxLink.label} ↗
+                            </a>
+                          ) : null;
+                        })()}
+                      </div>
                       <div style={{ display: 'flex', gap: '4px' }}>
                         <input
                           style={inputStyle}

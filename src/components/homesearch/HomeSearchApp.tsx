@@ -1543,11 +1543,16 @@ export default function HomeSearchApp() {
         {tab === 'commutes' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div className="hs-card">
-              <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.15rem' }}>
-                Household Commute Destinations (Multi-Location)
-              </h2>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                <h2 style={{ margin: 0, fontSize: '1.15rem' }}>
+                  Household Commute Destinations (Multi-Location)
+                </h2>
+                <span className="hs-pill hs-pill-amber" style={{ fontSize: '0.72rem', fontWeight: 700 }}>
+                  Time is Money
+                </span>
+              </div>
               <p style={{ margin: '0 0 0.9rem', fontSize: '0.82rem', color: '#64748b' }}>
-                Add workplaces, schools, childcare, or frequent stops once to compare total <strong>Monthly Commute Hours</strong> across every home.
+                <strong>Time is Money:</strong> Add workplaces, schools, childcare, or frequent stops once to compare total <strong>Monthly Commute Hours</strong> across every home.
               </p>
 
               {(workspace.commuteDestinations || []).length > 0 && (

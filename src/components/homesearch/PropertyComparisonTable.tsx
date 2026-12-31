@@ -336,7 +336,7 @@ export default function PropertyComparisonTable({
                 <th>
                   <div>Metric</div>
                   <div style={{ fontSize: '0.68rem', fontWeight: 500, color: '#93c5fd', marginTop: '3px' }}>
-                    Showing Program {selectedProgramKey}
+                    Showing {activeProgram.label}
                   </div>
                 </th>
                 {computed.map(({ prop }) => (
@@ -430,7 +430,7 @@ export default function PropertyComparisonTable({
               {/* SECTION: MONTHLY PITIA (Selected Program Only) */}
               <tr className="hs-section-row">
                 <td colSpan={computed.length + 1}>
-                  Monthly Housing Cost (PITIA) — {activeProgram.label} ({formatDownPaymentLabel(activeProgram)} dn · {fmtPct3(activeProgram.noteRate)}
+                  Monthly Housing Cost (PITIA) — {activeProgram.label} ({formatDownPaymentLabel(activeProgram)} DP · {fmtPct3(activeProgram.noteRate)}
                   {activeProgram.noteRateUpdatedAt ? ` as of ${activeProgram.noteRateUpdatedAt}` : ''})
                 </td>
               </tr>
@@ -577,8 +577,8 @@ export default function PropertyComparisonTable({
               <tr className="hs-section-row">
                 <td colSpan={computed.length + 1}>
                   {role === 'agent'
-                    ? 'Pre-Approval Fit Status (Borrower Financials Hidden)'
-                    : `Qualification Check — DTI, Cash & Post-Closing Reserves (Program ${selectedProgramKey})`}
+                    ? `Pre-Approval Fit Status — ${activeProgram.label} (Borrower Financials Hidden)`
+                    : `Qualification Check — DTI, Cash & Post-Closing Reserves (${activeProgram.label})`}
                 </td>
               </tr>
 
@@ -604,7 +604,7 @@ export default function PropertyComparisonTable({
 
               {/* SECTION: MONTHLY COMMUTE */}
               <tr className="hs-section-row">
-                <td colSpan={computed.length + 1}>Monthly Commute Comparison (Multi-Location)</td>
+                <td colSpan={computed.length + 1}>Monthly Commute Comparison (Multi-Location) — Time is Money</td>
               </tr>
 
               <tr>

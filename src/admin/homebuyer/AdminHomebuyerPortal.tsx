@@ -65,6 +65,9 @@ import BorrowerFinancialsEditor, {
   createBlankBorrower,
   type SuggestedFamilyMember,
 } from './BorrowerFinancialsEditor';
+import AddressAutocompleteInput, {
+  type ParsedAddressSelection,
+} from '../../components/homesearch/AddressAutocompleteInput';
 import {
   computePropertyCommutesViaCloud,
   deleteProperty,
@@ -168,6 +171,7 @@ export default function AdminHomebuyerPortal() {
   // Add/Verify property form state
   const [showAddProp, setShowAddProp] = useState(false);
   const [editingProp, setEditingProp] = useState<WorkspaceProperty | null>(null);
+  const [propAutoSaveMsg, setPropAutoSaveMsg] = useState('');
   const [propForm, setPropForm] = useState({
     address: '',
     city: '',
@@ -412,6 +416,7 @@ export default function AdminHomebuyerPortal() {
 
   const openAddProperty = () => {
     setEditingProp(null);
+    setPropAutoSaveMsg('');
     setPropForm({
       address: '',
       city: 'San Diego',
@@ -434,6 +439,7 @@ export default function AdminHomebuyerPortal() {
 
   const openEditProperty = (p: WorkspaceProperty) => {
     setEditingProp(p);
+    setPropAutoSaveMsg('');
     setPropForm({
       address: p.address,
       city: p.city || '',
@@ -452,6 +458,53 @@ export default function AdminHomebuyerPortal() {
       verifiedByLo: true,
     });
     setShowAddProp(true);
+  };
+
+  const handleSelectAssistedAdminAddress = async (addr: ParsedAddressSelection) => {
+    if (!draftWs) return;
+    const tax = suggestPropertyTaxRate(addr.zip, addr.state || propForm.state);
+    const nextForm = {
+      ...propForm,
+      address: addr.street,
+      city: addr.city || propForm.city,
+      state: (addr.state || propForm.state || 'CA').toUpperCase(),
+      zip: addr.zip || propForm.zip,
+      propertyTaxRate: tax.rate,
+    };
+    setPropForm(nextForm);
+
+    const now = new Date().toISOString();
+    const record: WorkspaceProperty = editingProp
+      ? {
+          ...editingProp,
+          ...nextForm,
+          annualInsurance: nextForm.annualInsurance > 0 ? nextForm.annualInsurance : undefined,
+          verifiedByLo: nextForm.verifiedByLo,
+          verifiedAt: nextForm.verifiedByLo ? now : editingProp.verifiedAt,
+          updatedAt: now,
+        }
+      : {
+          id: `prop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          ...nextForm,
+          annualInsurance: nextForm.annualInsurance > 0 ? nextForm.annualInsurance : undefined,
+          addedByRole: 'lo',
+          addedByName: profile?.name || 'Rakesh Jain',
+          addedByEmail: profile?.email || 'rjain@insidermtg.com',
+          verifiedByLo: nextForm.verifiedByLo,
+          verifiedAt: nextForm.verifiedByLo ? now : undefined,
+          selectedForCompare: true,
+          notes: [],
+          createdAt: now,
+          updatedAt: now,
+        };
+
+    try {
+      await saveProperty(draftWs.id, record);
+      setEditingProp(record);
+      setPropAutoSaveMsg(`Auto-saved "${record.address}" (Tax ${fmtPct3(record.propertyTaxRate)})`);
+    } catch (err: any) {
+      setPropAutoSaveMsg(`Could not auto-save: ${err?.message || 'error'}`);
+    }
   };
 
   const handleSaveProperty = async (e: React.FormEvent) => {
@@ -1651,15 +1704,25 @@ export default function AdminHomebuyerPortal() {
                           />
                         </div>
                         <div>
-                          <label style={labelStyle}>Address</label>
-                          <input
+                          <label style={labelStyle}>Address (Assisted)</label>
+                          <AddressAutocompleteInput
                             style={inputStyle}
                             value={dest.address}
-                            placeholder="e.g., 10100 Barnes Canyon Rd, San Diego, CA"
-                            onChange={(e) => {
+                            placeholder="Start typing street address..."
+                            onChangeText={(text) => {
                               const arr = [...draftWs.commuteDestinations];
-                              arr[idx] = { ...dest, address: e.target.value };
+                              arr[idx] = { ...dest, address: text };
                               setDraftWs({ ...draftWs, commuteDestinations: arr });
+                            }}
+                            onSelectAddress={async (addr) => {
+                              const arr = [...draftWs.commuteDestinations];
+                              arr[idx] = { ...dest, address: addr.fullLabel };
+                              const nextWs = { ...draftWs, commuteDestinations: arr };
+                              setDraftWs(nextWs);
+                              if (draftFin && workspaces.some((w) => w.id === draftWs.id)) {
+                                await saveWorkspaceAndFinancials(nextWs, draftFin).catch(() => {});
+                                setSaveMsg(`Auto-saved commute address for "${dest.label}"`);
+                              }
                             }}
                           />
                         </div>
@@ -1814,14 +1877,22 @@ export default function AdminHomebuyerPortal() {
                   </h4>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.7rem' }}>
                     <div style={{ gridColumn: 'span 2' }}>
-                      <label style={labelStyle}>Street Address *</label>
-                      <input
+                      <label style={labelStyle}>
+                        Street Address * <span style={{ color: '#0468E9', fontWeight: 500 }}>(Assisted — auto-saves on pick)</span>
+                      </label>
+                      <AddressAutocompleteInput
                         style={inputStyle}
                         required
                         value={propForm.address}
-                        onChange={(e) => setPropForm({ ...propForm, address: e.target.value })}
-                        placeholder="1234 Oak Crest Dr"
+                        onChangeText={(text) => setPropForm({ ...propForm, address: text })}
+                        onSelectAddress={handleSelectAssistedAdminAddress}
+                        placeholder="Start typing street address..."
                       />
+                      {propAutoSaveMsg && (
+                        <div style={{ fontSize: '0.74rem', color: '#15803d', fontWeight: 600, marginTop: '3px' }}>
+                          ✓ {propAutoSaveMsg}
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label style={labelStyle}>City</label>

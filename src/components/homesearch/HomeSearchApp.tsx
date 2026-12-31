@@ -71,6 +71,7 @@ import {
 } from '../../lib/homebuyerService';
 import { DEMO_FINANCIALS, DEMO_PROPERTIES, DEMO_REQUESTS, DEMO_WORKSPACE } from './demoData';
 import PropertyComparisonTable from './PropertyComparisonTable';
+import AddressAutocompleteInput, { type ParsedAddressSelection } from './AddressAutocompleteInput';
 import './HomeSearch.css';
 
 const fmt = (n: number) => `$${Math.round(n || 0).toLocaleString('en-US')}`;
@@ -110,6 +111,8 @@ export default function HomeSearchApp() {
   // Add / Edit Property Modal
   const [showAddProp, setShowAddProp] = useState(false);
   const [editingProp, setEditingProp] = useState<WorkspaceProperty | null>(null);
+  const [autoSaveMsg, setAutoSaveMsg] = useState('');
+  const [commuteAutoSaveMsg, setCommuteAutoSaveMsg] = useState('');
   const [propDraft, setPropDraft] = useState({
     address: '',
     city: 'San Diego',
@@ -300,6 +303,7 @@ export default function HomeSearchApp() {
 
   const openNewPropertyModal = () => {
     setEditingProp(null);
+    setAutoSaveMsg('');
     setPropDraft({
       address: '',
       city: 'San Diego',
@@ -324,6 +328,7 @@ export default function HomeSearchApp() {
 
   const openEditPropertyModal = (prop: WorkspaceProperty) => {
     setEditingProp(prop);
+    setAutoSaveMsg('');
     setPropDraft({
       address: prop.address || '',
       city: prop.city || '',
@@ -345,6 +350,89 @@ export default function HomeSearchApp() {
       initialTag: 'note',
     });
     setShowAddProp(true);
+  };
+
+  // Auto-save property immediately when an assisted address suggestion is picked
+  const handleSelectAssistedPropertyAddress = async (addr: ParsedAddressSelection) => {
+    if (!workspace) return;
+    const tax = suggestPropertyTaxRate(addr.zip, addr.state || propDraft.state);
+    const nextDraft = {
+      ...propDraft,
+      address: addr.street,
+      city: addr.city || propDraft.city,
+      state: (addr.state || propDraft.state || 'CA').toUpperCase(),
+      zip: addr.zip || propDraft.zip,
+      propertyTaxRate: tax.rate,
+    };
+    setPropDraft(nextDraft);
+
+    const now = new Date().toISOString();
+    const parsedCreditOverride =
+      nextDraft.sellerCreditOverride === '' || nextDraft.sellerCreditOverride === null
+        ? undefined
+        : Math.max(0, Number(nextDraft.sellerCreditOverride) || 0);
+
+    const record: WorkspaceProperty = editingProp
+      ? {
+          ...editingProp,
+          address: nextDraft.address,
+          city: nextDraft.city,
+          state: nextDraft.state,
+          zip: nextDraft.zip,
+          propertyTaxRate: nextDraft.propertyTaxRate,
+          purchasePrice: Number(nextDraft.purchasePrice) || editingProp.purchasePrice,
+          hoaDues: Number(nextDraft.hoaDues) || 0,
+          isAttachedCondo: Boolean(nextDraft.isAttachedCondo),
+          melloRoosMonthly: Number(nextDraft.melloRoosMonthly) || 0,
+          annualInsurance: Number(nextDraft.annualInsurance) > 0 ? Number(nextDraft.annualInsurance) : undefined,
+          sellerCreditOverride: parsedCreditOverride,
+          updatedAt: now,
+        }
+      : {
+          id: `prop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          address: nextDraft.address,
+          city: nextDraft.city,
+          state: nextDraft.state,
+          zip: nextDraft.zip,
+          listingUrl: nextDraft.listingUrl.trim() || undefined,
+          purchasePrice: Number(nextDraft.purchasePrice) || 950000,
+          hoaDues: Number(nextDraft.hoaDues) || 0,
+          isAttachedCondo: Boolean(nextDraft.isAttachedCondo),
+          propertyTaxRate: nextDraft.propertyTaxRate,
+          melloRoosMonthly: Number(nextDraft.melloRoosMonthly) || 0,
+          annualInsurance: Number(nextDraft.annualInsurance) > 0 ? Number(nextDraft.annualInsurance) : undefined,
+          sellerCreditOverride: parsedCreditOverride,
+          beds: Number(nextDraft.beds) || undefined,
+          baths: Number(nextDraft.baths) || undefined,
+          sqft: Number(nextDraft.sqft) || undefined,
+          addedByRole: role,
+          addedByName: currentUserName,
+          addedByEmail: currentUserEmail,
+          verifiedByLo: false,
+          selectedForCompare: true,
+          notes: [],
+          safeFitStatus: { programA: 'pending', programB: 'pending', evaluatedAt: now },
+          createdAt: now,
+          updatedAt: now,
+        };
+
+    try {
+      if (demoRole) {
+        const qA = evaluatePropertyQualification('A', record, DEMO_WORKSPACE.programA, DEMO_FINANCIALS.programAGuardrails, DEMO_FINANCIALS, estimatedClosingDate);
+        const qB = evaluatePropertyQualification('B', record, DEMO_WORKSPACE.programB, DEMO_FINANCIALS.programBGuardrails, DEMO_FINANCIALS, estimatedClosingDate);
+        record.safeFitStatus = { programA: qA.overallLevel, programB: qB.overallLevel, evaluatedAt: now };
+        setProperties((prev) =>
+          editingProp ? prev.map((p) => (p.id === record.id ? record : p)) : [record, ...prev]
+        );
+      } else {
+        await saveProperty(workspace.id, record);
+      }
+      // Switch modal into editing that saved record so further edits update it instead of creating a duplicate
+      setEditingProp(record);
+      setAutoSaveMsg(`Auto-saved "${record.address}" (Tax ${fmtPct3(record.propertyTaxRate)})`);
+    } catch (err: any) {
+      setAutoSaveMsg(`Could not auto-save: ${err?.message || 'error'}`);
+    }
   };
 
   // Add or Edit Property handler (works for Buyer, Buyer's Agent, and LO!)
@@ -1423,14 +1511,48 @@ export default function HomeSearchApp() {
                     />
                   </div>
                   <div style={{ gridColumn: 'span 2' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Address *</label>
-                    <input
+                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Address * (Assisted — auto-saves on pick)</label>
+                    <AddressAutocompleteInput
                       className="hs-input"
                       required
-                      placeholder="Street, City, State ZIP"
+                      placeholder="Start typing street address..."
                       value={destDraft.address}
-                      onChange={(e) => setDestDraft({ ...destDraft, address: e.target.value })}
+                      onChangeText={(text) => setDestDraft({ ...destDraft, address: text })}
+                      onSelectAddress={async (addr) => {
+                        if (!workspace) return;
+                        const label = destDraft.label.trim() || addr.street;
+                        const nextDest: CommuteDestination = {
+                          id: `dest_${Date.now().toString(36)}`,
+                          label,
+                          address: addr.fullLabel,
+                          workdaysPerWeek: Number(destDraft.workdaysPerWeek) || 5,
+                          morningTimeMode: destDraft.morningTimeMode,
+                          targetArrivalTime: destDraft.targetArrivalTime || '08:30',
+                          typicalDepartureTime: destDraft.typicalDepartureTime || '17:30',
+                        };
+                        const nextList = [...(workspace.commuteDestinations || []), nextDest];
+                        if (demoRole) {
+                          setWorkspace({ ...workspace, commuteDestinations: nextList });
+                        } else {
+                          await updateWorkspaceCommuteDestinations(workspace.id, nextList);
+                        }
+                        setDestDraft({
+                          label: '',
+                          address: '',
+                          workdaysPerWeek: 5,
+                          morningTimeMode: 'arrive_by',
+                          targetArrivalTime: '08:30',
+                          typicalDepartureTime: '17:30',
+                        });
+                        setCommuteAutoSaveMsg(`Auto-saved destination "${label}"`);
+                        window.setTimeout(() => setCommuteAutoSaveMsg(''), 4000);
+                      }}
                     />
+                    {commuteAutoSaveMsg && (
+                      <div style={{ fontSize: '0.73rem', color: '#15803d', fontWeight: 600, marginTop: '3px' }}>
+                        ✓ {commuteAutoSaveMsg}
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Days / Week</label>
@@ -1838,14 +1960,22 @@ export default function HomeSearchApp() {
                 />
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Street Address *</label>
-                <input
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>
+                  Street Address * <span style={{ fontWeight: 500, color: '#0468E9' }}>(Assisted — auto-saves when selected)</span>
+                </label>
+                <AddressAutocompleteInput
                   className="hs-input"
                   required
-                  placeholder="1234 Carmel View Way"
+                  placeholder="Start typing street address..."
                   value={propDraft.address}
-                  onChange={(e) => setPropDraft({ ...propDraft, address: e.target.value })}
+                  onChangeText={(text) => setPropDraft({ ...propDraft, address: text })}
+                  onSelectAddress={handleSelectAssistedPropertyAddress}
                 />
+                {autoSaveMsg && (
+                  <div style={{ fontSize: '0.75rem', color: '#15803d', fontWeight: 600, marginTop: '4px' }}>
+                    ✓ {autoSaveMsg}
+                  </div>
+                )}
               </div>
               <div>
                 <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>City</label>

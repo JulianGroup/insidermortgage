@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { NumericFormat } from 'react-number-format';
 import {
   CheckCircle2,
   AlertTriangle,
@@ -15,6 +16,7 @@ import {
   Info,
   X,
   Pencil,
+  RotateCcw,
 } from 'lucide-react';
 import type {
   BuyerFinancials,
@@ -129,6 +131,47 @@ export default function PropertyComparisonTable({
   // Single selected program at a time so multi-property comparison stays clean and easy to scan
   const [selectedProgramKey, setSelectedProgramKey] = useState<'A' | 'B'>('A');
 
+  // Buyer "What-If" Down Payment overrides per program (persisted locally per workspace; never overwrites LO quote)
+  type DpOverride = { mode: 'percent' | 'fixed_amount'; percent: number; amount: number };
+  const [dpOverrides, setDpOverrides] = useState<Partial<Record<'A' | 'B', DpOverride>>>({});
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !workspace?.id) return;
+    try {
+      const raw = window.localStorage.getItem(`hs_dp_override_${workspace.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          setDpOverrides(parsed);
+          return;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    setDpOverrides({});
+  }, [workspace?.id]);
+
+  const updateDpOverride = (key: 'A' | 'B', next: DpOverride | null) => {
+    setDpOverrides((prev) => {
+      const copy = { ...prev };
+      if (next) copy[key] = next;
+      else delete copy[key];
+      if (typeof window !== 'undefined' && workspace?.id) {
+        try {
+          if (Object.keys(copy).length === 0) {
+            window.localStorage.removeItem(`hs_dp_override_${workspace.id}`);
+          } else {
+            window.localStorage.setItem(`hs_dp_override_${workspace.id}`, JSON.stringify(copy));
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return copy;
+    });
+  };
+
   // Clickable itemized breakdown modal (Closing Costs OR Prepaids & Impounds)
   const [detailModal, setDetailModal] = useState<{
     title: string;
@@ -138,14 +181,57 @@ export default function PropertyComparisonTable({
     footnote?: string;
   } | null>(null);
 
-  const activeProgram = selectedProgramKey === 'A' ? workspace.programA : workspace.programB;
+  const baseProgram = selectedProgramKey === 'A' ? workspace.programA : workspace.programB;
+  const activeDpOverride = dpOverrides[selectedProgramKey];
+  const activeProgram = useMemo(() => {
+    if (!activeDpOverride) return baseProgram;
+    return {
+      ...baseProgram,
+      downPaymentMode: activeDpOverride.mode,
+      downPaymentPercent: activeDpOverride.percent,
+      downPaymentAmount: activeDpOverride.amount,
+    };
+  }, [baseProgram, activeDpOverride]);
+
   const activeGuardrails =
     selectedProgramKey === 'A' ? financials?.programAGuardrails : financials?.programBGuardrails;
+
+  const currentDpMode: 'percent' | 'fixed_amount' =
+    activeProgram.downPaymentMode === 'fixed_amount' ? 'fixed_amount' : 'percent';
+  const currentDpPercent = Number(activeProgram.downPaymentPercent) || 0;
+  const currentDpAmount = Number(activeProgram.downPaymentAmount) || 0;
 
   const selected = useMemo(
     () => properties.filter((p) => p.selectedForCompare),
     [properties]
   );
+
+  const handleSwitchDpMode = (nextMode: 'percent' | 'fixed_amount') => {
+    const refPrice = selected[0]?.purchasePrice || properties[0]?.purchasePrice || 0;
+    if (nextMode === 'fixed_amount') {
+      const seededAmt =
+        currentDpAmount > 0
+          ? currentDpAmount
+          : refPrice > 0
+          ? Math.round(refPrice * (currentDpPercent / 100))
+          : 0;
+      updateDpOverride(selectedProgramKey, {
+        mode: 'fixed_amount',
+        percent: currentDpPercent,
+        amount: seededAmt,
+      });
+    } else {
+      const seededPct =
+        currentDpMode === 'fixed_amount' && refPrice > 0 && currentDpAmount > 0
+          ? Math.min(100, Math.round((currentDpAmount / refPrice) * 100000) / 1000)
+          : currentDpPercent;
+      updateDpOverride(selectedProgramKey, {
+        mode: 'percent',
+        percent: seededPct,
+        amount: currentDpAmount,
+      });
+    }
+  };
 
   const computed = useMemo(() => {
     const privateTotals = role !== 'agent' && financials ? getEffectiveFinancialTotals(financials) : null;
@@ -226,7 +312,138 @@ export default function PropertyComparisonTable({
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            {/* Editable Buyer What-If Down Payment (% or Fixed $) */}
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: activeDpOverride ? '#eff6ff' : '#f8fafc',
+                border: `1px solid ${activeDpOverride ? '#93c5fd' : '#cbd5e1'}`,
+                borderRadius: '9px',
+                padding: '0.26rem 0.55rem',
+                fontSize: '0.76rem',
+                fontWeight: 600,
+                color: '#334155',
+              }}
+            >
+              <span>Down Pmt:</span>
+              <div style={{ display: 'inline-flex', background: '#e2e8f0', borderRadius: '6px', padding: '2px' }}>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchDpMode('percent')}
+                  style={{
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: currentDpMode === 'percent' ? '#0468E9' : 'transparent',
+                    color: currentDpMode === 'percent' ? '#fff' : '#475569',
+                  }}
+                >
+                  %
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchDpMode('fixed_amount')}
+                  style={{
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: currentDpMode === 'fixed_amount' ? '#0468E9' : 'transparent',
+                    color: currentDpMode === 'fixed_amount' ? '#fff' : '#475569',
+                  }}
+                >
+                  $
+                </button>
+              </div>
+              {currentDpMode === 'fixed_amount' ? (
+                <NumericFormat
+                  thousandSeparator=","
+                  decimalScale={0}
+                  allowNegative={false}
+                  prefix="$"
+                  isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
+                  value={currentDpAmount || ''}
+                  placeholder="$200,000"
+                  onValueChange={(vals) =>
+                    updateDpOverride(selectedProgramKey, {
+                      mode: 'fixed_amount',
+                      percent: currentDpPercent,
+                      amount: vals.floatValue || 0,
+                    })
+                  }
+                  style={{
+                    width: '96px',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '6px',
+                    background: '#fff',
+                    padding: '2px 6px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: '#060A2D',
+                  }}
+                />
+              ) : (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.5"
+                    value={currentDpPercent}
+                    onChange={(e) => {
+                      const val = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                      updateDpOverride(selectedProgramKey, {
+                        mode: 'percent',
+                        percent: val,
+                        amount: currentDpAmount,
+                      });
+                    }}
+                    style={{
+                      width: '62px',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '6px',
+                      background: '#fff',
+                      padding: '2px 6px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      color: '#060A2D',
+                    }}
+                  />
+                  <span style={{ fontWeight: 700, color: '#475569' }}>%</span>
+                </div>
+              )}
+              {activeDpOverride && (
+                <button
+                  type="button"
+                  onClick={() => updateDpOverride(selectedProgramKey, null)}
+                  title={`Reset to Loan Officer quote (${formatDownPaymentLabel(baseProgram)})`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    background: '#fff',
+                    border: '1px solid #93c5fd',
+                    color: '#0468E9',
+                    borderRadius: '6px',
+                    padding: '2px 6px',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <RotateCcw size={11} /> Reset
+                </button>
+              )}
+            </div>
+
             {/* Estimated Closing Date Picker */}
             <label
               style={{
@@ -296,6 +513,46 @@ export default function PropertyComparisonTable({
             </div>
           </div>
         </div>
+
+        {activeDpOverride && (
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              borderRadius: '8px',
+              padding: '0.45rem 0.75rem',
+              fontSize: '0.76rem',
+              color: '#1e40af',
+            }}
+          >
+            <span>
+              <strong>What-If Down Payment active:</strong> Testing{' '}
+              <strong>{formatDownPaymentLabel(activeProgram)}</strong> (LO Quote:{' '}
+              {formatDownPaymentLabel(baseProgram)}). Changing LTV may impact rate or mortgage insurance — confirm with your Loan Officer.
+            </span>
+            <button
+              type="button"
+              onClick={() => updateDpOverride(selectedProgramKey, null)}
+              style={{
+                background: '#fff',
+                border: '1px solid #93c5fd',
+                color: '#0468E9',
+                borderRadius: '6px',
+                padding: '3px 8px',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Reset to LO Quote
+            </button>
+          </div>
+        )}
       </div>
 
       {computed.length === 0 ? (

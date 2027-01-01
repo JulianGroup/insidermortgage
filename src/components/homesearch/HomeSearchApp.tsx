@@ -156,6 +156,15 @@ export default function HomeSearchApp() {
     targetArrivalTime: '08:30',
     typicalDepartureTime: '17:30',
   });
+  const [editingDestId, setEditingDestId] = useState<string | null>(null);
+  const [editDestDraft, setEditDestDraft] = useState({
+    label: '',
+    address: '',
+    workdaysPerWeek: 5,
+    morningTimeMode: 'arrive_by' as 'arrive_by' | 'leave_at',
+    targetArrivalTime: '08:30',
+    typicalDepartureTime: '17:30',
+  });
   const [manualCommutePropId, setManualCommutePropId] = useState<string | null>(null);
   const [manualMinutes, setManualMinutes] = useState<
     Record<string, { am: number; pm: number; miles: number }>
@@ -752,11 +761,51 @@ export default function HomeSearchApp() {
   const handleRemoveDestination = async (destId: string) => {
     if (!workspace) return;
     const nextList = (workspace.commuteDestinations || []).filter((d) => d.id !== destId);
+    if (editingDestId === destId) setEditingDestId(null);
     if (demoRole) {
       setWorkspace({ ...workspace, commuteDestinations: nextList });
     } else {
       await updateWorkspaceCommuteDestinations(workspace.id, nextList);
     }
+  };
+
+  const openEditDestination = (dest: CommuteDestination) => {
+    setEditingDestId(dest.id);
+    setEditDestDraft({
+      label: dest.label || '',
+      address: dest.address || '',
+      workdaysPerWeek: Number(dest.workdaysPerWeek) || 5,
+      morningTimeMode: dest.morningTimeMode === 'leave_at' ? 'leave_at' : 'arrive_by',
+      targetArrivalTime: dest.targetArrivalTime || '08:30',
+      typicalDepartureTime: dest.typicalDepartureTime || '17:30',
+    });
+  };
+
+  const handleSaveEditDestination = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!workspace || !editingDestId || !editDestDraft.label.trim() || !editDestDraft.address.trim()) return;
+    const nextList = (workspace.commuteDestinations || []).map((d) =>
+      d.id === editingDestId
+        ? {
+            ...d,
+            label: editDestDraft.label.trim(),
+            address: editDestDraft.address.trim(),
+            workdaysPerWeek: Math.min(7, Math.max(1, Number(editDestDraft.workdaysPerWeek) || 5)),
+            morningTimeMode: editDestDraft.morningTimeMode,
+            targetArrivalTime: editDestDraft.targetArrivalTime || '08:30',
+            typicalDepartureTime: editDestDraft.typicalDepartureTime || '17:30',
+          }
+        : d
+    );
+    if (demoRole) {
+      setWorkspace({ ...workspace, commuteDestinations: nextList });
+    } else {
+      await updateWorkspaceCommuteDestinations(workspace.id, nextList);
+    }
+    const savedLabel = editDestDraft.label.trim();
+    setEditingDestId(null);
+    setCommuteAutoSaveMsg(`Updated "${savedLabel}" — click Auto-Calculate Traffic below to refresh drive times.`);
+    window.setTimeout(() => setCommuteAutoSaveMsg(''), 6000);
   };
 
   const handleAutoComputeCommute = async (prop: WorkspaceProperty) => {
@@ -1554,40 +1603,184 @@ export default function HomeSearchApp() {
 
               {(workspace.commuteDestinations || []).length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem' }}>
-                  {workspace.commuteDestinations.map((d) => (
-                    <div
-                      key={d.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        background: '#f8fafc',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: '10px',
-                        padding: '0.65rem 0.85rem',
-                        gap: '0.5rem',
-                      }}
-                    >
-                      <div>
-                        <strong style={{ fontSize: '0.9rem' }}>{d.label}</strong>
-                        <div style={{ fontSize: '0.78rem', color: '#475569' }}>{d.address}</div>
-                        <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '2px' }}>
-                          {d.workdaysPerWeek} days/wk ·{' '}
-                          {d.morningTimeMode === 'leave_at' ? 'Leave home' : 'Arrive by'} {d.targetArrivalTime} / PM leave {d.typicalDepartureTime}
-                        </div>
-                      </div>
-                      {role === 'buyer' && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDestination(d.id)}
-                          style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}
-                          title="Remove destination"
+                  {workspace.commuteDestinations.map((d) => {
+                    const isEditing = editingDestId === d.id;
+                    if (isEditing && role === 'buyer') {
+                      return (
+                        <form
+                          key={d.id}
+                          onSubmit={handleSaveEditDestination}
+                          style={{
+                            background: '#eff6ff',
+                            border: '1.5px solid #0468E9',
+                            borderRadius: '10px',
+                            padding: '0.85rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.6rem',
+                          }}
                         >
-                          <Trash2 size={16} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0468E9' }}>
+                            Edit Commute Destination
+                          </div>
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                              gap: '0.55rem',
+                            }}
+                          >
+                            <div>
+                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Label *</label>
+                              <input
+                                className="hs-input"
+                                required
+                                value={editDestDraft.label}
+                                onChange={(e) => setEditDestDraft({ ...editDestDraft, label: e.target.value })}
+                              />
+                            </div>
+                            <div style={{ gridColumn: 'span 2' }}>
+                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Address * (Assisted)</label>
+                              <AddressAutocompleteInput
+                                className="hs-input"
+                                required
+                                value={editDestDraft.address}
+                                onChangeText={(text) => setEditDestDraft({ ...editDestDraft, address: text })}
+                                onSelectAddress={(addr) =>
+                                  setEditDestDraft((prev) => ({ ...prev, address: addr.fullLabel }))
+                                }
+                              />
+                            </div>
+                            <div>
+                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Days / Week</label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={7}
+                                className="hs-input"
+                                value={editDestDraft.workdaysPerWeek}
+                                onChange={(e) =>
+                                  setEditDestDraft({ ...editDestDraft, workdaysPerWeek: Number(e.target.value) || 5 })
+                                }
+                              />
+                            </div>
+                            <div>
+                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Morning Timing</label>
+                              <select
+                                className="hs-input"
+                                value={editDestDraft.morningTimeMode}
+                                onChange={(e) =>
+                                  setEditDestDraft({
+                                    ...editDestDraft,
+                                    morningTimeMode: e.target.value as 'arrive_by' | 'leave_at',
+                                  })
+                                }
+                              >
+                                <option value="arrive_by">Arrive at location by</option>
+                                <option value="leave_at">Leave home at</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>
+                                {editDestDraft.morningTimeMode === 'leave_at' ? 'Leave Home Time' : 'Target Arrival Time'}
+                              </label>
+                              <input
+                                type="time"
+                                className="hs-input"
+                                value={editDestDraft.targetArrivalTime}
+                                onChange={(e) =>
+                                  setEditDestDraft({ ...editDestDraft, targetArrivalTime: e.target.value })
+                                }
+                              />
+                            </div>
+                            <div>
+                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Evening Departure</label>
+                              <input
+                                type="time"
+                                className="hs-input"
+                                value={editDestDraft.typicalDepartureTime}
+                                onChange={(e) =>
+                                  setEditDestDraft({ ...editDestDraft, typicalDepartureTime: e.target.value })
+                                }
+                              />
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.2rem' }}>
+                            <button
+                              type="button"
+                              className="hs-btn-outline"
+                              style={{ padding: '0.4rem 0.8rem', fontSize: '0.78rem' }}
+                              onClick={() => setEditingDestId(null)}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              className="hs-btn-primary"
+                              style={{ padding: '0.4rem 0.9rem', fontSize: '0.78rem' }}
+                            >
+                              Save Changes
+                            </button>
+                          </div>
+                        </form>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={d.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '10px',
+                          padding: '0.65rem 0.85rem',
+                          gap: '0.5rem',
+                        }}
+                      >
+                        <div>
+                          <strong style={{ fontSize: '0.9rem' }}>{d.label}</strong>
+                          <div style={{ fontSize: '0.78rem', color: '#475569' }}>{d.address}</div>
+                          <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '2px' }}>
+                            {d.workdaysPerWeek} days/wk ·{' '}
+                            {d.morningTimeMode === 'leave_at' ? 'Leave home' : 'Arrive by'} {d.targetArrivalTime} / PM leave {d.typicalDepartureTime}
+                          </div>
+                        </div>
+                        {role === 'buyer' && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                            <button
+                              type="button"
+                              className="hs-btn-outline"
+                              onClick={() => openEditDestination(d)}
+                              style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem' }}
+                              title="Edit commute address or times"
+                            >
+                              <Pencil size={13} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDestination(d.id)}
+                              style={{
+                                background: '#fef2f2',
+                                border: '1px solid #fecaca',
+                                borderRadius: '8px',
+                                color: '#dc2626',
+                                cursor: 'pointer',
+                                padding: '0.34rem 0.45rem',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                              }}
+                              title="Remove destination"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 

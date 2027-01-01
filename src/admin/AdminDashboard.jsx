@@ -21,27 +21,30 @@ function Dashboard() {
         <button className="btn" onClick={logout}>Sign out</button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.15rem' }}>
         {visible.map((m) => {
           const live = m.status === 'live';
           const card = (
             <div
+              title={m.description}
               style={{
                 background: '#fff',
-                padding: '1.75rem',
+                padding: '1.25rem 1.4rem',
                 borderRadius: '12px',
                 boxShadow: 'var(--shadow-md)',
                 height: '100%',
                 opacity: live ? 1 : 0.65,
                 borderTop: '4px solid var(--accent)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.9rem',
               }}
             >
-              <div style={{ fontSize: '2rem' }}>{m.icon}</div>
-              <h3 style={{ margin: '0.5rem 0', color: 'var(--primary)' }}>
+              <div style={{ fontSize: '1.75rem', lineHeight: 1, flexShrink: 0 }}>{m.icon}</div>
+              <h3 style={{ margin: 0, color: 'var(--primary)', fontSize: '1.1rem', lineHeight: 1.3 }}>
                 {m.title}{' '}
                 {!live && <span style={{ fontSize: '0.75rem', color: '#92400E', background: '#FEF3C7', padding: '0.1rem 0.5rem', borderRadius: '999px' }}>Coming soon</span>}
               </h3>
-              <p style={{ margin: 0, color: '#475569', lineHeight: 1.6 }}>{m.description}</p>
             </div>
           );
           return live ? (

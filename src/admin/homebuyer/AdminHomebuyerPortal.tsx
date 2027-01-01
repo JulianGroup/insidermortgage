@@ -434,8 +434,17 @@ export default function AdminHomebuyerPortal() {
         buyerEmails: emails,
         agentEmail: normalizeEmail(draftWs.agentEmail || ''),
       };
-      const agg = aggregateBorrowerFinancials(draftFin.borrowers || []);
-      const debtsToPayOff = (draftFin.borrowers || []).reduce(
+      // Keep co-borrower email fields synced with any newly entered portal emails
+      const syncedBorrowers = (draftFin.borrowers || []).map((b, idx) => {
+        const current = normalizeEmail(b.email || '');
+        const isPlaceholder = !current || current === 'borrower@email.com';
+        if (isPlaceholder && emails[idx]) {
+          return { ...b, email: emails[idx] };
+        }
+        return b;
+      });
+      const agg = aggregateBorrowerFinancials(syncedBorrowers);
+      const debtsToPayOff = syncedBorrowers.reduce(
         (sum, b) =>
           sum +
           (b.liabilities || [])
@@ -445,6 +454,7 @@ export default function AdminHomebuyerPortal() {
       );
       const updatedFin: BuyerFinancials = {
         ...draftFin,
+        borrowers: syncedBorrowers,
         useDirectTotals: false,
         totals: {
           ...agg,
@@ -3118,6 +3128,10 @@ export default function AdminHomebuyerPortal() {
           workspace={draftWs}
           financials={draftFin}
           properties={properties}
+          liveBuyerEmails={buyerEmailsText
+            .split(/[,;\n]+/)
+            .map(normalizeEmail)
+            .filter(Boolean)}
           senderName={profile?.name}
           senderEmail={profile?.email}
           onClose={() => setShowIntroModal(false)}

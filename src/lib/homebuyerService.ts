@@ -394,6 +394,43 @@ export function extractHomeSearchFinancialsFromCrm(contact: CrmContact): {
     liabilities: [],
   }));
 
+  // Also check extendedFamily for spouse/wife/husband/partner (fills missing email or adds co-borrower)
+  const extraSpouseEmails: string[] = [];
+  for (const ext of contact.extendedFamily || []) {
+    const extName = (ext.name || '').trim();
+    if (!extName) continue;
+    const isSpouse = /wife|husband|spouse|partner/i.test(ext.relationship || '');
+    if (!isSpouse) continue;
+    const parts = extName.split(/\s+/);
+    const first = parts[0] || extName;
+    const last = parts.slice(1).join(' ') || borrowers[0]?.lastName || '';
+    const extEmail = normalizeEmail(ext.email || '');
+    if (extEmail) extraSpouseEmails.push(extEmail);
+
+    const existing = borrowers.find(
+      (b) => b.firstName.trim().toLowerCase() === first.toLowerCase()
+    );
+    if (existing) {
+      if (extEmail && (!existing.email || existing.email === 'borrower@email.com')) {
+        existing.email = extEmail;
+      }
+      if (ext.phone && !existing.phone) {
+        existing.phone = ext.phone;
+      }
+    } else {
+      borrowers.push({
+        id: `ext_${ext.id}`,
+        firstName: first,
+        lastName: last,
+        email: extEmail,
+        phone: ext.phone || '',
+        incomeItems: [],
+        assetItems: [],
+        liabilities: [],
+      });
+    }
+  }
+
   if (borrowers.length === 0) {
     borrowers.push({
       id: `brw_0`,
@@ -502,10 +539,12 @@ export function extractHomeSearchFinancialsFromCrm(contact: CrmContact): {
 
   const buyerEmails = Array.from(
     new Set(
-      (contact.members || [])
-        .flatMap((m) => m.emails || [])
+      [
+        ...(contact.members || []).flatMap((m) => m.emails || []),
+        ...extraSpouseEmails,
+      ]
         .map(normalizeEmail)
-        .filter(Boolean)
+        .filter((e) => Boolean(e) && e !== 'borrower@email.com')
     )
   );
 
@@ -542,19 +581,39 @@ export async function syncCrmContactFinancialsToHomeSearch(contact: CrmContact):
   await Promise.all(
     snap.docs.map(async (wsDoc) => {
       const wsId = wsDoc.id;
+      const wsData = wsDoc.data() as Partial<BuyerWorkspace>;
       const finRef = doc(db, 'buyerFinancials', wsId);
-      await setDoc(
-        finRef,
-        stripUndefined({
-          workspaceId: wsId,
-          borrowers: extracted.borrowers,
-          useDirectTotals: false,
-          totals: extracted.totals,
-          lastSyncedFromCrmAt: now,
-          updatedAt: now,
-        }),
-        { merge: true }
-      );
+      const wsRef = doc(db, 'buyerWorkspaces', wsId);
+
+      // Merge any newly added CRM emails into buyerWorkspaces.buyerEmails so co-borrowers get portal access immediately
+      const existingEmails = (wsData.buyerEmails || [])
+        .map(normalizeEmail)
+        .filter((e) => Boolean(e) && e !== 'borrower@email.com');
+      const mergedEmails = Array.from(new Set([...existingEmails, ...extracted.buyerEmails]));
+
+      await Promise.all([
+        setDoc(
+          finRef,
+          stripUndefined({
+            workspaceId: wsId,
+            borrowers: extracted.borrowers,
+            useDirectTotals: false,
+            totals: extracted.totals,
+            lastSyncedFromCrmAt: now,
+            updatedAt: now,
+          }),
+          { merge: true }
+        ),
+        setDoc(
+          wsRef,
+          stripUndefined({
+            buyerEmails: mergedEmails,
+            displayName: extracted.displayName || wsData.displayName || '',
+            updatedAt: now,
+          }),
+          { merge: true }
+        ),
+      ]);
     })
   );
 

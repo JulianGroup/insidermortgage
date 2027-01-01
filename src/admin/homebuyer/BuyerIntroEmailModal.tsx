@@ -8,6 +8,7 @@ interface Props {
   workspace: BuyerWorkspace;
   financials: BuyerFinancials | null;
   properties: WorkspaceProperty[];
+  liveBuyerEmails?: string[]; // Live parsed emails from Buyer Email(s) input (even before Save)
   senderName?: string;
   senderEmail?: string;
   onClose: () => void;
@@ -24,24 +25,69 @@ function buildIntroEmail(
   workspace: BuyerWorkspace,
   financials: BuyerFinancials | null,
   properties: WorkspaceProperty[],
+  liveBuyerEmails?: string[],
   senderEmail?: string
 ): { to: string; subject: string; body: string } {
   const borrowers = financials?.borrowers || [];
-  const primary = borrowers[0];
-  const primaryFirst =
-    (primary?.firstName || '').trim() ||
-    (workspace.displayName || '').split(/[&\s,]+/).filter(Boolean)[0] ||
-    'there';
 
-  const invitedEmails = (workspace.buyerEmails || []).filter((e) => !isPlaceholderOrBlankEmail(e));
-  const primaryEmail = invitedEmails[0] || 'your email address';
+  // Combine workspace emails, live input emails, and valid borrower emails
+  const invitedEmails = Array.from(
+    new Set(
+      [
+        ...(liveBuyerEmails || []),
+        ...(workspace.buyerEmails || []),
+        ...borrowers.map((b) => b.email || ''),
+      ]
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => !isPlaceholderOrBlankEmail(e))
+    )
+  );
 
-  // Detect any co-borrowers who don't yet have a real email on file
-  const missingEmailCoBorrowers = borrowers
-    .slice(1)
-    .filter((b) => isPlaceholderOrBlankEmail(b.email))
+  // Build borrower first names list (e.g., ["Jordan", "Kristen"])
+  const borrowerFirstNames = borrowers
     .map((b) => (b.firstName || '').trim())
     .filter(Boolean);
+
+  // Fallback parse from displayName ("Jordan & Kristen Kangwijaya") if borrowers list is sparse
+  const displayFirstNames =
+    borrowerFirstNames.length > 0
+      ? borrowerFirstNames
+      : (workspace.displayName || '')
+          .split(/\s*(?:&|\band\b|,)\s*/i)
+          .map((part) => part.trim().split(/\s+/)[0])
+          .filter(Boolean);
+
+  // Detect any co-borrowers who STILL lack an email address:
+  // If invitedEmails already has at least as many real emails as borrowers, everyone has access!
+  const missingEmailCoBorrowers =
+    invitedEmails.length >= Math.max(1, displayFirstNames.length)
+      ? []
+      : borrowers
+          .slice(1)
+          .filter((b) => isPlaceholderOrBlankEmail(b.email))
+          .map((b) => (b.firstName || '').trim())
+          .filter(Boolean);
+
+  // Greet everyone who has access (e.g., "Hi Jordan & Kristen," when both have emails, or "Hi Jordan," if Kristen is still missing email)
+  const greetedNames =
+    missingEmailCoBorrowers.length > 0
+      ? displayFirstNames.filter(
+          (n) => !missingEmailCoBorrowers.some((m) => m.toLowerCase() === n.toLowerCase())
+        )
+      : displayFirstNames;
+
+  const greetingName =
+    greetedNames.length === 0
+      ? 'there'
+      : greetedNames.length === 1
+      ? greetedNames[0]
+      : greetedNames.length === 2
+      ? `${greetedNames[0]} & ${greetedNames[1]}`
+      : `${greetedNames.slice(0, -1).join(', ')} & ${greetedNames[greetedNames.length - 1]}`;
+
+  const multipleInvited = invitedEmails.length > 1;
+  const emailDisplay =
+    invitedEmails.length > 0 ? invitedEmails.join('  |  ') : 'your email address';
 
   const portalUrl = 'https://insidermortgage.com/homesearch/';
 
@@ -91,14 +137,18 @@ function buildIntroEmail(
       ].join('\n');
 
   const sections: string[] = [
-    `Hi ${primaryFirst},`,
+    `Hi ${greetingName},`,
     '',
     `I've set up your personal Insider HomeSearch portal so we can compare homes side by side as you shop.`,
     '',
     `1. HOW TO GET ACCESS`,
     `   • Portal Link: ${portalUrl}`,
-    `   • Invited Email: ${primaryEmail}`,
-    `   • First-time login: Click "First time? Create password", enter ${primaryEmail}, and set a password (works great with your browser or phone password manager).`,
+    multipleInvited
+      ? `   • Invited Emails: ${emailDisplay}`
+      : `   • Invited Email: ${emailDisplay}`,
+    multipleInvited
+      ? `   • First-time login: Each of you can click "First time? Create password", enter your email address listed above, and choose your own password (works great with your browser or phone password manager).`
+      : `   • First-time login: Click "First time? Create password", enter ${emailDisplay}, and set a password (works great with your browser or phone password manager).`,
   ];
 
   if (propCount > 0) {
@@ -162,13 +212,14 @@ export default function BuyerIntroEmailModal({
   workspace,
   financials,
   properties,
+  liveBuyerEmails,
   senderEmail,
   onClose,
   onLogToCrm,
 }: Props) {
   const initial = useMemo(
-    () => buildIntroEmail(workspace, financials, properties, senderEmail),
-    [workspace, financials, properties, senderEmail]
+    () => buildIntroEmail(workspace, financials, properties, liveBuyerEmails, senderEmail),
+    [workspace, financials, properties, liveBuyerEmails, senderEmail]
   );
 
   const [to, setTo] = useState(initial.to);

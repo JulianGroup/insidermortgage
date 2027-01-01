@@ -27,6 +27,7 @@ import {
   Eye,
   Lock,
   Pencil,
+  Mail,
 } from 'lucide-react';
 import { useAdminAuth } from '../AuthContext';
 import { getCountyTaxLookupUrl, lookupParcelNumber } from '../../lib/parcelLookup';
@@ -74,6 +75,7 @@ import BorrowerFinancialsEditor, {
 import AddressAutocompleteInput, {
   type ParsedAddressSelection,
 } from '../../components/homesearch/AddressAutocompleteInput';
+import BuyerIntroEmailModal from './BuyerIntroEmailModal';
 import {
   appendRateNoteToCrmContact,
   computePropertyCommutesViaCloud,
@@ -187,6 +189,7 @@ export default function AdminHomebuyerPortal() {
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showIntroModal, setShowIntroModal] = useState(false);
 
   // Add/Verify property form state
   const [showAddProp, setShowAddProp] = useState(false);
@@ -1727,6 +1730,26 @@ export default function AdminHomebuyerPortal() {
                 </a>
                 <button
                   type="button"
+                  onClick={() => setShowIntroModal(true)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '0.48rem 0.85rem',
+                    borderRadius: '8px',
+                    border: '1px solid #16a34a',
+                    background: '#f0fdf4',
+                    color: '#15803d',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    fontSize: '0.8rem',
+                  }}
+                  title="Generate a personalized intro email with login steps, shortlisted properties & commute prompt"
+                >
+                  <Mail size={14} /> Buyer Intro Email
+                </button>
+                <button
+                  type="button"
                   onClick={handleCopyPortalLink}
                   style={{
                     display: 'inline-flex',
@@ -3088,6 +3111,30 @@ export default function AdminHomebuyerPortal() {
           )}
         </div>
       </div>
+
+      {/* Buyer Intro & Portal Invite Modal */}
+      {showIntroModal && draftWs && (
+        <BuyerIntroEmailModal
+          workspace={draftWs}
+          financials={draftFin}
+          properties={properties}
+          senderName={profile?.name}
+          senderEmail={profile?.email}
+          onClose={() => setShowIntroModal(false)}
+          onLogToCrm={
+            draftWs.crmContactId
+              ? async (text) => {
+                  await appendRateNoteToCrmContact(
+                    draftWs.crmContactId!,
+                    text,
+                    profile?.email || 'rjain@insidermtg.com',
+                    profile?.name || 'Rakesh Jain'
+                  );
+                }
+              : undefined
+          }
+        />
+      )}
 
       {/* Team Insider Pre-Approval PDF Modal */}
       {pdfModal && draftWs && draftFin && (

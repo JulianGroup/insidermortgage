@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import * as logger from 'firebase-functions/logger';
@@ -22,21 +22,111 @@ const WEEKS_PER_MONTH = 52 / 12;
 
 type SafeFitLevel = 'fits' | 'review' | 'exceeds' | 'pending';
 
+interface DetailedFitEval {
+  level: SafeFitLevel;
+  pitia: number;
+  cashToClose: number;
+  backEndDti: number;
+  hardMaxDti: number;
+  cashShortfall: number; // > 0 means short cash
+  reservesShortfall: number; // > 0 means short reserves
+}
+
+const ALERT_EMAIL_ENDPOINT = 'https://insidermortgage.com/send-homesearch-alert.php';
+
+function fmtUsd(n: number): string {
+  return `$${Math.round(Number.isFinite(n) ? n : 0).toLocaleString('en-US')}`;
+}
+
+async function dispatchLoActivityAlert(params: {
+  workspaceId: string;
+  workspaceName: string;
+  crmContactId?: string;
+  alertType: 'property_added' | 'exceeds_limit' | 'buyer_returned' | 'preapproval_requested';
+  headline: string;
+  summary: string;
+  talkingPoint?: string;
+  actorLabel: string;
+  propertyId?: string;
+  propertyAddress?: string;
+  metrics?: Array<{ label: string; value: string }>;
+}): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const portalLink = params.crmContactId
+    ? `https://insidermortgage.com/admin/homebuyer-portal/?fromCrmContact=${encodeURIComponent(params.crmContactId)}`
+    : 'https://insidermortgage.com/admin/homebuyer-portal/';
+
+  let emailSent = false;
+  try {
+    const res = await fetch(ALERT_EMAIL_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        alertType: params.alertType,
+        workspaceName: params.workspaceName,
+        actorLabel: params.actorLabel,
+        headline: params.headline,
+        summary: params.summary,
+        talkingPoint: params.talkingPoint || '',
+        portalLink,
+        metrics: params.metrics || [],
+      }),
+    });
+    if (res.ok) {
+      const json: any = await res.json().catch(() => ({}));
+      emailSent = json?.status === 'success';
+    } else {
+      logger.warn('LO alert email endpoint returned non-OK', { status: res.status });
+    }
+  } catch (err: any) {
+    logger.warn('Failed to POST LO activity alert email', { error: err?.message });
+  }
+
+  const alertId = `alert_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const docPayload: Record<string, any> = {
+    id: alertId,
+    workspaceId: params.workspaceId,
+    workspaceName: params.workspaceName,
+    alertType: params.alertType,
+    headline: params.headline,
+    summary: params.summary,
+    actorLabel: params.actorLabel,
+    emailSent,
+    read: false,
+    createdAt: nowIso,
+  };
+  if (params.crmContactId) docPayload.crmContactId = params.crmContactId;
+  if (params.talkingPoint) docPayload.talkingPoint = params.talkingPoint;
+  if (params.propertyId) docPayload.propertyId = params.propertyId;
+  if (params.propertyAddress) docPayload.propertyAddress = params.propertyAddress;
+
+  await db.collection('loActivityAlerts').doc(alertId).set(docPayload);
+}
+
 function round2(n: number): number {
   return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
 }
 
-function calcSafeFitForProgram(
+function evaluateDetailedFitForProgram(
   property: any,
   program: any,
   guardrails: any,
   financials: any,
   estimatedClosingDate?: string
-): SafeFitLevel {
-  if (!property || !program || !guardrails || !financials) return 'pending';
+): DetailedFitEval {
+  const pending: DetailedFitEval = {
+    level: 'pending',
+    pitia: 0,
+    cashToClose: 0,
+    backEndDti: 0,
+    hardMaxDti: Number(guardrails?.hardMaxDti) || 50,
+    cashShortfall: 0,
+    reservesShortfall: 0,
+  };
+  if (!property || !program || !guardrails || !financials) return pending;
 
   const price = Math.max(0, Number(property.purchasePrice) || 0);
-  if (price <= 0) return 'pending';
+  if (price <= 0) return pending;
 
   let downPayment = 0;
   let dpPct = 0;
@@ -175,7 +265,13 @@ function calcSafeFitForProgram(
   const reserveEligibleRemaining = Math.max(0, Number(totals.reserveEligibleRemainingAssets) || 0);
   const debtsToPayOff = Math.max(0, Number(totals.debtsToBePaidOffAtClosing) || 0);
   const totalCashWithDebts = totalCashToClose + debtsToPayOff;
-  if (income <= 0) return 'pending';
+  if (income <= 0) {
+    return {
+      ...pending,
+      pitia: round2(totalPITIA),
+      cashToClose: round2(totalCashWithDebts),
+    };
+  }
 
   const backEndDti = ((totalPITIA + debt) / income) * 100;
   const warnDti = Number(guardrails.warnDti) || 43;
@@ -187,56 +283,72 @@ function calcSafeFitForProgram(
       : totalPITIA * Math.max(0, Number(guardrails.requiredReservesMonths) || 0);
 
   const passesCash = funds >= totalCashWithDebts;
+  const cashShortfall = passesCash ? 0 : round2(totalCashWithDebts - funds);
   const totalReservesAvailable = Math.max(0, funds - totalCashWithDebts) + reserveEligibleRemaining;
   const passesReserves = totalReservesAvailable >= requiredReserves;
+  const reservesShortfall = passesReserves ? 0 : round2(requiredReserves - totalReservesAvailable);
 
-  if (backEndDti > hardMaxDti || !passesCash || !passesReserves) {
-    return 'exceeds';
-  }
-  if (backEndDti > warnDti) {
-    return 'review';
-  }
-  return 'fits';
+  const level: SafeFitLevel =
+    backEndDti > hardMaxDti || !passesCash || !passesReserves
+      ? 'exceeds'
+      : backEndDti > warnDti
+      ? 'review'
+      : 'fits';
+
+  return {
+    level,
+    pitia: round2(totalPITIA),
+    cashToClose: round2(totalCashWithDebts),
+    backEndDti: Math.round(backEndDti * 1000) / 1000,
+    hardMaxDti,
+    cashShortfall,
+    reservesShortfall,
+  };
 }
 
-async function syncPropertyFitStatus(workspaceId: string, propertyId: string, propertyData: any) {
+async function syncPropertyFitStatus(
+  workspaceId: string,
+  propertyId: string,
+  propertyData: any
+): Promise<{ ws: any; evalA: DetailedFitEval; evalB: DetailedFitEval } | null> {
   const [wsSnap, finSnap] = await Promise.all([
     db.collection('buyerWorkspaces').doc(workspaceId).get(),
     db.collection('buyerFinancials').doc(workspaceId).get(),
   ]);
 
-  if (!wsSnap.exists || !finSnap.exists) return;
+  if (!wsSnap.exists || !finSnap.exists) return null;
   const ws = wsSnap.data();
   const fin = finSnap.data();
 
-  const nextA = calcSafeFitForProgram(propertyData, ws?.programA, fin?.programAGuardrails, fin, ws?.estimatedClosingDate);
-  const nextB = calcSafeFitForProgram(propertyData, ws?.programB, fin?.programBGuardrails, fin, ws?.estimatedClosingDate);
+  const evalA = evaluateDetailedFitForProgram(propertyData, ws?.programA, fin?.programAGuardrails, fin, ws?.estimatedClosingDate);
+  const evalB = evaluateDetailedFitForProgram(propertyData, ws?.programB, fin?.programBGuardrails, fin, ws?.estimatedClosingDate);
 
   const prev = propertyData.safeFitStatus;
-  if (prev && prev.programA === nextA && prev.programB === nextB) {
-    return; // Prevent trigger loop
+  if (!prev || prev.programA !== evalA.level || prev.programB !== evalB.level) {
+    await db
+      .collection('buyerWorkspaces')
+      .doc(workspaceId)
+      .collection('properties')
+      .doc(propertyId)
+      .set(
+        {
+          safeFitStatus: {
+            programA: evalA.level,
+            programB: evalB.level,
+            evaluatedAt: new Date().toISOString(),
+          },
+        },
+        { merge: true }
+      );
   }
 
-  await db
-    .collection('buyerWorkspaces')
-    .doc(workspaceId)
-    .collection('properties')
-    .doc(propertyId)
-    .set(
-      {
-        safeFitStatus: {
-          programA: nextA,
-          programB: nextB,
-          evaluatedAt: new Date().toISOString(),
-        },
-      },
-      { merge: true }
-    );
+  return { ws, evalA, evalB };
 }
 
 /**
  * Trigger 1: Whenever a property is added or updated, compute agent-safe fit badges
- * server-side using private buyerFinancials (zero financial leakage to agents).
+ * server-side using private buyerFinancials (zero financial leakage to agents),
+ * AND send an LO Activity Alert email when a buyer or agent adds a home or lands in "Exceeds Limit".
  */
 export const evaluateWorkspaceProperty = onDocumentWritten(
   {
@@ -246,7 +358,196 @@ export const evaluateWorkspaceProperty = onDocumentWritten(
   async (event) => {
     const after = event.data?.after;
     if (!after?.exists) return;
-    await syncPropertyFitStatus(event.params.workspaceId, event.params.propertyId, after.data());
+    const before = event.data?.before;
+    const afterData = after.data()!;
+    const beforeData = before?.exists ? before.data() : null;
+
+    const synced = await syncPropertyFitStatus(event.params.workspaceId, event.params.propertyId, afterData);
+    if (!synced) return;
+
+    const { ws, evalA, evalB } = synced;
+    const isNewProperty = !before?.exists;
+    const priceChanged =
+      Boolean(beforeData) &&
+      Number(beforeData?.purchasePrice || 0) !== Number(afterData.purchasePrice || 0) &&
+      Number(afterData.purchasePrice || 0) > 0;
+    const actorRole = String(afterData.addedByRole || '').toLowerCase();
+
+    // Never fire LO alerts for properties added by the Loan Officer themselves
+    if (actorRole !== 'buyer' && actorRole !== 'agent') return;
+
+    const anyExceeds = evalA.level === 'exceeds' || evalB.level === 'exceeds';
+    const prevAnyExceeds =
+      beforeData?.safeFitStatus?.programA === 'exceeds' ||
+      beforeData?.safeFitStatus?.programB === 'exceeds';
+
+    const shouldAlert =
+      (isNewProperty && Number(afterData.purchasePrice || 0) > 0) ||
+      (priceChanged && anyExceeds && !prevAnyExceeds);
+    if (!shouldAlert) return;
+
+    const progALabel = ws?.programA?.label || 'Program A';
+    const progBLabel = ws?.programB?.label || 'Program B';
+    const primaryEval = evalA.level === 'exceeds' ? evalA : evalB.level === 'exceeds' ? evalB : evalA;
+    const primaryLabel = evalA.level === 'exceeds' ? progALabel : evalB.level === 'exceeds' ? progBLabel : progALabel;
+    const fullAddr = [afterData.address, afterData.city, afterData.state, afterData.zip].filter(Boolean).join(', ');
+
+    const reasons: string[] = [];
+    if (primaryEval.cashShortfall > 0) {
+      reasons.push(`Short ${fmtUsd(primaryEval.cashShortfall)} cash to close`);
+    }
+    if (primaryEval.reservesShortfall > 0) {
+      reasons.push(`Short ${fmtUsd(primaryEval.reservesShortfall)} post-closing reserves`);
+    }
+    if (primaryEval.backEndDti > primaryEval.hardMaxDti) {
+      reasons.push(`DTI ${primaryEval.backEndDti.toFixed(3)}% exceeds ${primaryEval.hardMaxDti.toFixed(1)}% max`);
+    }
+
+    let talkingPoint = `Saw you added ${afterData.address} (${fmtUsd(afterData.purchasePrice)}). Want me to verify the exact property taxes, Mello-Roos, and HOA so your numbers are dialed in?`;
+    if (anyExceeds && primaryEval.cashShortfall > 0) {
+      talkingPoint = `Saw you added ${afterData.address} (${fmtUsd(afterData.purchasePrice)}). On ${primaryLabel}, it's about ${fmtUsd(primaryEval.cashShortfall)} short on estimated cash to close — want to look at a seller credit or lower down payment option?`;
+    } else if (anyExceeds && primaryEval.backEndDti > primaryEval.hardMaxDti) {
+      talkingPoint = `Saw you added ${afterData.address} (${fmtUsd(afterData.purchasePrice)}). DTI is around ${primaryEval.backEndDti.toFixed(2)}% on ${primaryLabel} — want to explore a rate buydown or debt payoff strategy to bring it inside guidelines?`;
+    } else if (anyExceeds && primaryEval.reservesShortfall > 0) {
+      talkingPoint = `Saw you added ${afterData.address} (${fmtUsd(afterData.purchasePrice)}). It's about ${fmtUsd(primaryEval.reservesShortfall)} short on required reserves — let's check if we have additional retirement/reserve accounts we can document.`;
+    }
+
+    const alertType = anyExceeds ? 'exceeds_limit' : 'property_added';
+    const headline = anyExceeds
+      ? `${afterData.address} (${fmtUsd(afterData.purchasePrice)}) — Exceeds Limit`
+      : `Added ${afterData.address} (${fmtUsd(afterData.purchasePrice)})`;
+
+    const summary = anyExceeds
+      ? `${afterData.addedByName || 'Buyer'} (${actorRole.toUpperCase()}) ${isNewProperty ? 'added' : 'updated price on'} ${fullAddr}. Flagged on ${primaryLabel}: ${reasons.join(' · ')}.`
+      : `${afterData.addedByName || 'Buyer'} (${actorRole.toUpperCase()}) added ${fullAddr} to their HomeSearch interest list.`;
+
+    await dispatchLoActivityAlert({
+      workspaceId: event.params.workspaceId,
+      workspaceName: ws?.displayName || 'HomeSearch Buyer',
+      crmContactId: ws?.crmContactId,
+      alertType,
+      headline,
+      summary,
+      talkingPoint,
+      actorLabel: `${afterData.addedByName || 'Buyer'} (${actorRole.toUpperCase()})`,
+      propertyId: event.params.propertyId,
+      propertyAddress: fullAddr,
+      metrics: [
+        { label: 'Property', value: fullAddr },
+        { label: 'Purchase Price', value: fmtUsd(afterData.purchasePrice) },
+        { label: `${progALabel} PITIA / Cash`, value: `${fmtUsd(evalA.pitia)}/mo · ${fmtUsd(evalA.cashToClose)} (DTI ${evalA.backEndDti.toFixed(2)}%)` },
+        { label: `${progBLabel} PITIA / Cash`, value: `${fmtUsd(evalB.pitia)}/mo · ${fmtUsd(evalB.cashToClose)} (DTI ${evalB.backEndDti.toFixed(2)}%)` },
+      ],
+    });
+  }
+);
+
+/**
+ * Trigger 3: Instant LO email alert when a Buyer or Agent requests a Pre-Approval Letter.
+ */
+export const notifyOnPreApprovalRequestCreated = onDocumentCreated(
+  {
+    document: 'preApprovalRequests/{requestId}',
+    region: 'us-central1',
+  },
+  async (event) => {
+    const req = event.data?.data();
+    if (!req) return;
+    const wsSnap = req.workspaceId
+      ? await db.collection('buyerWorkspaces').doc(String(req.workspaceId)).get()
+      : null;
+    const ws = wsSnap?.exists ? wsSnap.data() : null;
+
+    await dispatchLoActivityAlert({
+      workspaceId: String(req.workspaceId || ''),
+      workspaceName: String(req.workspaceName || ws?.displayName || 'HomeSearch Buyer'),
+      crmContactId: ws?.crmContactId,
+      alertType: 'preapproval_requested',
+      headline: `Pre-Approval Letter Requested — ${req.propertyAddress || 'Property'}`,
+      summary: `${req.requestedByName || 'Buyer'} (${String(req.requestedByRole || 'buyer').toUpperCase()}) requested a Pre-Approval Letter for ${req.propertyAddress} at ${fmtUsd(req.purchasePrice)} (${req.programLabel || 'Program ' + req.programKey}).${req.note ? `\nNote: ${req.note}` : ''}`,
+      talkingPoint: `Got your Pre-Approval Letter request for ${req.propertyAddress} at ${fmtUsd(req.purchasePrice)}. I'm reviewing the final numbers now and will get your letter right over!`,
+      actorLabel: `${req.requestedByName || 'Buyer'} (${String(req.requestedByRole || 'buyer').toUpperCase()})`,
+      propertyId: req.propertyId,
+      propertyAddress: req.propertyAddress,
+      metrics: [
+        { label: 'Property', value: String(req.propertyAddress || '') },
+        { label: 'Offer / Purchase Price', value: fmtUsd(req.purchasePrice) },
+        { label: 'Loan Program', value: String(req.programLabel || '') },
+      ],
+    });
+  }
+);
+
+/**
+ * Callable Function: Records when a real Buyer opens /homesearch/ (updates lastBuyerActiveAt)
+ * and sends an LO Activity Alert if the buyer is returning after 7+ days of inactivity.
+ */
+export const recordBuyerPortalActivity = onCall(
+  {
+    region: 'us-central1',
+    cors: true,
+  },
+  async (request) => {
+    if (!request.auth?.token?.email) {
+      throw new HttpsError('unauthenticated', 'Sign-in is required.');
+    }
+    const callerEmail = String(request.auth.token.email).toLowerCase();
+    // Never count Loan Officer preview sessions as buyer activity
+    if (OWNER_EMAILS.has(callerEmail)) {
+      return { ok: true, skipped: 'owner' };
+    }
+
+    const workspaceId = String(request.data?.workspaceId || '').trim();
+    if (!workspaceId) {
+      throw new HttpsError('invalid-argument', 'workspaceId is required.');
+    }
+
+    const wsRef = db.collection('buyerWorkspaces').doc(workspaceId);
+    const wsSnap = await wsRef.get();
+    if (!wsSnap.exists) return { ok: false };
+    const ws = wsSnap.data()!;
+
+    const buyerEmails: string[] = Array.isArray(ws.buyerEmails) ? ws.buyerEmails : [];
+    if (!buyerEmails.includes(callerEmail)) {
+      return { ok: true, skipped: 'not_buyer' };
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const prevActiveMs = ws.lastBuyerActiveAt ? Date.parse(String(ws.lastBuyerActiveAt)) : 0;
+    const prevAlertMs = ws.lastReturnAlertAt ? Date.parse(String(ws.lastReturnAlertAt)) : 0;
+    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+    const updateFields: Record<string, any> = {
+      lastBuyerActiveAt: nowIso,
+      lastBuyerActiveEmail: callerEmail,
+    };
+
+    if (prevActiveMs > 0 && nowMs - prevActiveMs >= SEVEN_DAYS_MS && nowMs - prevAlertMs >= ONE_DAY_MS) {
+      const daysAway = Math.floor((nowMs - prevActiveMs) / (24 * 60 * 60 * 1000));
+      updateFields.lastReturnAlertAt = nowIso;
+      await wsRef.set(updateFields, { merge: true });
+
+      await dispatchLoActivityAlert({
+        workspaceId,
+        workspaceName: ws.displayName || 'HomeSearch Buyer',
+        crmContactId: ws.crmContactId,
+        alertType: 'buyer_returned',
+        headline: `Back in HomeSearch after ${daysAway} days`,
+        summary: `${ws.displayName || callerEmail} (${callerEmail}) just signed back into Insider HomeSearch after ${daysAway} days away.`,
+        talkingPoint: `Hey! Just checking in — rates have moved a bit since we last looked. Seeing any new homes you want me to run updated numbers on?`,
+        actorLabel: callerEmail,
+        metrics: [
+          { label: 'Buyer Email', value: callerEmail },
+          { label: 'Days Since Last Visit', value: `${daysAway} days` },
+        ],
+      });
+    } else {
+      await wsRef.set(updateFields, { merge: true });
+    }
+
+    return { ok: true };
   }
 );
 

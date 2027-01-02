@@ -342,8 +342,33 @@ export interface BuyerWorkspace {
   programB: LoanProgramTerms;
   commuteDestinations: CommuteDestination[];
   mapPreview?: WorkspaceMapPreview;
+  lastBuyerActiveAt?: string;
+  lastBuyerActiveEmail?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export type LoActivityAlertType =
+  | 'property_added'
+  | 'exceeds_limit'
+  | 'buyer_returned'
+  | 'preapproval_requested';
+
+export interface LoActivityAlert {
+  id: string;
+  workspaceId: string;
+  workspaceName: string;
+  crmContactId?: string;
+  alertType: LoActivityAlertType;
+  headline: string;
+  summary: string;
+  talkingPoint?: string;
+  actorLabel: string;
+  propertyId?: string;
+  propertyAddress?: string;
+  emailSent?: boolean;
+  read: boolean;
+  createdAt: string;
 }
 
 export interface PreApprovalRequest {

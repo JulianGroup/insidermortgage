@@ -48,6 +48,7 @@ import type {
   LoanProgramTerms,
   LoanTermMonths,
   LoanType,
+  LoActivityAlert,
   LoPrivateNotesDoc,
   PreApprovalRequest,
   ProgramGuardrails,
@@ -87,12 +88,14 @@ import {
   getLoPrivateNotes,
   getWorkspaceFinancials,
   listAllWorkspaces,
+  markLoAlertRead,
   normalizeEmail,
   saveLoPrivateNotes,
   saveProperty,
   saveWorkspaceAndFinancials,
   subscribeAllPreApprovalRequests,
   subscribeProperties,
+  subscribeUnreadLoAlerts,
   updatePreApprovalRequestStatus,
 } from '../../lib/homebuyerService';
 const PreApprovalLetterModal = dynamic(() => import('./PreApprovalLetterModal'), { ssr: false });
@@ -186,6 +189,7 @@ export default function AdminHomebuyerPortal() {
   const [buyerEmailsText, setBuyerEmailsText] = useState('');
   const [properties, setProperties] = useState<WorkspaceProperty[]>([]);
   const [requests, setRequests] = useState<PreApprovalRequest[]>([]);
+  const [loAlerts, setLoAlerts] = useState<LoActivityAlert[]>([]);
   const [activeTab, setActiveTab] = useState<'access' | 'financials' | 'programs' | 'properties' | 'requests'>('access');
   const [manualFinancialsMode, setManualFinancialsMode] = useState(false);
   const [showCrmAgentPicker, setShowCrmAgentPicker] = useState(false);
@@ -339,10 +343,14 @@ export default function AdminHomebuyerPortal() {
     const unsubReqs = subscribeAllPreApprovalRequests((list) => {
       if (mounted) setRequests(list);
     });
+    const unsubAlerts = subscribeUnreadLoAlerts((list) => {
+      if (mounted) setLoAlerts(list);
+    });
 
     return () => {
       mounted = false;
       unsubReqs();
+      unsubAlerts();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1564,6 +1572,92 @@ export default function AdminHomebuyerPortal() {
         )}
       </div>
 
+      {/* Unread LO Activity Alerts Feed (New Homes, Exceeds Limit, 7+ Day Return) */}
+      {loAlerts.length > 0 && (
+        <div
+          style={{
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            borderRadius: '12px',
+            padding: '0.85rem 1.05rem',
+            marginBottom: '1rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.55rem',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.88rem', color: '#991b1b' }}>
+              <Bell size={16} /> Buyer Activity Alerts ({loAlerts.length})
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await Promise.all(loAlerts.map((a) => markLoAlertRead(a.id).catch(() => {})));
+              }}
+              style={{
+                background: '#fff',
+                border: '1px solid #fca5a5',
+                color: '#991b1b',
+                borderRadius: '7px',
+                padding: '0.28rem 0.65rem',
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Mark All Read
+            </button>
+          </div>
+          {loAlerts.slice(0, 4).map((al) => (
+            <div
+              key={al.id}
+              style={{
+                background: '#fff',
+                border: '1px solid #fee2e2',
+                borderRadius: '9px',
+                padding: '0.6rem 0.8rem',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ flex: '1 1 280px' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#060A2D' }}>
+                  {al.workspaceName} — {al.headline}
+                </div>
+                <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '2px' }}>
+                  {al.summary}
+                </div>
+                {al.talkingPoint && (
+                  <div style={{ fontSize: '0.74rem', color: '#1d4ed8', marginTop: '3px', fontStyle: 'italic' }}>
+                    Tip: &ldquo;{al.talkingPoint}&rdquo;
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => markLoAlertRead(al.id)}
+                style={{
+                  background: '#f8fafc',
+                  border: '1px solid #cbd5e1',
+                  color: '#475569',
+                  borderRadius: '7px',
+                  padding: '0.28rem 0.6rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Pending Pre-Approval Requests Banner */}
       {pendingRequests.length > 0 && (
         <div
@@ -1711,6 +1805,21 @@ export default function AdminHomebuyerPortal() {
                   >
                     CRM ↗
                   </Link>
+                )}
+                {draftWs.lastBuyerActiveAt && (
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      color: '#475569',
+                      background: '#f1f5f9',
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                    }}
+                    title={`Last signed in by ${draftWs.lastBuyerActiveEmail || 'buyer'}`}
+                  >
+                    Last active: {new Date(draftWs.lastBuyerActiveAt).toLocaleDateString()}
+                  </span>
                 )}
                 {saveMsg && (
                   <span style={{ color: '#15803d', fontWeight: 600, fontSize: '0.8rem' }}>

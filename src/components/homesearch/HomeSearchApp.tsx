@@ -62,6 +62,7 @@ import {
   fetchWorkspaceVisualsViaCloud,
   listAllWorkspaces,
   listWorkspacesForUser,
+  recordBuyerPortalActivityViaCloud,
   saveManualPropertyCommutes,
   saveProperty,
   subscribeFinancials,
@@ -178,6 +179,7 @@ export default function HomeSearchApp() {
   const [loadingVisuals, setLoadingVisuals] = useState(false);
   const [visualsWarning, setVisualsWarning] = useState('');
   const lastVisualsFingerprintRef = useRef<string>('');
+  const recordedActivityWsRef = useRef<string>('');
 
   // Subscribe to Firebase Auth
   useEffect(() => {
@@ -263,6 +265,14 @@ export default function HomeSearchApp() {
       unsubFin();
     };
   }, [activeWsId, role, demoRole]);
+
+  // Record real buyer portal visit once per session (for LO "Last active" badge & 7+ day return alert)
+  useEffect(() => {
+    if (demoRole || isOwnerEmail || role !== 'buyer' || !activeWsId) return;
+    if (recordedActivityWsRef.current === activeWsId) return;
+    recordedActivityWsRef.current = activeWsId;
+    recordBuyerPortalActivityViaCloud(activeWsId);
+  }, [demoRole, isOwnerEmail, role, activeWsId]);
 
   // Auto-fetch cached Street View thumbnails & overview Google Map when homes or commutes change
   const triggerVisualsRefresh = async (forceRefresh = false) => {

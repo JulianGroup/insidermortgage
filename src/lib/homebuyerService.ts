@@ -20,6 +20,7 @@ import type {
   BuyerFinancials,
   BuyerWorkspace,
   CommuteDestination,
+  LoActivityAlert,
   LoPrivateNotesDoc,
   PreApprovalRequest,
   PropertyCommuteSummary,
@@ -281,6 +282,55 @@ export async function fetchWorkspaceVisualsViaCloud(
   >(functions, 'fetchWorkspaceVisuals');
   const res = await fn({ workspaceId, forceRefresh });
   return res.data;
+}
+
+export async function recordBuyerPortalActivityViaCloud(workspaceId: string): Promise<void> {
+  try {
+    const fn = httpsCallable<{ workspaceId: string }, { ok: boolean }>(
+      functions,
+      'recordBuyerPortalActivity'
+    );
+    await fn({ workspaceId });
+  } catch {
+    // Non-blocking activity ping
+  }
+}
+
+export function subscribeUnreadLoAlerts(
+  onData: (alerts: LoActivityAlert[]) => void
+): Unsubscribe {
+  const q = query(
+    collection(db, 'loActivityAlerts'),
+    where('read', '==', false),
+    orderBy('createdAt', 'desc')
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(
+        snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<LoActivityAlert, 'id'>),
+        }))
+      );
+    },
+    () => {
+      // Fallback without composite index if still building: subscribe all and filter client-side
+      const fallbackQ = query(collection(db, 'loActivityAlerts'), orderBy('createdAt', 'desc'));
+      onSnapshot(fallbackQ, (snap) => {
+        onData(
+          snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<LoActivityAlert, 'id'>) }))
+            .filter((a) => !a.read)
+            .slice(0, 20)
+        );
+      });
+    }
+  );
+}
+
+export async function markLoAlertRead(alertId: string): Promise<void> {
+  await updateDoc(doc(db, 'loActivityAlerts', alertId), { read: true });
 }
 
 // ---------- Pre-Approval Requests (Option A: LO Controlled) ----------

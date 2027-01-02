@@ -179,6 +179,11 @@ service cloud.firestore {
       allow read, write: if isHomeSearchLO();
     }
 
+    // STRICTLY LO-ONLY HomeSearch Activity Alerts (new home, exceeds limit, 7+ day return, letter request).
+    match /loActivityAlerts/{alertId} {
+      allow read, write: if isHomeSearchLO();
+    }
+
     // Option A (LO-Controlled) Pre-Approval Letter Requests
     match /preApprovalRequests/{requestId} {
       allow create: if isHomeSearchLO()

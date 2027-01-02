@@ -1632,15 +1632,12 @@ export default function HomeSearchApp() {
                           <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0468E9' }}>
                             Edit Commute Destination
                           </div>
-                          <div
-                            style={{
-                              display: 'grid',
-                              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-                              gap: '0.55rem',
-                            }}
-                          >
-                            <div>
-                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Label *</label>
+                          {/* Row 1: Label + Address */}
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+                            <div style={{ flex: '1 1 190px', maxWidth: '280px' }}>
+                              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '3px' }}>
+                                Label *
+                              </label>
                               <input
                                 className="hs-input"
                                 required
@@ -1648,8 +1645,10 @@ export default function HomeSearchApp() {
                                 onChange={(e) => setEditDestDraft({ ...editDestDraft, label: e.target.value })}
                               />
                             </div>
-                            <div style={{ gridColumn: 'span 2' }}>
-                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Address * (Assisted)</label>
+                            <div style={{ flex: '2 1 300px' }}>
+                              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '3px' }}>
+                                Address * (Assisted)
+                              </label>
                               <AddressAutocompleteInput
                                 className="hs-input"
                                 required
@@ -1660,8 +1659,12 @@ export default function HomeSearchApp() {
                                 }
                               />
                             </div>
-                            <div style={{ gridColumn: 'span 2' }}>
-                              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '4px' }}>
+                          </div>
+
+                          {/* Row 2: Days of Week + Times + Actions */}
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'flex-end' }}>
+                            <div style={{ flex: '0 0 auto' }}>
+                              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '3px' }}>
                                 Days of Week ({editDestDraft.daysOfWeek.length}d/wk)
                               </label>
                               <WeekdaySelector
@@ -1669,8 +1672,10 @@ export default function HomeSearchApp() {
                                 onChange={(days) => setEditDestDraft({ ...editDestDraft, daysOfWeek: days })}
                               />
                             </div>
-                            <div>
-                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Morning Timing</label>
+                            <div style={{ flex: '1 1 175px', maxWidth: '215px' }}>
+                              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '3px' }}>
+                                Morning Timing
+                              </label>
                               <select
                                 className="hs-input"
                                 value={editDestDraft.morningTimeMode}
@@ -1685,8 +1690,8 @@ export default function HomeSearchApp() {
                                 <option value="leave_at">Leave home at</option>
                               </select>
                             </div>
-                            <div>
-                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>
+                            <div style={{ flex: '0 1 140px' }}>
+                              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '3px' }}>
                                 {editDestDraft.morningTimeMode === 'leave_at' ? 'Leave Home Time' : 'Target Arrival Time'}
                               </label>
                               <input
@@ -1698,8 +1703,10 @@ export default function HomeSearchApp() {
                                 }
                               />
                             </div>
-                            <div>
-                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Evening Departure</label>
+                            <div style={{ flex: '0 1 140px' }}>
+                              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '3px' }}>
+                                Evening Departure
+                              </label>
                               <input
                                 type="time"
                                 className="hs-input"
@@ -1709,23 +1716,23 @@ export default function HomeSearchApp() {
                                 }
                               />
                             </div>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.2rem' }}>
-                            <button
-                              type="button"
-                              className="hs-btn-outline"
-                              style={{ padding: '0.4rem 0.8rem', fontSize: '0.78rem' }}
-                              onClick={() => setEditingDestId(null)}
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="submit"
-                              className="hs-btn-primary"
-                              style={{ padding: '0.4rem 0.9rem', fontSize: '0.78rem' }}
-                            >
-                              Save Changes
-                            </button>
+                            <div style={{ display: 'flex', gap: '0.45rem', marginLeft: 'auto' }}>
+                              <button
+                                type="button"
+                                className="hs-btn-outline"
+                                style={{ height: '38px', padding: '0 0.85rem', fontSize: '0.78rem' }}
+                                onClick={() => setEditingDestId(null)}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                className="hs-btn-primary"
+                                style={{ height: '38px', padding: '0 0.95rem', fontSize: '0.78rem' }}
+                              >
+                                Save Changes
+                              </button>
+                            </div>
                           </div>
                         </form>
                       );
@@ -1793,115 +1800,134 @@ export default function HomeSearchApp() {
                 <form
                   onSubmit={handleAddDestination}
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-                    gap: '0.6rem',
-                    paddingTop: '0.85rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.7rem',
+                    paddingTop: '0.9rem',
                     borderTop: '1px solid #e2e8f0',
                   }}
                 >
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Destination Label *</label>
-                    <input
-                      className="hs-input"
-                      required
-                      placeholder="e.g., Partner 1 Work"
-                      value={destDraft.label}
-                      onChange={(e) => setDestDraft({ ...destDraft, label: e.target.value })}
-                    />
+                  {/* Row 1: Destination Label + Assisted Street Address */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+                    <div style={{ flex: '1 1 200px', maxWidth: '280px' }}>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '3px' }}>
+                        Destination Label *
+                      </label>
+                      <input
+                        className="hs-input"
+                        required
+                        placeholder="e.g., Partner 1 Work"
+                        value={destDraft.label}
+                        onChange={(e) => setDestDraft({ ...destDraft, label: e.target.value })}
+                      />
+                    </div>
+                    <div style={{ flex: '2 1 320px' }}>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '3px' }}>
+                        Address * (Assisted — auto-saves on pick)
+                      </label>
+                      <AddressAutocompleteInput
+                        className="hs-input"
+                        required
+                        placeholder="Start typing street address..."
+                        value={destDraft.address}
+                        onChangeText={(text) => setDestDraft({ ...destDraft, address: text })}
+                        onSelectAddress={async (addr) => {
+                          if (!workspace) return;
+                          const label = destDraft.label.trim() || addr.street;
+                          const days = destDraft.daysOfWeek.length > 0 ? destDraft.daysOfWeek : [...DEFAULT_WORKWEEK_DAYS];
+                          const nextDest: CommuteDestination = {
+                            id: `dest_${Date.now().toString(36)}`,
+                            label,
+                            address: addr.fullLabel,
+                            workdaysPerWeek: days.length,
+                            daysOfWeek: days,
+                            morningTimeMode: destDraft.morningTimeMode,
+                            targetArrivalTime: destDraft.targetArrivalTime || '08:30',
+                            typicalDepartureTime: destDraft.typicalDepartureTime || '17:30',
+                          };
+                          const nextList = [...(workspace.commuteDestinations || []), nextDest];
+                          if (demoRole) {
+                            setWorkspace({ ...workspace, commuteDestinations: nextList });
+                          } else {
+                            await updateWorkspaceCommuteDestinations(workspace.id, nextList);
+                          }
+                          setDestDraft({
+                            label: '',
+                            address: '',
+                            daysOfWeek: [...DEFAULT_WORKWEEK_DAYS],
+                            morningTimeMode: 'arrive_by',
+                            targetArrivalTime: '08:30',
+                            typicalDepartureTime: '17:30',
+                          });
+                          setCommuteAutoSaveMsg(`Auto-saved destination "${label}"`);
+                          window.setTimeout(() => setCommuteAutoSaveMsg(''), 4000);
+                        }}
+                      />
+                      {commuteAutoSaveMsg && (
+                        <div style={{ fontSize: '0.73rem', color: '#15803d', fontWeight: 600, marginTop: '3px' }}>
+                          ✓ {commuteAutoSaveMsg}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ gridColumn: 'span 2' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Address * (Assisted — auto-saves on pick)</label>
-                    <AddressAutocompleteInput
-                      className="hs-input"
-                      required
-                      placeholder="Start typing street address..."
-                      value={destDraft.address}
-                      onChangeText={(text) => setDestDraft({ ...destDraft, address: text })}
-                      onSelectAddress={async (addr) => {
-                        if (!workspace) return;
-                        const label = destDraft.label.trim() || addr.street;
-                        const days = destDraft.daysOfWeek.length > 0 ? destDraft.daysOfWeek : [...DEFAULT_WORKWEEK_DAYS];
-                        const nextDest: CommuteDestination = {
-                          id: `dest_${Date.now().toString(36)}`,
-                          label,
-                          address: addr.fullLabel,
-                          workdaysPerWeek: days.length,
-                          daysOfWeek: days,
-                          morningTimeMode: destDraft.morningTimeMode,
-                          targetArrivalTime: destDraft.targetArrivalTime || '08:30',
-                          typicalDepartureTime: destDraft.typicalDepartureTime || '17:30',
-                        };
-                        const nextList = [...(workspace.commuteDestinations || []), nextDest];
-                        if (demoRole) {
-                          setWorkspace({ ...workspace, commuteDestinations: nextList });
-                        } else {
-                          await updateWorkspaceCommuteDestinations(workspace.id, nextList);
+
+                  {/* Row 2: Days of Week + Morning Timing + Times + Add Button */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'flex-end' }}>
+                    <div style={{ flex: '0 0 auto' }}>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '3px' }}>
+                        Days of Week ({destDraft.daysOfWeek.length}d/wk)
+                      </label>
+                      <WeekdaySelector
+                        value={destDraft.daysOfWeek}
+                        onChange={(days) => setDestDraft({ ...destDraft, daysOfWeek: days })}
+                      />
+                    </div>
+                    <div style={{ flex: '1 1 175px', maxWidth: '220px' }}>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '3px' }}>
+                        Morning Timing
+                      </label>
+                      <select
+                        className="hs-input"
+                        value={destDraft.morningTimeMode}
+                        onChange={(e) =>
+                          setDestDraft({ ...destDraft, morningTimeMode: e.target.value as 'arrive_by' | 'leave_at' })
                         }
-                        setDestDraft({
-                          label: '',
-                          address: '',
-                          daysOfWeek: [...DEFAULT_WORKWEEK_DAYS],
-                          morningTimeMode: 'arrive_by',
-                          targetArrivalTime: '08:30',
-                          typicalDepartureTime: '17:30',
-                        });
-                        setCommuteAutoSaveMsg(`Auto-saved destination "${label}"`);
-                        window.setTimeout(() => setCommuteAutoSaveMsg(''), 4000);
-                      }}
-                    />
-                    {commuteAutoSaveMsg && (
-                      <div style={{ fontSize: '0.73rem', color: '#15803d', fontWeight: 600, marginTop: '3px' }}>
-                        ✓ {commuteAutoSaveMsg}
-                      </div>
-                    )}
-                  </div>
-                  <div style={{ gridColumn: 'span 2' }}>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '4px' }}>
-                      Days of Week ({destDraft.daysOfWeek.length}d/wk — per-day Google traffic)
-                    </label>
-                    <WeekdaySelector
-                      value={destDraft.daysOfWeek}
-                      onChange={(days) => setDestDraft({ ...destDraft, daysOfWeek: days })}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Morning Timing</label>
-                    <select
-                      className="hs-input"
-                      value={destDraft.morningTimeMode}
-                      onChange={(e) =>
-                        setDestDraft({ ...destDraft, morningTimeMode: e.target.value as 'arrive_by' | 'leave_at' })
-                      }
-                    >
-                      <option value="arrive_by">Arrive at location by</option>
-                      <option value="leave_at">Leave home at</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>
-                      {destDraft.morningTimeMode === 'leave_at' ? 'Leave Home Time' : 'Target Arrival Time'}
-                    </label>
-                    <input
-                      type="time"
-                      className="hs-input"
-                      value={destDraft.targetArrivalTime}
-                      onChange={(e) => setDestDraft({ ...destDraft, targetArrivalTime: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Evening Departure</label>
-                    <input
-                      type="time"
-                      className="hs-input"
-                      value={destDraft.typicalDepartureTime}
-                      onChange={(e) => setDestDraft({ ...destDraft, typicalDepartureTime: e.target.value })}
-                    />
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                    <button type="submit" className="hs-btn-primary" style={{ width: '100%' }}>
-                      <Plus size={15} /> Add Location
-                    </button>
+                      >
+                        <option value="arrive_by">Arrive at location by</option>
+                        <option value="leave_at">Leave home at</option>
+                      </select>
+                    </div>
+                    <div style={{ flex: '0 1 140px' }}>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '3px' }}>
+                        {destDraft.morningTimeMode === 'leave_at' ? 'Leave Home Time' : 'Target Arrival Time'}
+                      </label>
+                      <input
+                        type="time"
+                        className="hs-input"
+                        value={destDraft.targetArrivalTime}
+                        onChange={(e) => setDestDraft({ ...destDraft, targetArrivalTime: e.target.value })}
+                      />
+                    </div>
+                    <div style={{ flex: '0 1 140px' }}>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '3px' }}>
+                        Evening Departure
+                      </label>
+                      <input
+                        type="time"
+                        className="hs-input"
+                        value={destDraft.typicalDepartureTime}
+                        onChange={(e) => setDestDraft({ ...destDraft, typicalDepartureTime: e.target.value })}
+                      />
+                    </div>
+                    <div style={{ flex: '0 0 auto', marginLeft: 'auto' }}>
+                      <button
+                        type="submit"
+                        className="hs-btn-primary"
+                        style={{ height: '38px', padding: '0 1.1rem', whiteSpace: 'nowrap' }}
+                      >
+                        <Plus size={15} /> Add Location
+                      </button>
+                    </div>
                   </div>
                 </form>
               )}

@@ -41,14 +41,14 @@ export default function WeekdaySelector({ value, onChange, compact }: Props) {
             aria-pressed={active}
             title={day.label}
             style={{
-              minWidth: compact ? '26px' : '30px',
-              height: compact ? '28px' : '32px',
+              minWidth: compact ? '26px' : '34px',
+              height: compact ? '34px' : '38px',
               padding: compact ? '0 4px' : '0 6px',
-              borderRadius: '7px',
+              borderRadius: '8px',
               border: active ? '1.5px solid #0468E9' : '1px solid #cbd5e1',
               background: active ? '#0468E9' : '#ffffff',
               color: active ? '#ffffff' : '#475569',
-              fontSize: compact ? '0.7rem' : '0.74rem',
+              fontSize: compact ? '0.7rem' : '0.76rem',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'inline-grid',

@@ -299,9 +299,10 @@ export interface WorkspaceProperty {
   safeFitStatus?: SafeFitStatus;
   lat?: number;
   lng?: number;
-  streetViewImage?: string; // Cached Google Street View Static JPEG data URL
-  streetViewAddressKey?: string; // Address string used to generate cached Street View
-  streetViewStatus?: 'ok' | 'unavailable';
+  streetViewImage?: string; // Cached Google Street View or Static Map satellite JPEG data URL
+  streetViewAddressKey?: string; // Address string used to generate cached Street View / satellite thumbnail
+  streetViewStatus?: 'ok' | 'satellite' | 'unavailable';
+  satelliteAttempted?: boolean;
   createdAt: string;
   updatedAt: string;
 }

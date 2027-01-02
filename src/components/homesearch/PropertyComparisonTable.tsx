@@ -580,8 +580,9 @@ export default function PropertyComparisonTable({
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([prop.address, prop.city, prop.state, prop.zip].filter(Boolean).join(', '))}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`Open ${prop.address} in Google Maps / Street View`}
+                        title={`Open ${prop.address} in Google Maps`}
                         style={{
+                          position: 'relative',
                           display: 'block',
                           width: '100%',
                           height: '92px',
@@ -594,9 +595,26 @@ export default function PropertyComparisonTable({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={prop.streetViewImage}
-                          alt={`Street View of ${prop.address}`}
+                          alt={`${prop.streetViewStatus === 'satellite' ? 'Satellite lot view' : 'Street View'} of ${prop.address}`}
                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
+                        {prop.streetViewStatus === 'satellite' && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              bottom: '5px',
+                              right: '5px',
+                              background: 'rgba(6,10,45,0.8)',
+                              color: '#fff',
+                              fontSize: '0.62rem',
+                              fontWeight: 700,
+                              padding: '1px 6px',
+                              borderRadius: '4px',
+                            }}
+                          >
+                            Aerial Lot View
+                          </span>
+                        )}
                       </a>
                     )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>

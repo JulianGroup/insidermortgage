@@ -693,7 +693,7 @@ export const fetchWorkspaceVisuals = onCall(
 
     const props = propsSnap.docs.map((d) => ({ id: d.id, ref: d.ref, data: d.data() }));
 
-    // 1. Fetch Street View thumbnails (cached per full address so each home is fetched once)
+    // 1. Fetch Street View thumbnails (with automatic Google Static Map satellite lot fallback when Street View is unavailable)
     for (const item of props) {
       const p = item.data;
       const fullAddress = [p.address, p.city, p.state, p.zip].filter(Boolean).join(', ').trim();
@@ -702,7 +702,7 @@ export const fetchWorkspaceVisuals = onCall(
       const alreadyCached =
         !forceRefresh &&
         p.streetViewAddressKey === fullAddress &&
-        (Boolean(p.streetViewImage) || p.streetViewStatus === 'unavailable');
+        (Boolean(p.streetViewImage) || (p.streetViewStatus === 'unavailable' && Boolean(p.satelliteAttempted)));
       if (alreadyCached) continue;
 
       try {
@@ -714,9 +714,9 @@ export const fetchWorkspaceVisuals = onCall(
         if (meta.status === 'REQUEST_DENIED') {
           streetViewDenied = true;
           warnings.push('Street View Static API is not enabled on GOOGLE_MAPS_API_KEY yet.');
-          break;
         }
 
+        let savedStreetView = false;
         if (meta.status === 'OK') {
           const imgRes = await fetch(
             `https://maps.googleapis.com/maps/api/streetview?size=480x270&location=${encodeURIComponent(fullAddress)}&fov=80&pitch=5&source=outdoor&key=${encodeURIComponent(apiKey)}`
@@ -728,6 +728,7 @@ export const fetchWorkspaceVisuals = onCall(
               streetViewImage: dataUrl,
               streetViewAddressKey: fullAddress,
               streetViewStatus: 'ok',
+              satelliteAttempted: false,
             };
             if (typeof meta.location?.lat === 'number' && typeof meta.location?.lng === 'number') {
               updatePayload.lat = meta.location.lat;
@@ -736,22 +737,50 @@ export const fetchWorkspaceVisuals = onCall(
             await item.ref.set(updatePayload, { merge: true });
             item.data = { ...p, ...updatePayload };
             streetViewUpdated += 1;
+            savedStreetView = true;
           } else if (imgRes.status === 403) {
             streetViewDenied = true;
             warnings.push('Street View Static API returned 403 — check API restrictions on your Google Maps key.');
-            break;
           }
-        } else if (meta.status === 'ZERO_RESULTS' || meta.status === 'NOT_FOUND') {
-          await item.ref.set(
-            {
+        }
+
+        // Fallback: When outdoor Street View is unavailable (e.g., gated street / new cul-de-sac),
+        // fetch a zoomed-in Google Static Map satellite/hybrid aerial thumbnail of the lot!
+        if (!savedStreetView) {
+          const loc =
+            typeof p.lat === 'number' && typeof p.lng === 'number'
+              ? `${p.lat},${p.lng}`
+              : fullAddress;
+          const satUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${encodeURIComponent(loc)}&zoom=19&size=480x270&scale=2&format=jpg&maptype=hybrid&markers=${encodeURIComponent(`color:0x0468E9|${loc}`)}&key=${encodeURIComponent(apiKey)}`;
+          const satRes = await fetch(satUrl);
+          if (satRes.ok) {
+            const buf = Buffer.from(await satRes.arrayBuffer());
+            const dataUrl = `data:image/jpeg;base64,${buf.toString('base64')}`;
+            const satPayload = {
+              streetViewImage: dataUrl,
               streetViewAddressKey: fullAddress,
-              streetViewStatus: 'unavailable',
-            },
-            { merge: true }
-          );
+              streetViewStatus: 'satellite',
+              satelliteAttempted: true,
+            };
+            await item.ref.set(satPayload, { merge: true });
+            item.data = { ...p, ...satPayload };
+            streetViewUpdated += 1;
+          } else {
+            if (satRes.status === 403) {
+              staticMapDenied = true;
+            }
+            await item.ref.set(
+              {
+                streetViewAddressKey: fullAddress,
+                streetViewStatus: 'unavailable',
+                satelliteAttempted: true,
+              },
+              { merge: true }
+            );
+          }
         }
       } catch (err: any) {
-        logger.warn('Street View lookup failed', { address: fullAddress, error: err?.message });
+        logger.warn('Property thumbnail lookup failed', { address: fullAddress, error: err?.message });
       }
     }
 

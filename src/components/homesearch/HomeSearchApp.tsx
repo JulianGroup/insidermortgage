@@ -289,7 +289,10 @@ export default function HomeSearchApp() {
     const needsStreetView = properties.some((p) => {
       const full = [p.address, p.city, p.state, p.zip].filter(Boolean).join(', ').trim();
       if (!full) return false;
-      return p.streetViewAddressKey !== full || (!p.streetViewImage && p.streetViewStatus !== 'unavailable');
+      return (
+        p.streetViewAddressKey !== full ||
+        (!p.streetViewImage && !(p.streetViewStatus === 'unavailable' && p.satelliteAttempted))
+      );
     });
 
     const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -1378,11 +1381,29 @@ export default function HomeSearchApp() {
                               /* eslint-disable-next-line @next/next/no-img-element */
                               <img
                                 src={prop.streetViewImage}
-                                alt={`Street View of ${prop.address}`}
+                                alt={`${prop.streetViewStatus === 'satellite' ? 'Satellite view' : 'Street View'} of ${prop.address}`}
                                 style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                               />
                             ) : (
                               <Home size={20} color="#94a3b8" />
+                            )}
+                            {prop.streetViewImage && prop.streetViewStatus === 'satellite' && (
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  bottom: '3px',
+                                  right: '3px',
+                                  background: 'rgba(6,10,45,0.78)',
+                                  color: '#fff',
+                                  fontSize: '0.56rem',
+                                  fontWeight: 700,
+                                  padding: '1px 4px',
+                                  borderRadius: '4px',
+                                  letterSpacing: '0.02em',
+                                }}
+                              >
+                                Aerial
+                              </span>
                             )}
                             {idx < 9 && (
                               <span

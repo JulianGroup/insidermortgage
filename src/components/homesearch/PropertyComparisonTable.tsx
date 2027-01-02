@@ -35,6 +35,7 @@ import {
   formatDaysOfWeekShort,
   formatDownPaymentLabel,
   getEffectiveFinancialTotals,
+  getEffectivePurchasePrice,
   resolveDestinationDays,
 } from '../../../lib/homebuyer-engine';
 
@@ -210,7 +211,8 @@ export default function PropertyComparisonTable({
   );
 
   const handleSwitchDpMode = (nextMode: 'percent' | 'fixed_amount') => {
-    const refPrice = selected[0]?.purchasePrice || properties[0]?.purchasePrice || 0;
+    const refProp = selected[0] || properties[0];
+    const refPrice = refProp ? getEffectivePurchasePrice(refProp) : 0;
     if (nextMode === 'fixed_amount') {
       const seededAmt =
         currentDpAmount > 0
@@ -658,10 +660,33 @@ export default function PropertyComparisonTable({
                       </div>
                     )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ color: '#EFB51E', fontWeight: 800, fontSize: '0.95rem' }}>
-                          {fmt(prop.purchasePrice)}
-                        </span>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        {prop.offerPrice && prop.offerPrice > 0 ? (
+                          <>
+                            <span style={{ color: '#EFB51E', fontWeight: 800, fontSize: '0.95rem' }}>
+                              Offer {fmt(prop.offerPrice)}
+                            </span>
+                            <span style={{ color: '#94a3b8', fontSize: '0.72rem', textDecoration: 'line-through', fontWeight: 500 }}>
+                              {fmt(prop.purchasePrice)}
+                            </span>
+                            {prop.purchasePrice > 0 && prop.offerPrice !== prop.purchasePrice && (
+                              <span
+                                style={{
+                                  fontSize: '0.66rem',
+                                  fontWeight: 700,
+                                  color: prop.offerPrice < prop.purchasePrice ? '#86efac' : '#fde68a',
+                                }}
+                              >
+                                ({prop.offerPrice < prop.purchasePrice ? '−' : '+'}
+                                {fmt(Math.abs(prop.offerPrice - prop.purchasePrice))})
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span style={{ color: '#EFB51E', fontWeight: 800, fontSize: '0.95rem' }}>
+                            {fmt(prop.purchasePrice)}
+                          </span>
+                        )}
                         {onEditProperty && (
                           <button
                             type="button"
@@ -679,7 +704,7 @@ export default function PropertyComparisonTable({
                               fontWeight: 600,
                               cursor: 'pointer',
                             }}
-                            title="Edit purchase price, HOA, taxes, or seller credit"
+                            title="Edit list price, offer price, HOA, taxes, or seller credit"
                           >
                             <Pencil size={10} /> Edit
                           </button>
@@ -885,8 +910,8 @@ export default function PropertyComparisonTable({
                     <div style={{ display: 'grid', gap: '4px' }}>
                       <div>
                         Down Payment (
-                        {activeProgram.downPaymentMode === 'fixed_amount' && prop.purchasePrice > 0
-                          ? fmtPct3((ctc.downPayment / prop.purchasePrice) * 100)
+                        {activeProgram.downPaymentMode === 'fixed_amount' && getEffectivePurchasePrice(prop) > 0
+                          ? fmtPct3((ctc.downPayment / getEffectivePurchasePrice(prop)) * 100)
                           : fmtPct3(activeProgram.downPaymentPercent)}
                         ): <strong>{fmt(ctc.downPayment)}</strong>
                       </div>
@@ -898,7 +923,7 @@ export default function PropertyComparisonTable({
                           onClick={() =>
                             setDetailModal({
                               title: `Estimated Closing Costs — ${prop.address}`,
-                              subtitle: `${activeProgram.label} · Purchase Price ${fmt(prop.purchasePrice)}`,
+                              subtitle: `${activeProgram.label} · ${prop.offerPrice && prop.offerPrice > 0 ? `Offer Price ${fmt(prop.offerPrice)} (List ${fmt(prop.purchasePrice)})` : `List Price ${fmt(prop.purchasePrice)}`}`,
                               items: ctc.closingCostLineItems,
                               total: ctc.estimatedClosingCosts,
                               footnote:
@@ -974,6 +999,11 @@ export default function PropertyComparisonTable({
                 </td>
                 {computed.map(({ prop, qual, safeFit }) => (
                   <td key={prop.id}>
+                    {prop.offerPrice && prop.offerPrice > 0 && (
+                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0369a1', marginBottom: '4px' }}>
+                        Calc. on Offer {fmt(prop.offerPrice)} (List {fmt(prop.purchasePrice)})
+                      </div>
+                    )}
                     {role === 'agent'
                       ? renderSafeAgentBadge(safeFit)
                       : qual

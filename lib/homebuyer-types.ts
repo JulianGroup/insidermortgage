@@ -295,7 +295,8 @@ export interface WorkspaceProperty {
   zip: string;
   parcelNumber?: string; // Assessor Parcel Number (APN), auto-populated from free County GIS when available
   listingUrl?: string;
-  purchasePrice: number;
+  purchasePrice: number; // MLS List Price
+  offerPrice?: number; // Optional buyer Offer Price (when set, PITIA, Cash to Close & DTI calculate from offerPrice)
   hoaDues: number; // Monthly HOA + Master HOA
   isAttachedCondo?: boolean; // If true, adds $450 HOA certification / condo questionnaire fee to closing costs
   propertyTaxRate: number; // Annual % (e.g., 1.17)

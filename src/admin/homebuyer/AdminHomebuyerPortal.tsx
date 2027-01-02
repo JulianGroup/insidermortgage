@@ -214,6 +214,7 @@ export default function AdminHomebuyerPortal() {
     parcelNumber: '',
     listingUrl: '',
     purchasePrice: '' as string | number,
+    offerPrice: '' as string | number,
     hoaDues: '' as string | number,
     isAttachedCondo: false,
     propertyTaxRate: '' as string | number,
@@ -548,6 +549,7 @@ export default function AdminHomebuyerPortal() {
       parcelNumber: '',
       listingUrl: '',
       purchasePrice: '',
+      offerPrice: '',
       hoaDues: '',
       isAttachedCondo: false,
       propertyTaxRate: '',
@@ -574,6 +576,7 @@ export default function AdminHomebuyerPortal() {
       parcelNumber: p.parcelNumber || '',
       listingUrl: p.listingUrl || '',
       purchasePrice: p.purchasePrice || '',
+      offerPrice: p.offerPrice || '',
       hoaDues: p.hoaDues ? p.hoaDues : '',
       isAttachedCondo: Boolean(p.isAttachedCondo),
       propertyTaxRate: p.propertyTaxRate || '',
@@ -726,6 +729,7 @@ export default function AdminHomebuyerPortal() {
       parcelNumber: resolvedApn || undefined,
       listingUrl: nextForm.listingUrl.trim() || undefined,
       purchasePrice: Number(nextForm.purchasePrice) || 0,
+      offerPrice: Number(nextForm.offerPrice) > 0 ? Number(nextForm.offerPrice) : undefined,
       hoaDues: Number(nextForm.hoaDues) || 0,
       isAttachedCondo: Boolean(nextForm.isAttachedCondo),
       propertyTaxRate: Number(nextForm.propertyTaxRate) || tax.rate,
@@ -787,6 +791,7 @@ export default function AdminHomebuyerPortal() {
       parcelNumber: propForm.parcelNumber.trim() || undefined,
       listingUrl: propForm.listingUrl.trim() || undefined,
       purchasePrice: Number(propForm.purchasePrice) || 0,
+      offerPrice: Number(propForm.offerPrice) > 0 ? Number(propForm.offerPrice) : undefined,
       hoaDues: Number(propForm.hoaDues) || 0,
       isAttachedCondo: Boolean(propForm.isAttachedCondo),
       propertyTaxRate: Number(propForm.propertyTaxRate) || 1.17,
@@ -2975,7 +2980,7 @@ export default function AdminHomebuyerPortal() {
                       </div>
                     </div>
                     <div>
-                      <label style={labelStyle}>Purchase Price ($) *</label>
+                      <label style={labelStyle}>List Price ($) *</label>
                       <NumericFormat
                         required
                         thousandSeparator=","
@@ -2983,10 +2988,49 @@ export default function AdminHomebuyerPortal() {
                         allowNegative={false}
                         isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
                         style={inputStyle}
-                        placeholder="Enter price"
+                        placeholder="MLS asking price"
                         value={propForm.purchasePrice}
                         onValueChange={(vals) =>
                           setPropForm({ ...propForm, purchasePrice: vals.floatValue ?? '' })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <label style={labelStyle}>Offer Price ($ opt.)</label>
+                        {Number(propForm.offerPrice) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPropForm({ ...propForm, offerPrice: '' })}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              color: '#0468E9',
+                              cursor: 'pointer',
+                              textDecoration: 'underline',
+                              marginBottom: '4px',
+                            }}
+                          >
+                            Reset to List
+                          </button>
+                        )}
+                      </div>
+                      <NumericFormat
+                        thousandSeparator=","
+                        decimalScale={0}
+                        allowNegative={false}
+                        isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
+                        style={{
+                          ...inputStyle,
+                          borderColor: Number(propForm.offerPrice) > 0 ? '#15803d' : '#cbd5e1',
+                        }}
+                        placeholder="Defaults to List Price"
+                        value={propForm.offerPrice}
+                        onValueChange={(vals) =>
+                          setPropForm({ ...propForm, offerPrice: vals.floatValue ?? '' })
                         }
                       />
                     </div>
@@ -3120,9 +3164,20 @@ export default function AdminHomebuyerPortal() {
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                             <strong style={{ fontSize: '1.05rem', color: '#060A2D' }}>{p.address}</strong>
-                            <span style={{ fontWeight: 700, color: '#0468E9' }}>
-                              ${Math.round(p.purchasePrice).toLocaleString()}
-                            </span>
+                            {p.offerPrice && p.offerPrice > 0 ? (
+                              <>
+                                <span style={{ fontWeight: 800, color: '#15803d' }}>
+                                  Offer ${Math.round(p.offerPrice).toLocaleString()}
+                                </span>
+                                <span style={{ fontSize: '0.84rem', color: '#94a3b8', textDecoration: 'line-through' }}>
+                                  List ${Math.round(p.purchasePrice).toLocaleString()}
+                                </span>
+                              </>
+                            ) : (
+                              <span style={{ fontWeight: 700, color: '#0468E9' }}>
+                                ${Math.round(p.purchasePrice).toLocaleString()}
+                              </span>
+                            )}
                             {p.verifiedByLo && (
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '2px 8px', borderRadius: '999px' }}>
                                 <ShieldCheck size={12} /> LO Verified

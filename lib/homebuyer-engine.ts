@@ -293,6 +293,18 @@ export function formatDownPaymentLabel(program: LoanProgramTerms): string {
 }
 
 /**
+ * Effective transaction price for PITIA, Cash to Close, and DTI:
+ * uses Offer Price when entered (> 0), otherwise falls back to List Price (purchasePrice).
+ */
+export function getEffectivePurchasePrice(
+  property: Pick<WorkspaceProperty, 'purchasePrice' | 'offerPrice'>
+): number {
+  const offer = Number(property.offerPrice);
+  if (Number.isFinite(offer) && offer > 0) return offer;
+  return Math.max(0, Number(property.purchasePrice) || 0);
+}
+
+/**
  * Compute monthly PITIA breakdown for a property + loan program.
  * Safe for both Buyer, LO, and Agent (uses zero private borrower financial data).
  */
@@ -300,6 +312,7 @@ export function calculatePropertyPitia(
   property: Pick<
     WorkspaceProperty,
     | 'purchasePrice'
+    | 'offerPrice'
     | 'hoaDues'
     | 'propertyTaxRate'
     | 'melloRoosMonthly'
@@ -309,7 +322,7 @@ export function calculatePropertyPitia(
   >,
   program: LoanProgramTerms
 ): PitiaBreakdown {
-  const price = Math.max(0, Number(property.purchasePrice) || 0);
+  const price = getEffectivePurchasePrice(property);
   let downPaymentDollars = 0;
   if (program.downPaymentMode === 'fixed_amount') {
     downPaymentDollars = Math.min(price, Math.max(0, round2(Number(program.downPaymentAmount) || 0)));
@@ -442,6 +455,7 @@ export function calculateCashToClose(
   property: Pick<
     WorkspaceProperty,
     | 'purchasePrice'
+    | 'offerPrice'
     | 'hoaDues'
     | 'isAttachedCondo'
     | 'propertyTaxRate'
@@ -457,7 +471,7 @@ export function calculateCashToClose(
   otherDebtsToBePaidOff = 0
 ): CashToCloseBreakdown {
   const pitia = precomputedPitia || calculatePropertyPitia(property, program);
-  const price = Math.max(0, Number(property.purchasePrice) || 0);
+  const price = getEffectivePurchasePrice(property);
   const downPayment = pitia.downPaymentDollars;
 
   // 1. Itemized Closing Costs (Lender, Points, Appraisal, Credit, Title, Escrow, Recording, HOA Cert)

@@ -129,6 +129,7 @@ export default function HomeSearchApp() {
     parcelNumber: '',
     listingUrl: '',
     purchasePrice: '' as string | number,
+    offerPrice: '' as string | number,
     hoaDues: '' as string | number,
     isAttachedCondo: false,
     propertyTaxRate: '' as string | number,
@@ -396,6 +397,7 @@ export default function HomeSearchApp() {
       parcelNumber: '',
       listingUrl: '',
       purchasePrice: '',
+      offerPrice: '',
       hoaDues: '',
       isAttachedCondo: false,
       propertyTaxRate: '',
@@ -424,6 +426,7 @@ export default function HomeSearchApp() {
       parcelNumber: prop.parcelNumber || '',
       listingUrl: prop.listingUrl || '',
       purchasePrice: prop.purchasePrice || '',
+      offerPrice: prop.offerPrice || '',
       hoaDues: prop.hoaDues ? prop.hoaDues : '',
       isAttachedCondo: Boolean(prop.isAttachedCondo),
       propertyTaxRate: prop.propertyTaxRate || '',
@@ -587,6 +590,7 @@ export default function HomeSearchApp() {
           parcelNumber: resolvedApn || undefined,
           propertyTaxRate: nextDraft.propertyTaxRate,
           purchasePrice: Number(nextDraft.purchasePrice) || editingProp.purchasePrice,
+          offerPrice: Number(nextDraft.offerPrice) > 0 ? Number(nextDraft.offerPrice) : undefined,
           hoaDues: Number(nextDraft.hoaDues) || 0,
           isAttachedCondo: Boolean(nextDraft.isAttachedCondo),
           melloRoosMonthly: Number(nextDraft.melloRoosMonthly) || 0,
@@ -604,6 +608,7 @@ export default function HomeSearchApp() {
           parcelNumber: resolvedApn || undefined,
           listingUrl: nextDraft.listingUrl.trim() || undefined,
           purchasePrice: Number(nextDraft.purchasePrice) || 0,
+          offerPrice: Number(nextDraft.offerPrice) > 0 ? Number(nextDraft.offerPrice) : undefined,
           hoaDues: Number(nextDraft.hoaDues) || 0,
           isAttachedCondo: Boolean(nextDraft.isAttachedCondo),
           propertyTaxRate: Number(nextDraft.propertyTaxRate) || tax.rate,
@@ -670,6 +675,7 @@ export default function HomeSearchApp() {
         parcelNumber: propDraft.parcelNumber.trim() || undefined,
         listingUrl: propDraft.listingUrl.trim() || undefined,
         purchasePrice: Number(propDraft.purchasePrice) || 0,
+        offerPrice: Number(propDraft.offerPrice) > 0 ? Number(propDraft.offerPrice) : undefined,
         hoaDues: Number(propDraft.hoaDues) || 0,
         isAttachedCondo: Boolean(propDraft.isAttachedCondo),
         propertyTaxRate: Number(propDraft.propertyTaxRate) || 1.17,
@@ -720,6 +726,7 @@ export default function HomeSearchApp() {
       parcelNumber: propDraft.parcelNumber.trim() || undefined,
       listingUrl: propDraft.listingUrl.trim() || undefined,
       purchasePrice: Number(propDraft.purchasePrice) || 0,
+      offerPrice: Number(propDraft.offerPrice) > 0 ? Number(propDraft.offerPrice) : undefined,
       hoaDues: Number(propDraft.hoaDues) || 0,
       isAttachedCondo: Boolean(propDraft.isAttachedCondo),
       propertyTaxRate: Number(propDraft.propertyTaxRate) || 1.17,
@@ -1526,9 +1533,20 @@ export default function HomeSearchApp() {
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
                               <strong style={{ fontSize: '0.98rem', color: '#060A2D' }}>{prop.address}</strong>
-                              <span style={{ fontWeight: 800, fontSize: '1rem', color: '#0468E9' }}>
-                                {fmt(prop.purchasePrice)}
-                              </span>
+                              {prop.offerPrice && prop.offerPrice > 0 ? (
+                                <>
+                                  <span style={{ fontWeight: 800, fontSize: '1rem', color: '#0468E9' }}>
+                                    Offer {fmt(prop.offerPrice)}
+                                  </span>
+                                  <span style={{ fontSize: '0.82rem', color: '#94a3b8', textDecoration: 'line-through' }}>
+                                    List {fmt(prop.purchasePrice)}
+                                  </span>
+                                </>
+                              ) : (
+                                <span style={{ fontWeight: 800, fontSize: '1rem', color: '#0468E9' }}>
+                                  {fmt(prop.purchasePrice)}
+                                </span>
+                              )}
                               {prop.verifiedByLo && (
                                 <span
                                   className="hs-pill hs-pill-green"
@@ -1587,7 +1605,7 @@ export default function HomeSearchApp() {
                               setReqModal({
                                 property: prop,
                                 programKey: 'A',
-                                offerPrice: prop.purchasePrice,
+                                offerPrice: prop.offerPrice && prop.offerPrice > 0 ? prop.offerPrice : prop.purchasePrice,
                                 note: '',
                               })
                             }
@@ -1703,7 +1721,7 @@ export default function HomeSearchApp() {
               setReqModal({
                 property: prop,
                 programKey,
-                offerPrice: prop.purchasePrice,
+                offerPrice: prop.offerPrice && prop.offerPrice > 0 ? prop.offerPrice : prop.purchasePrice,
                 note: '',
               })
             }
@@ -2448,8 +2466,8 @@ export default function HomeSearchApp() {
                   </div>
                 )}
               </div>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>List / Offer Price ($) *</label>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>List Price ($) *</label>
                 <NumericFormat
                   required
                   thousandSeparator=","
@@ -2458,10 +2476,50 @@ export default function HomeSearchApp() {
                   isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
                   className="hs-input"
                   style={{ fontWeight: 700, fontSize: '1rem', borderColor: '#0468E9' }}
-                  placeholder="Enter price"
+                  placeholder="MLS asking price"
                   value={propDraft.purchasePrice}
                   onValueChange={(vals) =>
                     setPropDraft({ ...propDraft, purchasePrice: vals.floatValue ?? '' })
+                  }
+                />
+              </div>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Offer Price ($ opt.)</label>
+                  {Number(propDraft.offerPrice) > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setPropDraft({ ...propDraft, offerPrice: '' })}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        color: '#0468E9',
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      Reset to List
+                    </button>
+                  )}
+                </div>
+                <NumericFormat
+                  thousandSeparator=","
+                  decimalScale={0}
+                  allowNegative={false}
+                  isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 99999999}
+                  className="hs-input"
+                  style={{
+                    fontWeight: 700,
+                    fontSize: '1rem',
+                    borderColor: Number(propDraft.offerPrice) > 0 ? '#15803d' : '#cbd5e1',
+                  }}
+                  placeholder="Defaults to List Price"
+                  value={propDraft.offerPrice}
+                  onValueChange={(vals) =>
+                    setPropDraft({ ...propDraft, offerPrice: vals.floatValue ?? '' })
                   }
                 />
               </div>

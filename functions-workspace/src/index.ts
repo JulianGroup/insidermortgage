@@ -125,7 +125,10 @@ function evaluateDetailedFitForProgram(
   };
   if (!property || !program || !guardrails || !financials) return pending;
 
-  const price = Math.max(0, Number(property.purchasePrice) || 0);
+  const price =
+    Number(property.offerPrice) > 0
+      ? Number(property.offerPrice)
+      : Math.max(0, Number(property.purchasePrice) || 0);
   if (price <= 0) return pending;
 
   let downPayment = 0;
@@ -379,6 +382,15 @@ export const evaluateWorkspaceProperty = onDocumentWritten(
 
     const { ws, evalA, evalB } = synced;
     const isNewProperty = !before?.exists;
+    const effectivePrice =
+      Number(afterData.offerPrice) > 0
+        ? Number(afterData.offerPrice)
+        : Math.max(0, Number(afterData.purchasePrice) || 0);
+    const hasOfferPrice = Number(afterData.offerPrice) > 0;
+    const offerPriceChanged =
+      Boolean(beforeData) &&
+      Number(beforeData?.offerPrice || 0) !== Number(afterData.offerPrice || 0) &&
+      hasOfferPrice;
     const priceChanged =
       Boolean(beforeData) &&
       Number(beforeData?.purchasePrice || 0) !== Number(afterData.purchasePrice || 0) &&
@@ -394,7 +406,8 @@ export const evaluateWorkspaceProperty = onDocumentWritten(
       beforeData?.safeFitStatus?.programB === 'exceeds';
 
     const shouldAlert =
-      (isNewProperty && Number(afterData.purchasePrice || 0) > 0) ||
+      (isNewProperty && effectivePrice > 0) ||
+      offerPriceChanged ||
       (priceChanged && anyExceeds && !prevAnyExceeds);
     if (!shouldAlert) return;
 
@@ -403,6 +416,9 @@ export const evaluateWorkspaceProperty = onDocumentWritten(
     const primaryEval = evalA.level === 'exceeds' ? evalA : evalB.level === 'exceeds' ? evalB : evalA;
     const primaryLabel = evalA.level === 'exceeds' ? progALabel : evalB.level === 'exceeds' ? progBLabel : progALabel;
     const fullAddr = [afterData.address, afterData.city, afterData.state, afterData.zip].filter(Boolean).join(', ');
+    const priceDesc = hasOfferPrice
+      ? `Offer ${fmtUsd(afterData.offerPrice)} (List ${fmtUsd(afterData.purchasePrice)})`
+      : fmtUsd(afterData.purchasePrice);
 
     const reasons: string[] = [];
     if (primaryEval.cashShortfall > 0) {
@@ -415,19 +431,23 @@ export const evaluateWorkspaceProperty = onDocumentWritten(
       reasons.push(`DTI ${primaryEval.backEndDti.toFixed(3)}% exceeds ${primaryEval.hardMaxDti.toFixed(1)}% max`);
     }
 
-    let talkingPoint = `Saw you added ${afterData.address} (${fmtUsd(afterData.purchasePrice)}). Want me to verify the exact property taxes, Mello-Roos, and HOA so your numbers are dialed in?`;
+    let talkingPoint = offerPriceChanged
+      ? `Saw you entered an offer price of ${fmtUsd(afterData.offerPrice)} on ${afterData.address} (List ${fmtUsd(afterData.purchasePrice)}). Want me to run an updated pre-approval letter or check if a seller credit beats a price cut?`
+      : `Saw you added ${afterData.address} (${priceDesc}). Want me to verify the exact property taxes, Mello-Roos, and HOA so your numbers are dialed in?`;
     if (anyExceeds && primaryEval.cashShortfall > 0) {
-      talkingPoint = `Saw you added ${afterData.address} (${fmtUsd(afterData.purchasePrice)}). On ${primaryLabel}, it's about ${fmtUsd(primaryEval.cashShortfall)} short on estimated cash to close — want to look at a seller credit or lower down payment option?`;
+      talkingPoint = `Saw ${afterData.address} (${priceDesc}). On ${primaryLabel}, it's about ${fmtUsd(primaryEval.cashShortfall)} short on estimated cash to close — want to look at a seller credit or lower down payment option?`;
     } else if (anyExceeds && primaryEval.backEndDti > primaryEval.hardMaxDti) {
-      talkingPoint = `Saw you added ${afterData.address} (${fmtUsd(afterData.purchasePrice)}). DTI is around ${primaryEval.backEndDti.toFixed(2)}% on ${primaryLabel} — want to explore a rate buydown or debt payoff strategy to bring it inside guidelines?`;
+      talkingPoint = `Saw ${afterData.address} (${priceDesc}). DTI is around ${primaryEval.backEndDti.toFixed(2)}% on ${primaryLabel} — want to explore a rate buydown or debt payoff strategy to bring it inside guidelines?`;
     } else if (anyExceeds && primaryEval.reservesShortfall > 0) {
-      talkingPoint = `Saw you added ${afterData.address} (${fmtUsd(afterData.purchasePrice)}). It's about ${fmtUsd(primaryEval.reservesShortfall)} short on required reserves — let's check if we have additional retirement/reserve accounts we can document.`;
+      talkingPoint = `Saw ${afterData.address} (${priceDesc}). It's about ${fmtUsd(primaryEval.reservesShortfall)} short on required reserves — let's check if we have additional retirement/reserve accounts we can document.`;
     }
 
     const alertType = anyExceeds ? 'exceeds_limit' : 'property_added';
     const headline = anyExceeds
-      ? `${afterData.address} (${fmtUsd(afterData.purchasePrice)}) — Exceeds Limit`
-      : `Added ${afterData.address} (${fmtUsd(afterData.purchasePrice)})`;
+      ? `${afterData.address} (${priceDesc}) — Exceeds Limit`
+      : offerPriceChanged
+      ? `Offer Price Set on ${afterData.address}: ${priceDesc}`
+      : `Added ${afterData.address} (${priceDesc})`;
 
     const summary = anyExceeds
       ? `${afterData.addedByName || 'Buyer'} (${actorRole.toUpperCase()}) ${isNewProperty ? 'added' : 'updated price on'} ${fullAddr}. Flagged on ${primaryLabel}: ${reasons.join(' · ')}.`

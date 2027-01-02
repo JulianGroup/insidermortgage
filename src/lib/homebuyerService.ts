@@ -214,6 +214,7 @@ export async function saveProperty(workspaceId: string, property: WorkspacePrope
   const now = new Date().toISOString();
   const payload: WorkspaceProperty = {
     ...property,
+    offerPrice: property.offerPrice && property.offerPrice > 0 ? property.offerPrice : 0,
     createdAt: property.createdAt || now,
     updatedAt: now,
   };

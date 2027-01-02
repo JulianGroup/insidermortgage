@@ -382,4 +382,19 @@ describe('Homebuyer Engine', () => {
     expect(overriddenPitia.wildfireInsuranceBumped).toBe(false);
     expect(overriddenPitia.monthlyInsurance).toBe(400);
   });
+
+  it('uses offerPrice instead of list purchasePrice for PITIA and Cash to Close when offerPrice is set', () => {
+    const program = createDefaultProgramA();
+    const listPitia = calculatePropertyPitia(sampleProperty, program);
+    const listCtc = calculateCashToClose(sampleProperty, program, listPitia, '2027-03-15');
+
+    const withOffer: WorkspaceProperty = { ...sampleProperty, offerPrice: 925000 };
+    const offerPitia = calculatePropertyPitia(withOffer, program);
+    const offerCtc = calculateCashToClose(withOffer, program, offerPitia, '2027-03-15');
+
+    expect(offerPitia.downPaymentDollars).toBe(185000); // 20% of $925,000
+    expect(offerPitia.baseLoanAmount).toBe(740000);
+    expect(offerPitia.totalMonthlyPITIA).toBeLessThan(listPitia.totalMonthlyPITIA);
+    expect(offerCtc.totalCashToClose).toBeLessThan(listCtc.totalCashToClose);
+  });
 });

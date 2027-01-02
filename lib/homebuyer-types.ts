@@ -266,6 +266,23 @@ export interface SafeFitStatus {
   evaluatedAt: string;
 }
 
+export type WildfireHazardClass = 'Very High' | 'High' | 'Moderate' | 'None' | 'Unknown';
+
+export interface PropertyHazardProfile {
+  addressKey: string;
+  checkedAt: string;
+  lat?: number;
+  lng?: number;
+  /** CAL FIRE Fire Hazard Severity Zone (California properties) */
+  wildfireZone?: WildfireHazardClass;
+  wildfireLabel?: string; // e.g., "SRA Very High" or "LRA Very High"
+  /** FEMA National Flood Hazard Layer (all US states) */
+  floodZone?: string; // e.g., "AE", "A", "VE", "X"
+  floodZoneSubtype?: string; // e.g., "FLOODWAY", "AREA OF MINIMAL FLOOD HAZARD"
+  floodInsuranceRequired?: boolean; // True for Special Flood Hazard Areas (Zones A, AE, AH, AO, V, VE)
+  estimatedAnnualFloodInsurance?: number; // Default $1,800/yr when floodInsuranceRequired is true
+}
+
 /**
  * SHARED subcollection document: buyerWorkspaces/{workspaceId}/properties/{propertyId}
  * Readable and creatable by LO, Buyer, and Assigned Agent.
@@ -283,7 +300,9 @@ export interface WorkspaceProperty {
   isAttachedCondo?: boolean; // If true, adds $450 HOA certification / condo questionnaire fee to closing costs
   propertyTaxRate: number; // Annual % (e.g., 1.17)
   melloRoosMonthly: number; // Monthly Mello-Roos / CFD / special assessments
-  annualInsurance?: number; // Optional override; defaults to 0.35% of price
+  annualInsurance?: number; // Optional override; defaults to 0.35% (or 0.55% High / 0.95% Very High Wildfire)
+  annualFloodInsurance?: number; // Optional override; auto-estimates $1,800/yr when in FEMA Zone A/AE/V/VE
+  hazardProfile?: PropertyHazardProfile;
   sellerCreditOverride?: number; // Property-specific seller credit override
   beds?: number;
   baths?: number;
@@ -401,6 +420,9 @@ export interface PitiaBreakdown {
   monthlyMelloRoos: number;
   monthlyTotalTaxes: number;
   monthlyInsurance: number;
+  monthlyFloodInsurance: number;
+  wildfireInsuranceBumped?: boolean;
+  insuranceRateUsedPct?: number;
   monthlyMI: number;
   miAnnualFactorPct: number;
   monthlyHOA: number;

@@ -341,4 +341,45 @@ describe('Homebuyer Engine', () => {
     expect(fallLine?.detail).toContain('2027-12-31');
     expect(fallLine?.amount).toBeCloseTo(dailyTax * 108, 1);
   });
+
+  it('auto-bumps insurance in CAL FIRE Very High wildfire zone and adds FEMA flood insurance to PITIA & prepaids', () => {
+    const program = createDefaultProgramA();
+    const basePropNoIns: WorkspaceProperty = { ...sampleProperty, annualInsurance: undefined };
+    const basePitia = calculatePropertyPitia(basePropNoIns, program);
+    expect(basePitia.monthlyFloodInsurance).toBe(0);
+    expect(basePitia.wildfireInsuranceBumped).toBe(false);
+
+    const hazardProperty: WorkspaceProperty = {
+      ...basePropNoIns,
+      hazardProfile: {
+        addressKey: '1234 Carmel Valley Rd, San Diego, CA, 92130',
+        checkedAt: '2027-01-02T00:00:00Z',
+        wildfireZone: 'Very High',
+        wildfireLabel: 'SRA Very High',
+        floodZone: 'AE',
+        floodZoneSubtype: 'FLOODWAY',
+        floodInsuranceRequired: true,
+        estimatedAnnualFloodInsurance: 1800,
+      },
+    };
+
+    const hazardPitia = calculatePropertyPitia(hazardProperty, program);
+    // 0.95% of $1,000,000 / 12 = $791.67/mo vs standard 0.35% ($291.67/mo)
+    expect(hazardPitia.wildfireInsuranceBumped).toBe(true);
+    expect(hazardPitia.monthlyInsurance).toBeCloseTo(791.67, 1);
+    expect(hazardPitia.monthlyFloodInsurance).toBe(150);
+    expect(hazardPitia.totalMonthlyPITIA).toBeCloseTo(basePitia.totalMonthlyPITIA + 500 + 150, 1);
+
+    // Prepaids include first-year flood insurance ($1,800) + 2-month impound ($300)
+    const hazardCtc = calculateCashToClose(hazardProperty, program, hazardPitia, '2027-03-15');
+    const floodFirstYr = hazardCtc.prepaidLineItems.find((i) => i.label === 'First-Year Flood Insurance');
+    const floodImpound = hazardCtc.prepaidLineItems.find((i) => i.label === 'Flood Insurance Impound Reserve');
+    expect(floodFirstYr?.amount).toBe(1800);
+    expect(floodImpound?.amount).toBe(300);
+
+    // Manual LO insurance override always wins over wildfire auto-bump
+    const overriddenPitia = calculatePropertyPitia({ ...hazardProperty, annualInsurance: 4800 }, program);
+    expect(overriddenPitia.wildfireInsuranceBumped).toBe(false);
+    expect(overriddenPitia.monthlyInsurance).toBe(400);
+  });
 });

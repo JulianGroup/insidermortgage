@@ -219,6 +219,7 @@ export default function AdminHomebuyerPortal() {
     propertyTaxRate: '' as string | number,
     melloRoosMonthly: '' as string | number,
     annualInsurance: '' as string | number,
+    annualFloodInsurance: '' as string | number,
     beds: '' as string | number,
     baths: '' as string | number,
     sqft: '' as string | number,
@@ -552,6 +553,7 @@ export default function AdminHomebuyerPortal() {
       propertyTaxRate: '',
       melloRoosMonthly: '',
       annualInsurance: '',
+      annualFloodInsurance: '',
       beds: '',
       baths: '',
       sqft: '',
@@ -577,6 +579,7 @@ export default function AdminHomebuyerPortal() {
       propertyTaxRate: p.propertyTaxRate || '',
       melloRoosMonthly: p.melloRoosMonthly ? p.melloRoosMonthly : '',
       annualInsurance: p.annualInsurance || '',
+      annualFloodInsurance: p.annualFloodInsurance || '',
       beds: p.beds || '',
       baths: p.baths || '',
       sqft: p.sqft || '',
@@ -728,6 +731,7 @@ export default function AdminHomebuyerPortal() {
       propertyTaxRate: Number(nextForm.propertyTaxRate) || tax.rate,
       melloRoosMonthly: Number(nextForm.melloRoosMonthly) || 0,
       annualInsurance: Number(nextForm.annualInsurance) > 0 ? Number(nextForm.annualInsurance) : undefined,
+      annualFloodInsurance: Number(nextForm.annualFloodInsurance) > 0 ? Number(nextForm.annualFloodInsurance) : undefined,
       beds: Number(nextForm.beds) || undefined,
       baths: Number(nextForm.baths) || undefined,
       sqft: Number(nextForm.sqft) || undefined,
@@ -788,6 +792,7 @@ export default function AdminHomebuyerPortal() {
       propertyTaxRate: Number(propForm.propertyTaxRate) || 1.17,
       melloRoosMonthly: Number(propForm.melloRoosMonthly) || 0,
       annualInsurance: Number(propForm.annualInsurance) > 0 ? Number(propForm.annualInsurance) : undefined,
+      annualFloodInsurance: Number(propForm.annualFloodInsurance) > 0 ? Number(propForm.annualFloodInsurance) : undefined,
       beds: Number(propForm.beds) || undefined,
       baths: Number(propForm.baths) || undefined,
       sqft: Number(propForm.sqft) || undefined,
@@ -3044,8 +3049,18 @@ export default function AdminHomebuyerPortal() {
                         type="number"
                         style={inputStyle}
                         value={propForm.annualInsurance || ''}
-                        placeholder="Auto 0.35%"
+                        placeholder="Auto 0.35% (higher in Fire Zone)"
                         onChange={(e) => setPropForm({ ...propForm, annualInsurance: Number(e.target.value) || 0 })}
+                      />
+                    </div>
+                    <div>
+                      <label style={labelStyle}>Annual Flood Ins. ($ opt.)</label>
+                      <input
+                        type="number"
+                        style={inputStyle}
+                        value={propForm.annualFloodInsurance || ''}
+                        placeholder="Auto $1,800 if FEMA A/AE/V"
+                        onChange={(e) => setPropForm({ ...propForm, annualFloodInsurance: Number(e.target.value) || 0 })}
                       />
                     </div>
                   </div>

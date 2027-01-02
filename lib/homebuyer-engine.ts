@@ -299,7 +299,13 @@ export function formatDownPaymentLabel(program: LoanProgramTerms): string {
 export function calculatePropertyPitia(
   property: Pick<
     WorkspaceProperty,
-    'purchasePrice' | 'hoaDues' | 'propertyTaxRate' | 'melloRoosMonthly' | 'annualInsurance'
+    | 'purchasePrice'
+    | 'hoaDues'
+    | 'propertyTaxRate'
+    | 'melloRoosMonthly'
+    | 'annualInsurance'
+    | 'annualFloodInsurance'
+    | 'hazardProfile'
   >,
   program: LoanProgramTerms
 ): PitiaBreakdown {
@@ -336,12 +342,32 @@ export function calculatePropertyPitia(
   const monthlyMelloRoos = Math.max(0, Number(property.melloRoosMonthly) || 0);
   const monthlyTotalTaxes = monthlyBaseTaxes + monthlyMelloRoos;
 
-  // Homeowners Insurance (annual override or default 0.35% of purchase price)
-  const annualIns =
-    property.annualInsurance && property.annualInsurance > 0
-      ? Number(property.annualInsurance)
-      : price * 0.0035;
+  // Homeowners Insurance (annual override, or default 0.35% — auto-bumped for CAL FIRE High / Very High zones)
+  const wildfireZone = property.hazardProfile?.wildfireZone;
+  let defaultInsRate = 0.0035; // 0.35% standard
+  let wildfireInsuranceBumped = false;
+  if (wildfireZone === 'Very High') {
+    defaultInsRate = 0.0095; // ~2.7x standard (CA FAIR Plan + DIC range)
+    wildfireInsuranceBumped = true;
+  } else if (wildfireZone === 'High') {
+    defaultInsRate = 0.0055; // ~1.6x standard
+    wildfireInsuranceBumped = true;
+  }
+
+  const hasManualIns = Boolean(property.annualInsurance && property.annualInsurance > 0);
+  const annualIns = hasManualIns ? Number(property.annualInsurance) : price * defaultInsRate;
   const monthlyInsurance = annualIns / 12;
+  const insuranceRateUsedPct = price > 0 ? round3((annualIns / price) * 100) : round3(defaultInsRate * 100);
+  if (hasManualIns) wildfireInsuranceBumped = false;
+
+  // FEMA Flood Insurance (manual override, or auto-added $1,800/yr when FEMA SFHA Zone A/AE/V/VE)
+  const hasManualFlood = Boolean(property.annualFloodInsurance && property.annualFloodInsurance > 0);
+  const annualFlood = hasManualFlood
+    ? Number(property.annualFloodInsurance)
+    : property.hazardProfile?.floodInsuranceRequired
+    ? Number(property.hazardProfile.estimatedAnnualFloodInsurance) || 1800
+    : 0;
+  const monthlyFloodInsurance = annualFlood / 12;
 
   // Mortgage Insurance (MI)
   let monthlyMI = 0;
@@ -383,7 +409,8 @@ export function calculatePropertyPitia(
   }
 
   const monthlyHOA = Math.max(0, Number(property.hoaDues) || 0);
-  const totalMonthlyPITIA = monthlyPI + monthlyTotalTaxes + monthlyInsurance + monthlyMI + monthlyHOA;
+  const totalMonthlyPITIA =
+    monthlyPI + monthlyTotalTaxes + monthlyInsurance + monthlyFloodInsurance + monthlyMI + monthlyHOA;
 
   return {
     baseLoanAmount: round2(baseLoanAmount),
@@ -396,6 +423,9 @@ export function calculatePropertyPitia(
     monthlyMelloRoos: round2(monthlyMelloRoos),
     monthlyTotalTaxes: round2(monthlyTotalTaxes),
     monthlyInsurance: round2(monthlyInsurance),
+    monthlyFloodInsurance: round2(monthlyFloodInsurance),
+    wildfireInsuranceBumped,
+    insuranceRateUsedPct,
     monthlyMI: round2(monthlyMI),
     miAnnualFactorPct: round3(miAnnualFactorPct),
     monthlyHOA: round2(monthlyHOA),
@@ -411,7 +441,15 @@ export function calculatePropertyPitia(
 export function calculateCashToClose(
   property: Pick<
     WorkspaceProperty,
-    'purchasePrice' | 'hoaDues' | 'isAttachedCondo' | 'propertyTaxRate' | 'melloRoosMonthly' | 'annualInsurance' | 'sellerCreditOverride'
+    | 'purchasePrice'
+    | 'hoaDues'
+    | 'isAttachedCondo'
+    | 'propertyTaxRate'
+    | 'melloRoosMonthly'
+    | 'annualInsurance'
+    | 'annualFloodInsurance'
+    | 'hazardProfile'
+    | 'sellerCreditOverride'
   > & { state?: string },
   program: LoanProgramTerms,
   precomputedPitia?: PitiaBreakdown,
@@ -580,6 +618,24 @@ export function calculateCashToClose(
       amount: prepaidTaxes,
     },
   ];
+
+  if (pitia.monthlyFloodInsurance > 0) {
+    const firstYearFlood = round2(pitia.monthlyFloodInsurance * 12);
+    const floodImpound = impoundsIncluded ? round2(pitia.monthlyFloodInsurance * insReserveMonths) : 0;
+    const floodZoneLabel = property.hazardProfile?.floodZone ? `FEMA Zone ${property.hazardProfile.floodZone}` : 'Flood Zone';
+    prepaidLineItems.push({
+      label: 'First-Year Flood Insurance',
+      detail: `12 months paid at closing (${floodZoneLabel})`,
+      amount: firstYearFlood,
+    });
+    if (floodImpound > 0) {
+      prepaidLineItems.push({
+        label: 'Flood Insurance Impound Reserve',
+        detail: `${insReserveMonths} mo cushion × $${roundWhole(pitia.monthlyFloodInsurance).toLocaleString()}/mo`,
+        amount: floodImpound,
+      });
+    }
+  }
 
   if (proratedTaxes > 0) {
     prepaidLineItems.push({

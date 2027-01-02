@@ -165,8 +165,19 @@ function evaluateDetailedFitForProgram(
 
   const taxRate = Math.max(0, Number(property.propertyTaxRate) || 1.17);
   const monthlyTaxes = (price * (taxRate / 100)) / 12 + Math.max(0, Number(property.melloRoosMonthly) || 0);
-  const annualIns = property.annualInsurance > 0 ? Number(property.annualInsurance) : price * 0.0035;
+
+  const wfZone = property.hazardProfile?.wildfireZone;
+  const defaultInsRate = wfZone === 'Very High' ? 0.0095 : wfZone === 'High' ? 0.0055 : 0.0035;
+  const annualIns = property.annualInsurance > 0 ? Number(property.annualInsurance) : price * defaultInsRate;
   const monthlyIns = annualIns / 12;
+
+  const annualFlood =
+    property.annualFloodInsurance > 0
+      ? Number(property.annualFloodInsurance)
+      : property.hazardProfile?.floodInsuranceRequired
+      ? Number(property.hazardProfile.estimatedAnnualFloodInsurance) || 1800
+      : 0;
+  const monthlyFloodIns = annualFlood / 12;
 
   let monthlyMI = 0;
   if (program.loanType === 'FHA' && baseLoan > 0) {
@@ -204,7 +215,7 @@ function evaluateDetailedFitForProgram(
   }
 
   const hoa = Math.max(0, Number(property.hoaDues) || 0);
-  const totalPITIA = monthlyPI + monthlyTaxes + monthlyIns + monthlyMI + hoa;
+  const totalPITIA = monthlyPI + monthlyTaxes + monthlyIns + monthlyFloodIns + monthlyMI + hoa;
 
   // Cash to close (matches itemized ClosingCostSchedule + closing-date pro-rations)
   const sched = program.closingCostSchedule || {
@@ -248,6 +259,7 @@ function evaluateDetailedFitForProgram(
     monthlyTaxes * taxImpoundMonths +
     proratedTaxes +
     monthlyIns * insMonths +
+    monthlyFloodIns * insMonths +
     ((finalLoan * ((Number(program.noteRate) || 0) / 100)) / 365) * (Number(program.prepaidInterestDays ?? 15)) +
     (hoa > 0 ? hoa * 0.5 : 0);
   const credit =
@@ -943,10 +955,128 @@ async function verifyWorkspaceAccess(callerEmail: string, ws: any): Promise<bool
   return false;
 }
 
+/** Free US Census Geocoder with Photon fallback to resolve rooftop lat/lng for hazard lookups */
+async function geocodeAddressFree(fullAddress: string): Promise<{ lat: number; lng: number } | null> {
+  try {
+    const censusUrl = `https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=${encodeURIComponent(fullAddress)}&benchmark=Public_AR_Current&format=json`;
+    const res = await fetch(censusUrl);
+    if (res.ok) {
+      const data: any = await res.json().catch(() => ({}));
+      const match = data?.result?.addressMatches?.[0]?.coordinates;
+      if (match && Number.isFinite(Number(match.y)) && Number.isFinite(Number(match.x))) {
+        return { lat: Number(match.y), lng: Number(match.x) };
+      }
+    }
+  } catch {
+    // fall through to Photon
+  }
+  try {
+    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(fullAddress)}&limit=1&lang=en`;
+    const res = await fetch(photonUrl);
+    if (res.ok) {
+      const data: any = await res.json().catch(() => ({}));
+      const coords = data?.features?.[0]?.geometry?.coordinates;
+      if (Array.isArray(coords) && Number.isFinite(coords[1]) && Number.isFinite(coords[0])) {
+        return { lat: Number(coords[1]), lng: Number(coords[0]) };
+      }
+    }
+  } catch {
+    // non-fatal
+  }
+  return null;
+}
+
+/**
+ * Free public ArcGIS hazard lookup:
+ *  - CAL FIRE FHSZ (fhsz24_5) for California wildfire severity (Very High / High / Moderate / None)
+ *  - FEMA NFHL (MapServer/28) for nationwide flood zones (A/AE/V/VE = flood insurance required)
+ */
+async function lookupPropertyHazards(
+  fullAddress: string,
+  state: string,
+  lat: number,
+  lng: number,
+  nowIso: string
+) {
+  const isCalifornia = (state || '').trim().toUpperCase() === 'CA';
+  const geomParam = `${lng},${lat}`;
+
+  const femaUrl = `https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query?where=1%3D1&geometry=${encodeURIComponent(geomParam)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=FLD_ZONE,ZONE_SUBTY,SFHA_TF&returnGeometry=false&f=json`;
+  const calFireUrl = `https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/fhsz24_5/FeatureServer/0/query?where=1%3D1&geometry=${encodeURIComponent(geomParam)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=FHSZ_Description,FHSZ_7Class,SRA22_2&returnGeometry=false&f=json`;
+
+  const [femaRes, fireRes] = await Promise.all([
+    fetch(femaUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    isCalifornia
+      ? fetch(calFireUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  // Parse FEMA NFHL
+  let floodZone: string | undefined;
+  let floodZoneSubtype: string | undefined;
+  let floodInsuranceRequired = false;
+  const femaAttrs = femaRes?.features?.[0]?.attributes;
+  if (femaAttrs) {
+    floodZone = String(femaAttrs.FLD_ZONE || '').trim() || undefined;
+    floodZoneSubtype = String(femaAttrs.ZONE_SUBTY || '').trim() || undefined;
+    const sfha = String(femaAttrs.SFHA_TF || '').trim().toUpperCase();
+    floodInsuranceRequired =
+      sfha === 'T' || Boolean(floodZone && /^(A|AE|AH|AO|AR|A99|V|VE)\b/i.test(floodZone));
+  }
+
+  // Parse CAL FIRE FHSZ (CA only)
+  let wildfireZone: 'Very High' | 'High' | 'Moderate' | 'None' | 'Unknown' | undefined;
+  let wildfireLabel: string | undefined;
+  if (isCalifornia) {
+    if (fireRes && Array.isArray(fireRes.features)) {
+      if (fireRes.features.length > 0) {
+        // Pick highest severity if multiple polygons intersect
+        const rank = (desc: string) =>
+          /very\s*high/i.test(desc) ? 3 : /high/i.test(desc) ? 2 : /moderate/i.test(desc) ? 1 : 0;
+        let best = fireRes.features[0].attributes || {};
+        for (const f of fireRes.features) {
+          const a = f.attributes || {};
+          if (rank(String(a.FHSZ_Description || a.FHSZ_7Class || '')) > rank(String(best.FHSZ_Description || best.FHSZ_7Class || ''))) {
+            best = a;
+          }
+        }
+        const desc = String(best.FHSZ_Description || '').trim();
+        const cls7 = String(best.FHSZ_7Class || '').trim();
+        if (/very\s*high/i.test(desc) || /very\s*high/i.test(cls7)) wildfireZone = 'Very High';
+        else if (/high/i.test(desc) || /high/i.test(cls7)) wildfireZone = 'High';
+        else if (/moderate/i.test(desc) || /moderate/i.test(cls7)) wildfireZone = 'Moderate';
+        else wildfireZone = 'None';
+        wildfireLabel = cls7 || desc || undefined;
+      } else {
+        wildfireZone = 'None';
+        wildfireLabel = 'Outside Mapped Fire Hazard Zone';
+      }
+    } else {
+      wildfireZone = 'Unknown';
+    }
+  }
+
+  const profile: Record<string, any> = {
+    addressKey: fullAddress,
+    checkedAt: nowIso,
+    lat,
+    lng,
+    floodInsuranceRequired,
+  };
+  if (wildfireZone) profile.wildfireZone = wildfireZone;
+  if (wildfireLabel) profile.wildfireLabel = wildfireLabel;
+  if (floodZone) profile.floodZone = floodZone;
+  if (floodZoneSubtype) profile.floodZoneSubtype = floodZoneSubtype;
+  if (floodInsuranceRequired) profile.estimatedAnnualFloodInsurance = 1800;
+
+  return profile;
+}
+
 /**
  * Callable Function: Fetches and caches:
  *  1. Google Street View Static thumbnails (480x270 JPEG) for each shortlisted property (fetched once per address).
- *  2. Google Maps Static overview map (640x320 @2x JPEG) plotting all shortlisted homes (blue 1,2,3)
+ *  2. Free CAL FIRE FHSZ (Wildfire) & FEMA NFHL (Flood) hazard profiles (fetched once per address).
+ *  3. Google Maps Static overview map (640x320 @2x JPEG) plotting all shortlisted homes (blue 1,2,3)
  *     and commute destinations (gold A,B,C), cached by address fingerprint.
  */
 export const fetchWorkspaceVisuals = onCall(
@@ -1082,6 +1212,38 @@ export const fetchWorkspaceVisuals = onCall(
         }
       } catch (err: any) {
         logger.warn('Property thumbnail lookup failed', { address: fullAddress, error: err?.message });
+      }
+    }
+
+    // 1b. Fetch & cache free CAL FIRE Wildfire + FEMA Flood hazard profiles (once per address)
+    let hazardsUpdated = 0;
+    for (const item of props) {
+      const p = item.data;
+      const fullAddress = [p.address, p.city, p.state, p.zip].filter(Boolean).join(', ').trim();
+      if (!fullAddress) continue;
+
+      const hazardCached = !forceRefresh && p.hazardProfile?.addressKey === fullAddress;
+      if (hazardCached) continue;
+
+      try {
+        let lat = typeof p.lat === 'number' ? p.lat : undefined;
+        let lng = typeof p.lng === 'number' ? p.lng : undefined;
+        if (lat === undefined || lng === undefined) {
+          const geo = await geocodeAddressFree(fullAddress);
+          if (geo) {
+            lat = geo.lat;
+            lng = geo.lng;
+          }
+        }
+        if (lat !== undefined && lng !== undefined) {
+          const hazardProfile = await lookupPropertyHazards(fullAddress, p.state || '', lat, lng, nowIso);
+          const patch: Record<string, any> = { hazardProfile, lat, lng };
+          await item.ref.set(patch, { merge: true });
+          item.data = { ...p, ...patch };
+          hazardsUpdated += 1;
+        }
+      } catch (err: any) {
+        logger.warn('Property hazard lookup failed', { address: fullAddress, error: err?.message });
       }
     }
 

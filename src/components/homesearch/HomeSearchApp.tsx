@@ -134,6 +134,7 @@ export default function HomeSearchApp() {
     propertyTaxRate: '' as string | number,
     melloRoosMonthly: '' as string | number,
     annualInsurance: '' as string | number,
+    annualFloodInsurance: '' as string | number,
     sellerCreditOverride: '' as string | number,
     beds: '' as string | number,
     baths: '' as string | number,
@@ -304,7 +305,8 @@ export default function HomeSearchApp() {
       if (!full) return false;
       return (
         p.streetViewAddressKey !== full ||
-        (!p.streetViewImage && !(p.streetViewStatus === 'unavailable' && p.satelliteAttempted))
+        (!p.streetViewImage && !(p.streetViewStatus === 'unavailable' && p.satelliteAttempted)) ||
+        p.hazardProfile?.addressKey !== full
       );
     });
 
@@ -399,6 +401,7 @@ export default function HomeSearchApp() {
       propertyTaxRate: '',
       melloRoosMonthly: '',
       annualInsurance: '',
+      annualFloodInsurance: '',
       sellerCreditOverride: '',
       beds: '',
       baths: '',
@@ -426,6 +429,7 @@ export default function HomeSearchApp() {
       propertyTaxRate: prop.propertyTaxRate || '',
       melloRoosMonthly: prop.melloRoosMonthly ? prop.melloRoosMonthly : '',
       annualInsurance: prop.annualInsurance || '',
+      annualFloodInsurance: prop.annualFloodInsurance || '',
       sellerCreditOverride:
         prop.sellerCreditOverride !== undefined ? prop.sellerCreditOverride : '',
       beds: prop.beds || '',
@@ -587,6 +591,7 @@ export default function HomeSearchApp() {
           isAttachedCondo: Boolean(nextDraft.isAttachedCondo),
           melloRoosMonthly: Number(nextDraft.melloRoosMonthly) || 0,
           annualInsurance: Number(nextDraft.annualInsurance) > 0 ? Number(nextDraft.annualInsurance) : undefined,
+          annualFloodInsurance: Number(nextDraft.annualFloodInsurance) > 0 ? Number(nextDraft.annualFloodInsurance) : undefined,
           sellerCreditOverride: parsedCreditOverride,
           updatedAt: now,
         }
@@ -604,6 +609,7 @@ export default function HomeSearchApp() {
           propertyTaxRate: Number(nextDraft.propertyTaxRate) || tax.rate,
           melloRoosMonthly: Number(nextDraft.melloRoosMonthly) || 0,
           annualInsurance: Number(nextDraft.annualInsurance) > 0 ? Number(nextDraft.annualInsurance) : undefined,
+          annualFloodInsurance: Number(nextDraft.annualFloodInsurance) > 0 ? Number(nextDraft.annualFloodInsurance) : undefined,
           sellerCreditOverride: parsedCreditOverride,
           beds: Number(nextDraft.beds) || undefined,
           baths: Number(nextDraft.baths) || undefined,
@@ -669,6 +675,7 @@ export default function HomeSearchApp() {
         propertyTaxRate: Number(propDraft.propertyTaxRate) || 1.17,
         melloRoosMonthly: Number(propDraft.melloRoosMonthly) || 0,
         annualInsurance: Number(propDraft.annualInsurance) > 0 ? Number(propDraft.annualInsurance) : undefined,
+        annualFloodInsurance: Number(propDraft.annualFloodInsurance) > 0 ? Number(propDraft.annualFloodInsurance) : undefined,
         sellerCreditOverride: parsedCreditOverride,
         beds: Number(propDraft.beds) || undefined,
         baths: Number(propDraft.baths) || undefined,
@@ -718,6 +725,7 @@ export default function HomeSearchApp() {
       propertyTaxRate: Number(propDraft.propertyTaxRate) || 1.17,
       melloRoosMonthly: Number(propDraft.melloRoosMonthly) || 0,
       annualInsurance: Number(propDraft.annualInsurance) > 0 ? Number(propDraft.annualInsurance) : undefined,
+      annualFloodInsurance: Number(propDraft.annualFloodInsurance) > 0 ? Number(propDraft.annualFloodInsurance) : undefined,
       sellerCreditOverride: parsedCreditOverride,
       beds: Number(propDraft.beds) || undefined,
       baths: Number(propDraft.baths) || undefined,
@@ -2618,9 +2626,19 @@ export default function HomeSearchApp() {
                 <input
                   type="number"
                   className="hs-input"
-                  placeholder="Auto 0.35%"
+                  placeholder="Auto 0.35% (higher in Fire Zone)"
                   value={propDraft.annualInsurance || ''}
                   onChange={(e) => setPropDraft({ ...propDraft, annualInsurance: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Annual Flood Ins. ($ opt.)</label>
+                <input
+                  type="number"
+                  className="hs-input"
+                  placeholder="Auto $1,800 if FEMA A/AE/V"
+                  value={propDraft.annualFloodInsurance || ''}
+                  onChange={(e) => setPropDraft({ ...propDraft, annualFloodInsurance: Number(e.target.value) || 0 })}
                 />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: '0.4rem' }}>

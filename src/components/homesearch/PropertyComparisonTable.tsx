@@ -724,25 +724,58 @@ export default function PropertyComparisonTable({
                 </td>
                 {computed.map(({ prop, pitia }) => (
                   <td key={prop.id}>
-                    <div style={{ fontSize: '0.78rem', color: '#475569', display: 'grid', gap: '2px' }}>
-                      <div>
-                        Loan Amount: <strong>{fmt(pitia.finalLoanAmount)}</strong> ({fmtPct3(pitia.ltv)} LTV)
+                    <div style={{ fontSize: '0.78rem', color: '#475569', display: 'grid', gap: '3px' }}>
+                      <div style={{ whiteSpace: 'nowrap' }}>
+                        Loan: <strong>{fmt(pitia.finalLoanAmount)}</strong> ({fmtPct3(pitia.ltv)} LTV)
                       </div>
-                      <div>P&amp;I: <strong>{fmt(pitia.monthlyPI)}</strong></div>
-                      <div>
+                      <div style={{ whiteSpace: 'nowrap' }}>
+                        P&amp;I: <strong>{fmt(pitia.monthlyPI)}</strong>
+                      </div>
+                      <div style={{ whiteSpace: 'nowrap' }}>
                         Taxes{pitia.monthlyMelloRoos > 0 ? ' + CFD' : ''}: <strong>{fmt(pitia.monthlyTotalTaxes)}</strong>{' '}
                         <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
                           ({fmtPct3(prop.propertyTaxRate)}
-                          {prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)}/mo CFD` : ''})
+                          {prop.melloRoosMonthly > 0 ? ` + ${fmt(prop.melloRoosMonthly)}/mo` : ''})
                         </span>
                       </div>
-                      <div>Insurance: <strong>{fmt(pitia.monthlyInsurance)}</strong></div>
+                      <div style={{ whiteSpace: 'nowrap' }}>
+                        Insurance: <strong>{fmt(pitia.monthlyInsurance)}</strong>
+                        {pitia.wildfireInsuranceBumped && (
+                          <span
+                            title="Auto-adjusted upward because property is in a CAL FIRE High/Very High Fire Hazard Severity Zone (CA FAIR Plan often runs 2–4x standard premiums)."
+                            style={{
+                              marginLeft: '5px',
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              color: '#b45309',
+                              background: '#fef3c7',
+                              padding: '1px 5px',
+                              borderRadius: '4px',
+                              cursor: 'help',
+                            }}
+                          >
+                            {prop.hazardProfile?.wildfireZone === 'Very High' ? 'FAIR Plan est.' : 'High Fire est.'}
+                          </span>
+                        )}
+                      </div>
+                      {pitia.monthlyFloodInsurance > 0 && (
+                        <div style={{ whiteSpace: 'nowrap' }}>
+                          Flood Ins: <strong>{fmt(pitia.monthlyFloodInsurance)}</strong>{' '}
+                          <span style={{ fontSize: '0.72rem', color: '#1d4ed8', fontWeight: 600 }}>
+                            ({prop.hazardProfile?.floodZone ? `Zone ${prop.hazardProfile.floodZone}` : 'Flood Zone'})
+                          </span>
+                        </div>
+                      )}
                       {pitia.monthlyMI > 0 && (
-                        <div>
+                        <div style={{ whiteSpace: 'nowrap' }}>
                           MI ({fmtPct3(pitia.miAnnualFactorPct)}): <strong>{fmt(pitia.monthlyMI)}</strong>
                         </div>
                       )}
-                      {pitia.monthlyHOA > 0 && <div>HOA: <strong>{fmt(pitia.monthlyHOA)}</strong></div>}
+                      {pitia.monthlyHOA > 0 && (
+                        <div style={{ whiteSpace: 'nowrap' }}>
+                          HOA: <strong>{fmt(pitia.monthlyHOA)}</strong>
+                        </div>
+                      )}
                     </div>
                   </td>
                 ))}
@@ -757,6 +790,74 @@ export default function PropertyComparisonTable({
                     )}
                   </td>
                 ))}
+              </tr>
+              <tr>
+                <td>
+                  <div style={{ fontWeight: 700, color: '#060A2D' }}>Wildfire &amp; Flood</div>
+                  <div style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748b' }}>
+                    CAL FIRE &amp; FEMA NFHL
+                  </div>
+                </td>
+                {computed.map(({ prop }) => {
+                  const hz = prop.hazardProfile;
+                  const wf = hz?.wildfireZone;
+                  const floodZone = hz?.floodZone;
+                  const floodReq = Boolean(hz?.floodInsuranceRequired);
+                  return (
+                    <td key={prop.id}>
+                      {!hz ? (
+                        <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                          Checking hazard zones...
+                        </span>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                          {wf && wf !== 'Unknown' && (
+                            <span
+                              className={`hs-pill ${
+                                wf === 'Very High'
+                                  ? 'hs-pill-red'
+                                  : wf === 'High'
+                                  ? 'hs-pill-amber'
+                                  : wf === 'Moderate'
+                                  ? 'hs-pill-slate'
+                                  : 'hs-pill-green'
+                              }`}
+                              title={
+                                wf === 'Very High'
+                                  ? `CAL FIRE ${hz.wildfireLabel || 'Very High Fire Hazard Zone'} — often requires CA FAIR Plan coverage (2–4× standard insurance). Insurance estimate auto-adjusted.`
+                                  : wf === 'High'
+                                  ? `CAL FIRE ${hz.wildfireLabel || 'High Fire Hazard Zone'} — elevated wildfire insurance risk. Insurance estimate auto-adjusted.`
+                                  : hz.wildfireLabel || 'CAL FIRE Fire Hazard Severity Zone'
+                              }
+                            >
+                              {wf === 'Very High'
+                                ? '🔥 Very High Fire (FAIR Plan risk)'
+                                : wf === 'High'
+                                ? '🔥 High Fire Hazard Zone'
+                                : wf === 'Moderate'
+                                ? 'Moderate Fire Zone'
+                                : '✓ Standard Fire Zone'}
+                            </span>
+                          )}
+                          {floodZone && (
+                            <span
+                              className={`hs-pill ${floodReq ? 'hs-pill-blue' : 'hs-pill-green'}`}
+                              title={
+                                floodReq
+                                  ? `FEMA Special Flood Hazard Area (Zone ${floodZone}${hz.floodZoneSubtype ? ` — ${hz.floodZoneSubtype}` : ''}). Flood insurance is typically lender-required; est. added to PITIA.`
+                                  : `FEMA Zone ${floodZone}${hz.floodZoneSubtype ? ` — ${hz.floodZoneSubtype}` : ''}. Minimal flood hazard; flood insurance generally not required.`
+                              }
+                            >
+                              {floodReq
+                                ? `🌊 FEMA Zone ${floodZone} (Flood Ins. Req.)`
+                                : `✓ FEMA Zone ${floodZone} (Minimal Flood)`}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  );
+                })}
               </tr>
 
               {/* SECTION: CASH TO CLOSE (Selected Program Only + Clickable Itemized Modals) */}

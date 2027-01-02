@@ -12,9 +12,44 @@ import type {
   PropertyCommuteSummary,
   QualificationResult,
   SafeFitLevel,
+  WeekdayKey,
   WorkspaceBorrower,
   WorkspaceProperty,
 } from './homebuyer-types';
+
+export const ALL_WEEKDAYS: Array<{ key: WeekdayKey; short: string; label: string }> = [
+  { key: 'mon', short: 'M', label: 'Mon' },
+  { key: 'tue', short: 'T', label: 'Tue' },
+  { key: 'wed', short: 'W', label: 'Wed' },
+  { key: 'thu', short: 'Th', label: 'Thu' },
+  { key: 'fri', short: 'F', label: 'Fri' },
+  { key: 'sat', short: 'Sa', label: 'Sat' },
+  { key: 'sun', short: 'Su', label: 'Sun' },
+];
+
+export const DEFAULT_WORKWEEK_DAYS: WeekdayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri'];
+
+export function resolveDestinationDays(
+  dest: Pick<CommuteDestination, 'daysOfWeek' | 'workdaysPerWeek'>
+): WeekdayKey[] {
+  if (Array.isArray(dest.daysOfWeek) && dest.daysOfWeek.length > 0) {
+    // Preserve canonical Mon -> Sun order
+    const set = new Set(dest.daysOfWeek);
+    return ALL_WEEKDAYS.map((w) => w.key).filter((k) => set.has(k));
+  }
+  const count = Math.min(7, Math.max(1, Math.round(Number(dest.workdaysPerWeek) || 5)));
+  return ALL_WEEKDAYS.slice(0, count).map((w) => w.key);
+}
+
+export function formatDaysOfWeekShort(days: WeekdayKey[]): string {
+  const ordered = resolveDestinationDays({ daysOfWeek: days, workdaysPerWeek: days.length || 5 });
+  const keyStr = ordered.join(',');
+  if (keyStr === 'mon,tue,wed,thu,fri') return 'Mon–Fri (5d/wk)';
+  if (keyStr === 'mon,tue,wed,thu,fri,sat,sun') return 'Daily (7d/wk)';
+  if (keyStr === 'sat,sun') return 'Sat–Sun (2d/wk)';
+  const labels = ordered.map((k) => ALL_WEEKDAYS.find((w) => w.key === k)?.label || k);
+  return `${labels.join(', ')} (${ordered.length}d/wk)`;
+}
 
 /** Default itemized California-realistic buyer closing cost schedule */
 export function createDefaultClosingCostSchedule(): ClosingCostSchedule {

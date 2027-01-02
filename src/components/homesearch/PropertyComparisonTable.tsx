@@ -27,12 +27,15 @@ import type {
   WorkspaceProperty,
 } from '../../../lib/homebuyer-types';
 import {
+  ALL_WEEKDAYS,
   calculateCashToClose,
   calculatePropertyPitia,
   evaluatePropertyQualification,
   fmtPct3,
+  formatDaysOfWeekShort,
   formatDownPaymentLabel,
   getEffectiveFinancialTotals,
+  resolveDestinationDays,
 } from '../../../lib/homebuyer-engine';
 
 interface Props {
@@ -905,12 +908,35 @@ export default function PropertyComparisonTable({
                         </div>
                       )}
                       <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '3px', borderTop: '1px dashed #e2e8f0', paddingTop: '5px' }}>
-                        {Object.values(cs.byDestination || {}).map((d) => (
-                          <div key={d.destinationId} style={{ fontSize: '0.72rem', color: '#475569' }}>
-                            <strong>{d.label}:</strong> {Math.round(d.morningMinutes)}m AM / {Math.round(d.eveningMinutes)}m PM ({d.monthlyHours.toFixed(1)} hrs/mo)
-                            {d.recommendedLeaveHomeTime ? ` · Leave ~${d.recommendedLeaveHomeTime}` : ''}
-                          </div>
-                        ))}
+                        {Object.values(cs.byDestination || {}).map((d) => {
+                          // Surface peak evening commute day if it's >= 5 min heavier than average (e.g., Friday PM rush)
+                          let peakNote = '';
+                          if (d.dailyBreakdown) {
+                            const entries = Object.entries(d.dailyBreakdown);
+                            let peakDay = '';
+                            let peakPm = 0;
+                            for (const [k, v] of entries) {
+                              if (v && v.eveningMinutes > peakPm) {
+                                peakPm = v.eveningMinutes;
+                                peakDay = k;
+                              }
+                            }
+                            if (peakDay && peakPm - d.eveningMinutes >= 5) {
+                              const dayLabel = ALL_WEEKDAYS.find((w) => w.key === peakDay)?.label || peakDay;
+                              peakNote = ` · Peak ${dayLabel} PM ${Math.round(peakPm)}m`;
+                            }
+                          }
+                          const daysText = d.daysOfWeek?.length
+                            ? formatDaysOfWeekShort(resolveDestinationDays({ daysOfWeek: d.daysOfWeek, workdaysPerWeek: d.workdaysPerWeek }))
+                            : `${d.workdaysPerWeek}d/wk`;
+                          return (
+                            <div key={d.destinationId} style={{ fontSize: '0.72rem', color: '#475569' }}>
+                              <strong>{d.label}</strong> ({daysText}): {Math.round(d.morningMinutes)}m AM / {Math.round(d.eveningMinutes)}m PM ({d.monthlyHours.toFixed(1)} hrs/mo)
+                              {peakNote}
+                              {d.recommendedLeaveHomeTime ? ` · Leave ~${d.recommendedLeaveHomeTime}` : ''}
+                            </div>
+                          );
+                        })}
                       </div>
                     </td>
                   );

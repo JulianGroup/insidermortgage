@@ -39,15 +39,19 @@ import type {
   NoteTag,
   PreApprovalRequest,
   PropertyNote,
+  WeekdayKey,
   WorkspaceProperty,
 } from '../../../lib/homebuyer-types';
 import {
   buildPropertyCommuteSummary,
+  DEFAULT_WORKWEEK_DAYS,
   evaluatePropertyQualification,
   fmtPct3,
+  formatDaysOfWeekShort,
   formatDownPaymentLabel,
   getDefaultEstimatedClosingDate,
   getEffectiveFinancialTotals,
+  resolveDestinationDays,
   suggestPropertyTaxRate,
 } from '../../../lib/homebuyer-engine';
 import {
@@ -70,6 +74,7 @@ import { DEMO_FINANCIALS, DEMO_PROPERTIES, DEMO_REQUESTS, DEMO_WORKSPACE } from 
 import PropertyComparisonTable from './PropertyComparisonTable';
 import AddressAutocompleteInput, { type ParsedAddressSelection } from './AddressAutocompleteInput';
 import WorkspaceMapCard from './WorkspaceMapCard';
+import WeekdaySelector from './WeekdaySelector';
 import './HomeSearch.css';
 
 const fmt = (n: number) => `$${Math.round(n || 0).toLocaleString('en-US')}`;
@@ -151,7 +156,7 @@ export default function HomeSearchApp() {
   const [destDraft, setDestDraft] = useState({
     label: '',
     address: '',
-    workdaysPerWeek: 5,
+    daysOfWeek: [...DEFAULT_WORKWEEK_DAYS] as WeekdayKey[],
     morningTimeMode: 'arrive_by' as 'arrive_by' | 'leave_at',
     targetArrivalTime: '08:30',
     typicalDepartureTime: '17:30',
@@ -160,7 +165,7 @@ export default function HomeSearchApp() {
   const [editDestDraft, setEditDestDraft] = useState({
     label: '',
     address: '',
-    workdaysPerWeek: 5,
+    daysOfWeek: [...DEFAULT_WORKWEEK_DAYS] as WeekdayKey[],
     morningTimeMode: 'arrive_by' as 'arrive_by' | 'leave_at',
     targetArrivalTime: '08:30',
     typicalDepartureTime: '17:30',
@@ -733,11 +738,13 @@ export default function HomeSearchApp() {
   const handleAddDestination = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!workspace || !destDraft.label.trim() || !destDraft.address.trim()) return;
+    const days = destDraft.daysOfWeek.length > 0 ? destDraft.daysOfWeek : [...DEFAULT_WORKWEEK_DAYS];
     const nextDest: CommuteDestination = {
       id: `dest_${Date.now().toString(36)}`,
       label: destDraft.label.trim(),
       address: destDraft.address.trim(),
-      workdaysPerWeek: Number(destDraft.workdaysPerWeek) || 5,
+      workdaysPerWeek: days.length,
+      daysOfWeek: days,
       morningTimeMode: destDraft.morningTimeMode,
       targetArrivalTime: destDraft.targetArrivalTime || '08:30',
       typicalDepartureTime: destDraft.typicalDepartureTime || '17:30',
@@ -751,7 +758,7 @@ export default function HomeSearchApp() {
     setDestDraft({
       label: '',
       address: '',
-      workdaysPerWeek: 5,
+      daysOfWeek: [...DEFAULT_WORKWEEK_DAYS],
       morningTimeMode: 'arrive_by',
       targetArrivalTime: '08:30',
       typicalDepartureTime: '17:30',
@@ -774,7 +781,7 @@ export default function HomeSearchApp() {
     setEditDestDraft({
       label: dest.label || '',
       address: dest.address || '',
-      workdaysPerWeek: Number(dest.workdaysPerWeek) || 5,
+      daysOfWeek: resolveDestinationDays(dest),
       morningTimeMode: dest.morningTimeMode === 'leave_at' ? 'leave_at' : 'arrive_by',
       targetArrivalTime: dest.targetArrivalTime || '08:30',
       typicalDepartureTime: dest.typicalDepartureTime || '17:30',
@@ -784,13 +791,15 @@ export default function HomeSearchApp() {
   const handleSaveEditDestination = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!workspace || !editingDestId || !editDestDraft.label.trim() || !editDestDraft.address.trim()) return;
+    const days = editDestDraft.daysOfWeek.length > 0 ? editDestDraft.daysOfWeek : [...DEFAULT_WORKWEEK_DAYS];
     const nextList = (workspace.commuteDestinations || []).map((d) =>
       d.id === editingDestId
         ? {
             ...d,
             label: editDestDraft.label.trim(),
             address: editDestDraft.address.trim(),
-            workdaysPerWeek: Math.min(7, Math.max(1, Number(editDestDraft.workdaysPerWeek) || 5)),
+            workdaysPerWeek: days.length,
+            daysOfWeek: days,
             morningTimeMode: editDestDraft.morningTimeMode,
             targetArrivalTime: editDestDraft.targetArrivalTime || '08:30',
             typicalDepartureTime: editDestDraft.typicalDepartureTime || '17:30',
@@ -1651,17 +1660,13 @@ export default function HomeSearchApp() {
                                 }
                               />
                             </div>
-                            <div>
-                              <label style={{ fontSize: '0.74rem', fontWeight: 600 }}>Days / Week</label>
-                              <input
-                                type="number"
-                                min={1}
-                                max={7}
-                                className="hs-input"
-                                value={editDestDraft.workdaysPerWeek}
-                                onChange={(e) =>
-                                  setEditDestDraft({ ...editDestDraft, workdaysPerWeek: Number(e.target.value) || 5 })
-                                }
+                            <div style={{ gridColumn: 'span 2' }}>
+                              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '4px' }}>
+                                Days of Week ({editDestDraft.daysOfWeek.length}d/wk)
+                              </label>
+                              <WeekdaySelector
+                                value={editDestDraft.daysOfWeek}
+                                onChange={(days) => setEditDestDraft({ ...editDestDraft, daysOfWeek: days })}
                               />
                             </div>
                             <div>
@@ -1744,7 +1749,7 @@ export default function HomeSearchApp() {
                           <strong style={{ fontSize: '0.9rem' }}>{d.label}</strong>
                           <div style={{ fontSize: '0.78rem', color: '#475569' }}>{d.address}</div>
                           <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '2px' }}>
-                            {d.workdaysPerWeek} days/wk ·{' '}
+                            {formatDaysOfWeekShort(resolveDestinationDays(d))} ·{' '}
                             {d.morningTimeMode === 'leave_at' ? 'Leave home' : 'Arrive by'} {d.targetArrivalTime} / PM leave {d.typicalDepartureTime}
                           </div>
                         </div>
@@ -1816,11 +1821,13 @@ export default function HomeSearchApp() {
                       onSelectAddress={async (addr) => {
                         if (!workspace) return;
                         const label = destDraft.label.trim() || addr.street;
+                        const days = destDraft.daysOfWeek.length > 0 ? destDraft.daysOfWeek : [...DEFAULT_WORKWEEK_DAYS];
                         const nextDest: CommuteDestination = {
                           id: `dest_${Date.now().toString(36)}`,
                           label,
                           address: addr.fullLabel,
-                          workdaysPerWeek: Number(destDraft.workdaysPerWeek) || 5,
+                          workdaysPerWeek: days.length,
+                          daysOfWeek: days,
                           morningTimeMode: destDraft.morningTimeMode,
                           targetArrivalTime: destDraft.targetArrivalTime || '08:30',
                           typicalDepartureTime: destDraft.typicalDepartureTime || '17:30',
@@ -1834,7 +1841,7 @@ export default function HomeSearchApp() {
                         setDestDraft({
                           label: '',
                           address: '',
-                          workdaysPerWeek: 5,
+                          daysOfWeek: [...DEFAULT_WORKWEEK_DAYS],
                           morningTimeMode: 'arrive_by',
                           targetArrivalTime: '08:30',
                           typicalDepartureTime: '17:30',
@@ -1849,15 +1856,13 @@ export default function HomeSearchApp() {
                       </div>
                     )}
                   </div>
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600 }}>Days / Week</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={7}
-                      className="hs-input"
-                      value={destDraft.workdaysPerWeek}
-                      onChange={(e) => setDestDraft({ ...destDraft, workdaysPerWeek: Number(e.target.value) || 5 })}
+                  <div style={{ gridColumn: 'span 2' }}>
+                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '4px' }}>
+                      Days of Week ({destDraft.daysOfWeek.length}d/wk — per-day Google traffic)
+                    </label>
+                    <WeekdaySelector
+                      value={destDraft.daysOfWeek}
+                      onChange={(days) => setDestDraft({ ...destDraft, daysOfWeek: days })}
                     />
                   </div>
                   <div>

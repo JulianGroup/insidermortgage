@@ -61,11 +61,13 @@ import {
   createDefaultProgramA,
   createDefaultProgramB,
   DEFAULT_PREAPPROVAL_CONDITIONS,
+  DEFAULT_WORKWEEK_DAYS,
   evaluatePropertyQualification,
   fmtPct3,
   formatDownPaymentLabel,
   formatHouseholdDisplayName,
   getDefaultEstimatedClosingDate,
+  resolveDestinationDays,
   suggestPropertyTaxRate,
 } from '../../../lib/homebuyer-engine';
 import BorrowerFinancialsEditor, {
@@ -75,6 +77,7 @@ import BorrowerFinancialsEditor, {
 import AddressAutocompleteInput, {
   type ParsedAddressSelection,
 } from '../../components/homesearch/AddressAutocompleteInput';
+import WeekdaySelector from '../../components/homesearch/WeekdaySelector';
 import BuyerIntroEmailModal from './BuyerIntroEmailModal';
 import {
   appendRateNoteToCrmContact,
@@ -2115,6 +2118,7 @@ export default function AdminHomebuyerPortal() {
                         label: `Workplace ${(draftWs.commuteDestinations?.length || 0) + 1}`,
                         address: '',
                         workdaysPerWeek: 5,
+                        daysOfWeek: [...DEFAULT_WORKWEEK_DAYS],
                         morningTimeMode: 'arrive_by',
                         targetArrivalTime: '08:30',
                         typicalDepartureTime: '17:30',
@@ -2152,7 +2156,7 @@ export default function AdminHomebuyerPortal() {
                         key={dest.id}
                         style={{
                           display: 'grid',
-                          gridTemplateColumns: '1fr 1.8fr 72px 135px 95px 95px 36px',
+                          gridTemplateColumns: '1fr 1.6fr auto 130px 92px 92px 36px',
                           gap: '0.5rem',
                           alignItems: 'end',
                         }}
@@ -2193,16 +2197,13 @@ export default function AdminHomebuyerPortal() {
                           />
                         </div>
                         <div>
-                          <label style={labelStyle}>Days/Wk</label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={7}
-                            style={inputStyle}
-                            value={dest.workdaysPerWeek}
-                            onChange={(e) => {
+                          <label style={labelStyle}>Days of Week</label>
+                          <WeekdaySelector
+                            compact
+                            value={resolveDestinationDays(dest)}
+                            onChange={(days) => {
                               const arr = [...draftWs.commuteDestinations];
-                              arr[idx] = { ...dest, workdaysPerWeek: Number(e.target.value) || 5 };
+                              arr[idx] = { ...dest, daysOfWeek: days, workdaysPerWeek: days.length };
                               setDraftWs({ ...draftWs, commuteDestinations: arr });
                             }}
                           />

@@ -210,11 +210,14 @@ export interface BuyerFinancials {
   updatedAt: string;
 }
 
+export type WeekdayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
 export interface CommuteDestination {
   id: string;
   label: string; // e.g., "Sarah Work - Sorrento Valley"
   address: string;
-  workdaysPerWeek: number; // e.g., 5
+  workdaysPerWeek: number; // e.g., 5 (synced with daysOfWeek.length)
+  daysOfWeek?: WeekdayKey[]; // Exact days checked (defaults to Mon–Fri when omitted)
   morningTimeMode?: 'arrive_by' | 'leave_at'; // Arrive at location by vs. Leave home at
   targetArrivalTime: string; // "08:30" (used as arrive-by or leave-home time based on morningTimeMode)
   typicalDepartureTime: string; // "17:30" (PM departure from location back home)
@@ -227,6 +230,8 @@ export interface DestinationCommuteResult {
   eveningMinutes: number;
   distanceMiles: number;
   workdaysPerWeek: number;
+  daysOfWeek?: WeekdayKey[];
+  dailyBreakdown?: Partial<Record<WeekdayKey, { morningMinutes: number; eveningMinutes: number }>>;
   dailyRoundTripMinutes: number;
   monthlyHours: number;
   monthlyMiles: number;

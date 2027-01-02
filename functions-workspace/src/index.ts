@@ -276,17 +276,29 @@ function shiftHHMM(timeHHMM: string, deltaMinutes: number): string {
   return `${hh}:${mm}`;
 }
 
-/** Helper to compute next Wednesday at HH:MM Pacific/local ISO timestamp for traffic-aware routing */
-function nextWednesdayIso(timeHHMM: string): string {
+const WEEKDAY_UTC_NUM: Record<string, number> = {
+  sun: 0,
+  mon: 1,
+  tue: 2,
+  wed: 3,
+  thu: 4,
+  fri: 5,
+  sat: 6,
+};
+const CANONICAL_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+
+/** Helper to compute next occurrence of a specific weekday (mon..sun) at HH:MM Pacific time */
+function nextWeekdayIso(dayKey: string, timeHHMM: string): string {
+  const targetDay = WEEKDAY_UTC_NUM[dayKey] ?? 3; // default Wed
   const [hStr, mStr] = (timeHHMM || '08:00').split(':');
   const hour = Math.min(23, Math.max(0, Number(hStr) || 8));
   const minute = Math.min(59, Math.max(0, Number(mStr) || 0));
 
   const now = new Date();
   const target = new Date(now.getTime());
-  const day = target.getUTCDay();
-  const daysUntilWed = ((3 - day + 7) % 7) || 7;
-  target.setUTCDate(target.getUTCDate() + daysUntilWed);
+  const currentDay = target.getUTCDay();
+  const daysUntil = ((targetDay - currentDay + 7) % 7) || 7;
+  target.setUTCDate(target.getUTCDate() + daysUntil);
   // Shift +8h to approximate US Pacific time for consistent traffic estimates
   target.setUTCHours((hour + 8) % 24, minute, 0, 0);
   if (hour + 8 >= 24) {
@@ -414,40 +426,93 @@ export const computePropertyCommutes = onCall(
         const morningMode: 'arrive_by' | 'leave_at' =
           dest.morningTimeMode === 'leave_at' ? 'leave_at' : 'arrive_by';
         const morningClock = dest.targetArrivalTime || '08:30';
-        const pmIso = nextWednesdayIso(dest.typicalDepartureTime || '17:30');
+        const eveningClock = dest.typicalDepartureTime || '17:30';
 
-        let am: { minutes: number; miles: number };
-        let recommendedLeaveHomeTime: string | undefined;
-
-        if (morningMode === 'leave_at') {
-          // User explicitly specified what time they leave home
-          const amIso = nextWednesdayIso(morningClock);
-          am = await queryGoogleRoute(apiKey, originAddress, dest.address, amIso);
-          recommendedLeaveHomeTime = morningClock;
-        } else {
-          // User specified target arrival time: 2-pass traffic estimate to find leave-by time
-          const probeLeave = shiftHHMM(morningClock, -30);
-          const firstPass = await queryGoogleRoute(apiKey, originAddress, dest.address, nextWednesdayIso(probeLeave));
-          const refinedLeave = shiftHHMM(morningClock, -Math.ceil(firstPass.minutes));
-          am = await queryGoogleRoute(apiKey, originAddress, dest.address, nextWednesdayIso(refinedLeave));
-          recommendedLeaveHomeTime = shiftHHMM(morningClock, -Math.ceil(am.minutes));
+        // Resolve exact checked weekdays (backwards-compatible with legacy workdaysPerWeek)
+        let activeDays: string[] = [];
+        if (Array.isArray(dest.daysOfWeek) && dest.daysOfWeek.length > 0) {
+          const set = new Set(dest.daysOfWeek.map((d: any) => String(d).toLowerCase()));
+          activeDays = CANONICAL_DAYS.filter((k) => set.has(k));
+        }
+        if (activeDays.length === 0) {
+          const legacyCount = Math.max(1, Math.min(7, Math.round(Number(dest.workdaysPerWeek) || 5)));
+          activeDays = CANONICAL_DAYS.slice(0, legacyCount);
         }
 
-        const pm = await queryGoogleRoute(apiKey, dest.address, originAddress, pmIso);
+        // Query Google Routes API in parallel for every checked day of the week
+        const dayResults = await Promise.all(
+          activeDays.map(async (dayKey) => {
+            const pmIso = nextWeekdayIso(dayKey, eveningClock);
+            let am: { minutes: number; miles: number };
+            let leaveHomeTime: string;
 
-        const workdays = Math.max(0, Math.min(7, Number(dest.workdaysPerWeek) || 5));
-        const dailyRoundTripMinutes = round2(am.minutes + pm.minutes);
-        const monthlyHours = round2((dailyRoundTripMinutes * workdays * WEEKS_PER_MONTH) / 60);
-        const avgMiles = round2((am.miles + pm.miles) / 2);
-        const monthlyMiles = round2(avgMiles * 2 * workdays * WEEKS_PER_MONTH);
+            if (morningMode === 'leave_at') {
+              am = await queryGoogleRoute(apiKey, originAddress, dest.address, nextWeekdayIso(dayKey, morningClock));
+              leaveHomeTime = morningClock;
+            } else {
+              // 2-pass traffic estimate for this exact weekday's morning rush
+              const probeLeave = shiftHHMM(morningClock, -30);
+              const firstPass = await queryGoogleRoute(
+                apiKey,
+                originAddress,
+                dest.address,
+                nextWeekdayIso(dayKey, probeLeave)
+              );
+              const refinedLeave = shiftHHMM(morningClock, -Math.ceil(firstPass.minutes));
+              am = await queryGoogleRoute(apiKey, originAddress, dest.address, nextWeekdayIso(dayKey, refinedLeave));
+              leaveHomeTime = shiftHHMM(morningClock, -Math.ceil(am.minutes));
+            }
+
+            const pm = await queryGoogleRoute(apiKey, dest.address, originAddress, pmIso);
+            return {
+              dayKey,
+              amMinutes: am.minutes,
+              pmMinutes: pm.minutes,
+              amMiles: am.miles,
+              pmMiles: pm.miles,
+              leaveHomeTime,
+            };
+          })
+        );
+
+        const dailyBreakdown: Record<string, { morningMinutes: number; eveningMinutes: number }> = {};
+        let weeklyAmMinutes = 0;
+        let weeklyPmMinutes = 0;
+        let weeklyRoundTripMiles = 0;
+        let maxAmMinutes = 0;
+
+        for (const r of dayResults) {
+          dailyBreakdown[r.dayKey] = {
+            morningMinutes: r.amMinutes,
+            eveningMinutes: r.pmMinutes,
+          };
+          weeklyAmMinutes += r.amMinutes;
+          weeklyPmMinutes += r.pmMinutes;
+          weeklyRoundTripMiles += r.amMiles + r.pmMiles;
+          if (r.amMinutes > maxAmMinutes) maxAmMinutes = r.amMinutes;
+        }
+
+        const workdays = dayResults.length;
+        const avgAmMinutes = round2(weeklyAmMinutes / workdays);
+        const avgPmMinutes = round2(weeklyPmMinutes / workdays);
+        const dailyRoundTripMinutes = round2((weeklyAmMinutes + weeklyPmMinutes) / workdays);
+        const monthlyHours = round2(((weeklyAmMinutes + weeklyPmMinutes) * WEEKS_PER_MONTH) / 60);
+        const avgOneWayMiles = round2(weeklyRoundTripMiles / (workdays * 2));
+        const monthlyMiles = round2(weeklyRoundTripMiles * WEEKS_PER_MONTH);
+        const recommendedLeaveHomeTime =
+          morningMode === 'leave_at'
+            ? morningClock
+            : shiftHHMM(morningClock, -Math.ceil(avgAmMinutes));
 
         byDestination[dest.id] = {
           destinationId: dest.id,
           label: dest.label || dest.address,
-          morningMinutes: am.minutes,
-          eveningMinutes: pm.minutes,
-          distanceMiles: avgMiles,
+          morningMinutes: avgAmMinutes,
+          eveningMinutes: avgPmMinutes,
+          distanceMiles: avgOneWayMiles,
           workdaysPerWeek: workdays,
+          daysOfWeek: activeDays,
+          dailyBreakdown,
           dailyRoundTripMinutes,
           monthlyHours,
           monthlyMiles,

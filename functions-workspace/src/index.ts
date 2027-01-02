@@ -276,6 +276,53 @@ function shiftHHMM(timeHHMM: string, deltaMinutes: number): string {
   return `${hh}:${mm}`;
 }
 
+const STATE_TIMEZONE_MAP: Record<string, string> = {
+  // Primary licensed states
+  CA: 'America/Los_Angeles',
+  WA: 'America/Los_Angeles',
+  AZ: 'America/Phoenix', // Arizona does not observe DST
+  UT: 'America/Denver',
+  FL: 'America/New_York',
+  // All other US states + DC
+  AL: 'America/Chicago', AK: 'America/Anchorage', AR: 'America/Chicago', CO: 'America/Denver',
+  CT: 'America/New_York', DE: 'America/New_York', DC: 'America/New_York', GA: 'America/New_York',
+  HI: 'Pacific/Honolulu', ID: 'America/Boise', IL: 'America/Chicago', IN: 'America/Indiana/Indianapolis',
+  IA: 'America/Chicago', KS: 'America/Chicago', KY: 'America/New_York', LA: 'America/Chicago',
+  ME: 'America/New_York', MD: 'America/New_York', MA: 'America/New_York', MI: 'America/Detroit',
+  MN: 'America/Chicago', MS: 'America/Chicago', MO: 'America/Chicago', MT: 'America/Denver',
+  NE: 'America/Chicago', NV: 'America/Los_Angeles', NH: 'America/New_York', NJ: 'America/New_York',
+  NM: 'America/Denver', NY: 'America/New_York', NC: 'America/New_York', ND: 'America/Chicago',
+  OH: 'America/New_York', OK: 'America/Chicago', OR: 'America/Los_Angeles', PA: 'America/New_York',
+  RI: 'America/New_York', SC: 'America/New_York', SD: 'America/Chicago', TN: 'America/Chicago',
+  TX: 'America/Chicago', VT: 'America/New_York', VA: 'America/New_York', WV: 'America/New_York',
+  WI: 'America/Chicago', WY: 'America/Denver',
+};
+
+function getTimeZoneForState(state?: string): string {
+  const abbr = String(state || '').trim().toUpperCase();
+  return STATE_TIMEZONE_MAP[abbr] || 'America/Los_Angeles';
+}
+
+function getTimeZoneOffsetMinutes(date: Date, timeZone: string): number {
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  const parts = dtf.formatToParts(date);
+  const map: Record<string, number> = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = Number(p.value);
+  }
+  const asUtc = Date.UTC(map.year, map.month - 1, map.day, map.hour, map.minute, map.second);
+  return Math.round((asUtc - date.getTime()) / 60000);
+}
+
 const WEEKDAY_UTC_NUM: Record<string, number> = {
   sun: 0,
   mon: 1,
@@ -287,24 +334,47 @@ const WEEKDAY_UTC_NUM: Record<string, number> = {
 };
 const CANONICAL_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
-/** Helper to compute next occurrence of a specific weekday (mon..sun) at HH:MM Pacific time */
-function nextWeekdayIso(dayKey: string, timeHHMM: string): string {
+/**
+ * Compute next occurrence of a specific weekday (mon..sun) at HH:MM in the property's
+ * local state timezone (automatically handling Daylight Saving Time & AZ no-DST).
+ */
+function nextWeekdayIso(dayKey: string, timeHHMM: string, timeZone = 'America/Los_Angeles'): string {
   const targetDay = WEEKDAY_UTC_NUM[dayKey] ?? 3; // default Wed
   const [hStr, mStr] = (timeHHMM || '08:00').split(':');
   const hour = Math.min(23, Math.max(0, Number(hStr) || 8));
   const minute = Math.min(59, Math.max(0, Number(mStr) || 0));
 
+  // Determine today's calendar date in the property's local timezone
   const now = new Date();
-  const target = new Date(now.getTime());
-  const currentDay = target.getUTCDay();
-  const daysUntil = ((targetDay - currentDay + 7) % 7) || 7;
-  target.setUTCDate(target.getUTCDate() + daysUntil);
-  // Shift +8h to approximate US Pacific time for consistent traffic estimates
-  target.setUTCHours((hour + 8) % 24, minute, 0, 0);
-  if (hour + 8 >= 24) {
-    target.setUTCDate(target.getUTCDate() + 1);
+  const localNowParts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const pMap: Record<string, number> = {};
+  for (const p of localNowParts) {
+    if (p.type !== 'literal') pMap[p.type] = Number(p.value);
   }
-  return target.toISOString();
+  const todayLocalDate = new Date(Date.UTC(pMap.year, pMap.month - 1, pMap.day));
+  const currentDay = todayLocalDate.getUTCDay();
+  const daysUntil = ((targetDay - currentDay + 7) % 7) || 7;
+  todayLocalDate.setUTCDate(todayLocalDate.getUTCDate() + daysUntil);
+
+  const y = todayLocalDate.getUTCFullYear();
+  const m = todayLocalDate.getUTCMonth();
+  const d = todayLocalDate.getUTCDate();
+
+  // Convert local wall-clock (y, m, d, hour, minute) in timeZone to exact UTC timestamp
+  const utcGuess = Date.UTC(y, m, d, hour, minute, 0);
+  const offset1 = getTimeZoneOffsetMinutes(new Date(utcGuess), timeZone);
+  let exactUtc = utcGuess - offset1 * 60000;
+  // Second pass handles exact DST transition mornings cleanly
+  const offset2 = getTimeZoneOffsetMinutes(new Date(exactUtc), timeZone);
+  if (offset2 !== offset1) {
+    exactUtc = utcGuess - offset2 * 60000;
+  }
+  return new Date(exactUtc).toISOString();
 }
 
 async function queryGoogleRoute(
@@ -409,6 +479,7 @@ export const computePropertyCommutes = onCall(
     }
 
     const originAddress = [prop.address, prop.city, prop.state, prop.zip].filter(Boolean).join(', ');
+    const propertyTimeZone = getTimeZoneForState(prop.state);
     const destinations: any[] = Array.isArray(ws.commuteDestinations) ? ws.commuteDestinations : [];
     if (destinations.length === 0) {
       throw new HttpsError('failed-precondition', 'Add at least one commute destination first.');
@@ -442,12 +513,17 @@ export const computePropertyCommutes = onCall(
         // Query Google Routes API in parallel for every checked day of the week
         const dayResults = await Promise.all(
           activeDays.map(async (dayKey) => {
-            const pmIso = nextWeekdayIso(dayKey, eveningClock);
+            const pmIso = nextWeekdayIso(dayKey, eveningClock, propertyTimeZone);
             let am: { minutes: number; miles: number };
             let leaveHomeTime: string;
 
             if (morningMode === 'leave_at') {
-              am = await queryGoogleRoute(apiKey, originAddress, dest.address, nextWeekdayIso(dayKey, morningClock));
+              am = await queryGoogleRoute(
+                apiKey,
+                originAddress,
+                dest.address,
+                nextWeekdayIso(dayKey, morningClock, propertyTimeZone)
+              );
               leaveHomeTime = morningClock;
             } else {
               // 2-pass traffic estimate for this exact weekday's morning rush
@@ -456,10 +532,15 @@ export const computePropertyCommutes = onCall(
                 apiKey,
                 originAddress,
                 dest.address,
-                nextWeekdayIso(dayKey, probeLeave)
+                nextWeekdayIso(dayKey, probeLeave, propertyTimeZone)
               );
               const refinedLeave = shiftHHMM(morningClock, -Math.ceil(firstPass.minutes));
-              am = await queryGoogleRoute(apiKey, originAddress, dest.address, nextWeekdayIso(dayKey, refinedLeave));
+              am = await queryGoogleRoute(
+                apiKey,
+                originAddress,
+                dest.address,
+                nextWeekdayIso(dayKey, refinedLeave, propertyTimeZone)
+              );
               leaveHomeTime = shiftHHMM(morningClock, -Math.ceil(am.minutes));
             }
 

@@ -28,10 +28,12 @@ import {
   RefreshCw,
   Eye,
   Pencil,
+  Link2,
 } from 'lucide-react';
 import { auth } from '../../lib/firebase';
 import { ADMIN_EMAIL_WHITELIST } from '../../data/taxonomy';
 import { getCountyTaxLookupUrl, lookupParcelNumber } from '../../lib/parcelLookup';
+import { parseListingUrl } from '../../lib/listingUrlParser';
 import type {
   BuyerFinancials,
   BuyerWorkspace,
@@ -116,6 +118,7 @@ export default function HomeSearchApp() {
   const [showAddProp, setShowAddProp] = useState(false);
   const [editingProp, setEditingProp] = useState<WorkspaceProperty | null>(null);
   const [autoSaveMsg, setAutoSaveMsg] = useState('');
+  const [linkParseStatus, setLinkParseStatus] = useState<{ tone: 'success' | 'info'; text: string } | null>(null);
   const [lookingUpParcel, setLookingUpParcel] = useState(false);
   const [commuteAutoSaveMsg, setCommuteAutoSaveMsg] = useState('');
   const [propDraft, setPropDraft] = useState({
@@ -382,6 +385,7 @@ export default function HomeSearchApp() {
   const openNewPropertyModal = () => {
     setEditingProp(null);
     setAutoSaveMsg('');
+    setLinkParseStatus(null);
     setPropDraft({
       address: '',
       city: '',
@@ -408,6 +412,7 @@ export default function HomeSearchApp() {
   const openEditPropertyModal = (prop: WorkspaceProperty) => {
     setEditingProp(prop);
     setAutoSaveMsg('');
+    setLinkParseStatus(null);
     setPropDraft({
       address: prop.address || '',
       city: prop.city || '',
@@ -430,6 +435,78 @@ export default function HomeSearchApp() {
       initialTag: 'note',
     });
     setShowAddProp(true);
+  };
+
+  const handleListingUrlInput = async (rawValue: string) => {
+    const parsed = parseListingUrl(rawValue);
+    if (!parsed) {
+      setPropDraft((prev) => ({ ...prev, listingUrl: rawValue }));
+      setLinkParseStatus(null);
+      return;
+    }
+
+    if (parsed.opaqueIdOnly) {
+      setPropDraft((prev) => ({ ...prev, listingUrl: parsed.url }));
+      setLinkParseStatus({
+        tone: 'info',
+        text: 'Paragon link saved! This MLS link uses a private ID instead of an address — start typing the street address below to auto-fill City, State, ZIP & APN.',
+      });
+      return;
+    }
+
+    if (!parsed.matched) {
+      setPropDraft((prev) => ({ ...prev, listingUrl: parsed.url }));
+      setLinkParseStatus(null);
+      return;
+    }
+
+    const tax = suggestPropertyTaxRate(parsed.zip, parsed.state || propDraft.state);
+    setPropDraft((prev) => ({
+      ...prev,
+      listingUrl: parsed.url,
+      address: parsed.street || prev.address,
+      city: parsed.city || prev.city,
+      state: parsed.state || prev.state,
+      zip: parsed.zip || prev.zip,
+      propertyTaxRate: parsed.zip || parsed.state ? tax.rate : prev.propertyTaxRate,
+    }));
+
+    const addrLabel = [parsed.street, parsed.city, [parsed.state, parsed.zip].filter(Boolean).join(' ')]
+      .filter(Boolean)
+      .join(', ');
+    setLinkParseStatus({
+      tone: 'success',
+      text: `Auto-filled from ${parsed.source}: ${addrLabel} — looking up Parcel # (APN)...`,
+    });
+
+    setLookingUpParcel(true);
+    try {
+      const parcelRes = await lookupParcelNumber({
+        street: parsed.street,
+        city: parsed.city,
+        state: parsed.state,
+        zip: parsed.zip,
+      });
+      if (parcelRes?.parcelNumber) {
+        setPropDraft((prev) => ({ ...prev, parcelNumber: parcelRes.parcelNumber }));
+        setLinkParseStatus({
+          tone: 'success',
+          text: `Auto-filled from ${parsed.source}: ${addrLabel} (Tax ${fmtPct3(tax.rate)} · APN ${parcelRes.parcelNumber})`,
+        });
+      } else {
+        setLinkParseStatus({
+          tone: 'success',
+          text: `Auto-filled from ${parsed.source}: ${addrLabel} (Tax ${fmtPct3(tax.rate)})`,
+        });
+      }
+    } catch {
+      setLinkParseStatus({
+        tone: 'success',
+        text: `Auto-filled from ${parsed.source}: ${addrLabel} (Tax ${fmtPct3(tax.rate)})`,
+      });
+    } finally {
+      setLookingUpParcel(false);
+    }
   };
 
   const handleManualParcelLookup = async () => {
@@ -2318,6 +2395,51 @@ export default function HomeSearchApp() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+              <div
+                style={{
+                  gridColumn: '1 / -1',
+                  background: '#f0f7ff',
+                  border: '1px solid #bfdbfe',
+                  borderRadius: '10px',
+                  padding: '0.65rem 0.75rem',
+                }}
+              >
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: '#0c4a6e',
+                    marginBottom: '4px',
+                  }}
+                >
+                  <Link2 size={14} color="#0468E9" />
+                  Paste Zillow / Redfin / Realtor / Paragon Link
+                  <span style={{ fontWeight: 500, color: '#0369a1' }}>(auto-fills address)</span>
+                </label>
+                <input
+                  className="hs-input"
+                  style={{ background: '#ffffff', borderColor: '#93c5fd' }}
+                  placeholder="Paste listing URL here (e.g. https://www.zillow.com/homedetails/...)"
+                  value={propDraft.listingUrl}
+                  onChange={(e) => handleListingUrlInput(e.target.value)}
+                />
+                {linkParseStatus && (
+                  <div
+                    style={{
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      marginTop: '5px',
+                      color: linkParseStatus.tone === 'success' ? '#15803d' : '#0369a1',
+                    }}
+                  >
+                    {linkParseStatus.tone === 'success' ? '✓ ' : 'ℹ '}
+                    {linkParseStatus.text}
+                  </div>
+                )}
+              </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>List / Offer Price ($) *</label>
                 <NumericFormat
@@ -2536,15 +2658,6 @@ export default function HomeSearchApp() {
                     }
                   />
                 </div>
-              </div>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Listing URL (Paragon / Zillow / Redfin link)</label>
-                <input
-                  className="hs-input"
-                  placeholder="https://..."
-                  value={propDraft.listingUrl}
-                  onChange={(e) => setPropDraft({ ...propDraft, listingUrl: e.target.value })}
-                />
               </div>
               {!editingProp && (
                 <div style={{ gridColumn: '1 / -1' }}>

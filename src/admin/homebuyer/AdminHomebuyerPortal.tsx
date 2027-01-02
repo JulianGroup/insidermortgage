@@ -28,9 +28,11 @@ import {
   Lock,
   Pencil,
   Mail,
+  Link2,
 } from 'lucide-react';
 import { useAdminAuth } from '../AuthContext';
 import { getCountyTaxLookupUrl, lookupParcelNumber } from '../../lib/parcelLookup';
+import { parseListingUrl } from '../../lib/listingUrlParser';
 import {
   loadContact,
   loadDirectoryIndex,
@@ -202,6 +204,7 @@ export default function AdminHomebuyerPortal() {
   const [showAddProp, setShowAddProp] = useState(false);
   const [editingProp, setEditingProp] = useState<WorkspaceProperty | null>(null);
   const [propAutoSaveMsg, setPropAutoSaveMsg] = useState('');
+  const [adminLinkParseStatus, setAdminLinkParseStatus] = useState<{ tone: 'success' | 'info'; text: string } | null>(null);
   const [lookingUpParcel, setLookingUpParcel] = useState(false);
   const [propForm, setPropForm] = useState({
     address: '',
@@ -535,6 +538,7 @@ export default function AdminHomebuyerPortal() {
   const openAddProperty = () => {
     setEditingProp(null);
     setPropAutoSaveMsg('');
+    setAdminLinkParseStatus(null);
     setPropForm({
       address: '',
       city: '',
@@ -559,6 +563,7 @@ export default function AdminHomebuyerPortal() {
   const openEditProperty = (p: WorkspaceProperty) => {
     setEditingProp(p);
     setPropAutoSaveMsg('');
+    setAdminLinkParseStatus(null);
     setPropForm({
       address: p.address,
       city: p.city || '',
@@ -578,6 +583,78 @@ export default function AdminHomebuyerPortal() {
       verifiedByLo: true,
     });
     setShowAddProp(true);
+  };
+
+  const handleAdminListingUrlInput = async (rawValue: string) => {
+    const parsed = parseListingUrl(rawValue);
+    if (!parsed) {
+      setPropForm((prev) => ({ ...prev, listingUrl: rawValue }));
+      setAdminLinkParseStatus(null);
+      return;
+    }
+
+    if (parsed.opaqueIdOnly) {
+      setPropForm((prev) => ({ ...prev, listingUrl: parsed.url }));
+      setAdminLinkParseStatus({
+        tone: 'info',
+        text: 'Paragon link saved! This MLS link uses a private ID instead of an address — start typing the street address below to auto-fill City, State, ZIP & APN.',
+      });
+      return;
+    }
+
+    if (!parsed.matched) {
+      setPropForm((prev) => ({ ...prev, listingUrl: parsed.url }));
+      setAdminLinkParseStatus(null);
+      return;
+    }
+
+    const tax = suggestPropertyTaxRate(parsed.zip, parsed.state || propForm.state);
+    setPropForm((prev) => ({
+      ...prev,
+      listingUrl: parsed.url,
+      address: parsed.street || prev.address,
+      city: parsed.city || prev.city,
+      state: parsed.state || prev.state,
+      zip: parsed.zip || prev.zip,
+      propertyTaxRate: parsed.zip || parsed.state ? tax.rate : prev.propertyTaxRate,
+    }));
+
+    const addrLabel = [parsed.street, parsed.city, [parsed.state, parsed.zip].filter(Boolean).join(' ')]
+      .filter(Boolean)
+      .join(', ');
+    setAdminLinkParseStatus({
+      tone: 'success',
+      text: `Auto-filled from ${parsed.source}: ${addrLabel} — looking up Parcel # (APN)...`,
+    });
+
+    setLookingUpParcel(true);
+    try {
+      const parcelRes = await lookupParcelNumber({
+        street: parsed.street,
+        city: parsed.city,
+        state: parsed.state,
+        zip: parsed.zip,
+      });
+      if (parcelRes?.parcelNumber) {
+        setPropForm((prev) => ({ ...prev, parcelNumber: parcelRes.parcelNumber }));
+        setAdminLinkParseStatus({
+          tone: 'success',
+          text: `Auto-filled from ${parsed.source}: ${addrLabel} (Tax ${fmtPct3(tax.rate)} · APN ${parcelRes.parcelNumber})`,
+        });
+      } else {
+        setAdminLinkParseStatus({
+          tone: 'success',
+          text: `Auto-filled from ${parsed.source}: ${addrLabel} (Tax ${fmtPct3(tax.rate)})`,
+        });
+      }
+    } catch {
+      setAdminLinkParseStatus({
+        tone: 'success',
+        text: `Auto-filled from ${parsed.source}: ${addrLabel} (Tax ${fmtPct3(tax.rate)})`,
+      });
+    } finally {
+      setLookingUpParcel(false);
+    }
   };
 
   const handleAdminParcelLookup = async () => {
@@ -2759,6 +2836,48 @@ export default function AdminHomebuyerPortal() {
                     {editingProp ? 'Verify / Edit Property' : 'Add Property to Interest List'}
                   </h4>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.7rem' }}>
+                    <div
+                      style={{
+                        gridColumn: '1 / -1',
+                        background: '#f0f7ff',
+                        border: '1px solid #bfdbfe',
+                        borderRadius: '10px',
+                        padding: '0.65rem 0.75rem',
+                      }}
+                    >
+                      <label
+                        style={{
+                          ...labelStyle,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          color: '#0c4a6e',
+                        }}
+                      >
+                        <Link2 size={14} color="#0468E9" />
+                        Paste Zillow / Redfin / Realtor / Paragon Link
+                        <span style={{ fontWeight: 500, color: '#0369a1' }}>(auto-fills address)</span>
+                      </label>
+                      <input
+                        style={{ ...inputStyle, background: '#ffffff', borderColor: '#93c5fd' }}
+                        value={propForm.listingUrl}
+                        onChange={(e) => handleAdminListingUrlInput(e.target.value)}
+                        placeholder="Paste listing URL here (e.g. https://www.zillow.com/homedetails/...)"
+                      />
+                      {adminLinkParseStatus && (
+                        <div
+                          style={{
+                            fontSize: '0.74rem',
+                            fontWeight: 600,
+                            marginTop: '4px',
+                            color: adminLinkParseStatus.tone === 'success' ? '#15803d' : '#0369a1',
+                          }}
+                        >
+                          {adminLinkParseStatus.tone === 'success' ? '✓ ' : 'ℹ '}
+                          {adminLinkParseStatus.text}
+                        </div>
+                      )}
+                    </div>
                     <div style={{ gridColumn: 'span 2' }}>
                       <label style={labelStyle}>
                         Street Address * <span style={{ color: '#0468E9', fontWeight: 500 }}>(Assisted — auto-saves on pick)</span>
@@ -2927,15 +3046,6 @@ export default function AdminHomebuyerPortal() {
                         value={propForm.annualInsurance || ''}
                         placeholder="Auto 0.35%"
                         onChange={(e) => setPropForm({ ...propForm, annualInsurance: Number(e.target.value) || 0 })}
-                      />
-                    </div>
-                    <div style={{ gridColumn: 'span 2' }}>
-                      <label style={labelStyle}>Listing URL (Paragon / Zillow / Redfin bookmark)</label>
-                      <input
-                        style={inputStyle}
-                        value={propForm.listingUrl}
-                        onChange={(e) => setPropForm({ ...propForm, listingUrl: e.target.value })}
-                        placeholder="https://..."
                       />
                     </div>
                   </div>
